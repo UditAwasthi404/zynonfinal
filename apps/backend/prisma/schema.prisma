@@ -9,8 +9,11 @@ datasource db {
 
 enum UserStatus {
   ACTIVE
+  /// User-initiated temporary deactivation (or pending deletion grace period)
   DISABLED
+  /// Admin / moderation suspension (not user-reversible via normal login)
   SUSPENDED
+  /// Permanent soft-delete completed — identity scrubbed; login impossible
   DELETED
 }
 
@@ -45,34 +48,43 @@ enum AuthEventType {
 }
 
 model User {
-  id                  String       @id @default(cuid())
-  email               String       @unique
-  username            String       @unique
-  passwordHash        String
-  fullName            String?
-  bio                 String?
-  avatarUrl           String?
-  status              UserStatus   @default(ACTIVE)
+  id           String     @id @default(cuid())
+  /// Stored lowercase; DB enforces case-insensitive uniqueness via citext
+  email        String     @unique @db.Citext
+  /// Stored lowercase; DB enforces case-insensitive uniqueness via citext
+  username     String     @unique @db.Citext
+  passwordHash String
+  fullName     String?
+  bio          String?
+  avatarUrl    String?
+  status       UserStatus @default(ACTIVE)
   emailVerifiedAt     DateTime?
   passwordChangedAt   DateTime?
-  failedLoginAttempts Int          @default(0)
+  failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
   lastLoginAt         DateTime?
-  totpSecretEnc       String?
-  totpEnabled         Boolean      @default(false)
-  totpEnabledAt       DateTime?
-  disabledAt          DateTime?
-  /// When set, account is disabled and will be permanently deleted at this time
+  /// AES-GCM encrypted TOTP secret (pending setup or active)
+  totpSecretEnc String?
+  /// True only after a successful enable verification
+  totpEnabled   Boolean   @default(false)
+  totpEnabledAt DateTime?
+  /// Set when status becomes DISABLED (temporary or pending deletion)
+  disabledAt DateTime?
+  /// When set with status=DISABLED: grace-period deletion. Cleared on login.
+  /// Permanent completion uses status=DELETED + deletedAt (this field cleared).
   deletionScheduledAt DateTime?
-  deletedAt           DateTime?
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  /// Set when soft-delete is finalized (status=DELETED)
+  deletedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  devices              Device[]
+  sessions             Session[]
+  events               AuthEvent[]
+  twoFactorBackupCodes TwoFactorBackupCode[]
 
   @@index([deletionScheduledAt])
-  devices             Device[]
-  sessions            Session[]
-  events              AuthEvent[]
-  twoFactorBackupCodes TwoFactorBackupCode[]
+  @@index([status, deletionScheduledAt])
 }
 
 model TwoFactorBackupCode {
@@ -100,6 +112,9 @@ model Device {
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   sessions   Session[]
+
+  /// Required so Session can FK (deviceId, userId) → Device(id, userId)
+  @@unique([id, userId])
   @@unique([userId, deviceKey])
   @@index([userId])
 }
@@ -109,7 +124,8 @@ model Session {
   userId                   String
   user                     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   deviceId                 String
-  device                   Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  /// Composite FK guarantees the device belongs to the same user as the session
+  device                   Device    @relation(fields: [deviceId, userId], references: [id, userId], onDelete: Cascade)
   refreshTokenHash         String    @unique
   previousRefreshTokenHash String?   @unique
   refreshFamily            String
@@ -121,11 +137,15 @@ model Session {
   revokedAt                DateTime?
   revokedReason            String?
   createdAt                DateTime  @default(now())
+
   events AuthEvent[]
+
   @@index([userId])
   @@index([deviceId])
   @@index([refreshFamily])
   @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@index([revokedAt, expiresAt])
 }
 
 model AuthEvent {
