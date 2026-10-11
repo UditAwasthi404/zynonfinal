@@ -1,0 +1,28 @@
+import {
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+export class UpdateProfileDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(30)
+  @Matches(/^[a-zA-Z0-9._]+$/, {
+    message: 'username can only contain letters, numbers, dots, and underscores',
+  })
+  username?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  fullName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  bio?: string;
+}

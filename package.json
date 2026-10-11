@@ -1,0 +1,20 @@
+{
+  "name": "zynon",
+  "private": true,
+  "packageManager": "pnpm@12.9.1",
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev --filter=@zynon/web",
+    "dev:mobile": "turbo run dev --filter=@zynon/mobile",
+    "dev:backend": "turbo run dev --filter=@zynon/backend",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean && rimraf node_modules"
+  },
+  "devDependencies": {
+    "rimraf": "^6.0.1",
+    "turbo": "^2.5.4",
+    "typescript": "^5.9.3"
+  }
+}

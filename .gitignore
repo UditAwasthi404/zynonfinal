@@ -1,0 +1,49 @@
+# dependencies
+node_modules
+.pnpm-store
+
+# build
+dist
+build
+.next
+.turbo
+out
+*.tsbuildinfo
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs / debug
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Expo / React Native
+apps/mobile/.expo
+apps/mobile/android
+apps/mobile/ios
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Nest / coverage
+coverage
+*.lcov
+
+# Prisma
+apps/backend/prisma/*.db
+apps/backend/prisma/*.db-journal
+apps/backend/prisma/dev.db*

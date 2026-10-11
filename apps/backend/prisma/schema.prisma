@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  SUSPENDED
+  DELETED
+}
+
+enum DevicePlatform {
+  IOS
+  ANDROID
+  WEB
+  UNKNOWN
+}
+
+enum AuthEventType {
+  REGISTER
+  LOGIN_SUCCESS
+  LOGIN_FAILED
+  LOGOUT
+  LOGOUT_ALL
+  REFRESH
+  REFRESH_REUSE_DETECTED
+  SESSION_REVOKED
+  PASSWORD_CHANGED
+  ACCOUNT_LOCKED
+  TWO_FACTOR_SETUP
+  TWO_FACTOR_ENABLED
+  TWO_FACTOR_DISABLED
+  TWO_FACTOR_CHALLENGE
+  TWO_FACTOR_FAILED
+  TWO_FACTOR_BACKUP_USED
+  ACCOUNT_DISABLED
+  ACCOUNT_REACTIVATED
+  ACCOUNT_DELETION_SCHEDULED
+  ACCOUNT_DELETED
+}
+
+model User {
+  id                  String       @id @default(cuid())
+  email               String       @unique
+  username            String       @unique
+  passwordHash        String
+  fullName            String?
+  bio                 String?
+  avatarUrl           String?
+  status              UserStatus   @default(ACTIVE)
+  emailVerifiedAt     DateTime?
+  passwordChangedAt   DateTime?
+  failedLoginAttempts Int          @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  totpSecretEnc       String?
+  totpEnabled         Boolean      @default(false)
+  totpEnabledAt       DateTime?
+  disabledAt          DateTime?
+  /// When set, account is disabled and will be permanently deleted at this time
+  deletionScheduledAt DateTime?
+  deletedAt           DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  @@index([deletionScheduledAt])
+  devices             Device[]
+  sessions            Session[]
+  events              AuthEvent[]
+  twoFactorBackupCodes TwoFactorBackupCode[]
+}
+
+model TwoFactorBackupCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Device {
+  id         String         @id @default(cuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceKey  String
+  name       String?
+  platform   DevicePlatform @default(UNKNOWN)
+  osVersion  String?
+  appVersion String?
+  pushToken  String?
+  lastSeenAt DateTime       @default(now())
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  sessions   Session[]
+  @@unique([userId, deviceKey])
+  @@index([userId])
+}
+
+model Session {
+  id                       String    @id @default(cuid())
+  userId                   String
+  user                     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId                 String
+  device                   Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  refreshTokenHash         String    @unique
+  previousRefreshTokenHash String?   @unique
+  refreshFamily            String
+  ipAddress                String?
+  userAgent                String?
+  lastActiveAt             DateTime  @default(now())
+  expiresAt                DateTime
+  absoluteExpiresAt        DateTime
+  revokedAt                DateTime?
+  revokedReason            String?
+  createdAt                DateTime  @default(now())
+  events AuthEvent[]
+  @@index([userId])
+  @@index([deviceId])
+  @@index([refreshFamily])
+  @@index([userId, revokedAt])
+}
+
+model AuthEvent {
+  id        String        @id @default(cuid())
+  userId    String?
+  user      User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionId String?
+  session   Session?      @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  type      AuthEventType
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime      @default(now())
+
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+}
