@@ -25,9 +25,14 @@ export default function AccountsLayout({
               Zynon
             </Link>
             <div className="flex items-center gap-3">
-              <span className="hidden text-sm text-[var(--ig-muted)] sm:inline">
-                @{user?.username}
-              </span>
+              {user ? (
+                <Link
+                  href={`/${user.username}`}
+                  className="hidden text-sm font-medium text-[var(--ig-blue)] hover:underline sm:inline"
+                >
+                  @{user.username}
+                </Link>
+              ) : null}
               <Button
                 variant="ghost"
                 onClick={() => {

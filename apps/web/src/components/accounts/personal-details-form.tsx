@@ -11,6 +11,7 @@ export function PersonalDetailsForm() {
   const [username, setUsername] = useState(user?.username ?? "");
   const [fullName, setFullName] = useState(user?.fullName ?? "");
   const [bio, setBio] = useState(user?.bio ?? "");
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? "");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -27,6 +28,7 @@ export function PersonalDetailsForm() {
         username,
         fullName,
         bio,
+        avatarUrl: avatarUrl.trim() || null,
       });
       await refreshUser();
       setMessage("Profile updated");
@@ -59,6 +61,15 @@ export function PersonalDetailsForm() {
           value={bio}
           onChange={(e) => setBio(e.target.value)}
           maxLength={150}
+        />
+      </Field>
+      <Field label="Avatar URL" hint="Public image link for your profile photo">
+        <Input
+          value={avatarUrl}
+          onChange={(e) => setAvatarUrl(e.target.value)}
+          type="url"
+          placeholder="https://"
+          maxLength={500}
         />
       </Field>
       <Field label="Email" hint="Contact email for this account">

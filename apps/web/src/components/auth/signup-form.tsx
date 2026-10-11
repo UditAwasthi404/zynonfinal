@@ -30,7 +30,7 @@ export function SignupForm() {
         fullName: fullName || undefined,
       });
       setSession(auth);
-      router.replace("/accounts");
+      router.replace(`/${auth.user.username}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not sign up");
     } finally {

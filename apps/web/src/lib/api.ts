@@ -3,9 +3,15 @@ import { tokenStorage } from "./storage";
 import type {
   AuthResponse,
   AuthTokens,
+  FollowRequestItem,
+  ListedUser,
   LoginResult,
+  PostItem,
+  ProfileListUser,
+  PublicProfile,
   SafeUser,
   SessionDeviceView,
+  UserSettings,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
@@ -188,10 +194,60 @@ export const api = {
     username?: string;
     fullName?: string;
     bio?: string;
+    avatarUrl?: string | null;
   }) {
     return request<SafeUser>("/users/me", {
       method: "PATCH",
       body: input,
+    });
+  },
+
+  getProfile(username: string) {
+    return request<PublicProfile>(`/profiles/${encodeURIComponent(username)}`);
+  },
+
+  follow(username: string) {
+    return request<{ following: boolean; requested: boolean }>(
+      `/profiles/${encodeURIComponent(username)}/follow`,
+      { method: "POST" },
+    );
+  },
+
+  unfollow(username: string) {
+    return request<{ following: false; requested: false }>(
+      `/profiles/${encodeURIComponent(username)}/follow`,
+      { method: "DELETE" },
+    );
+  },
+
+  listFollowers(username: string) {
+    return request<ProfileListUser[]>(
+      `/profiles/${encodeURIComponent(username)}/followers`,
+    );
+  },
+
+  listFollowing(username: string) {
+    return request<ProfileListUser[]>(
+      `/profiles/${encodeURIComponent(username)}/following`,
+    );
+  },
+
+  listPosts(username: string) {
+    return request<PostItem[]>(
+      `/profiles/${encodeURIComponent(username)}/posts`,
+    );
+  },
+
+  createPost(input: { imageUrl: string; caption?: string }) {
+    return request<PostItem>("/posts", {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  deletePost(postId: string) {
+    return request<{ success: true }>(`/posts/${postId}`, {
+      method: "DELETE",
     });
   },
 
@@ -245,5 +301,106 @@ export const api = {
       method: "POST",
       body: input,
     });
+  },
+
+  getSettings() {
+    return request<UserSettings>("/settings");
+  },
+
+  updateSettings(input: Partial<UserSettings>) {
+    return request<UserSettings>("/settings", {
+      method: "PATCH",
+      body: input,
+    });
+  },
+
+  listFollowRequests() {
+    return request<FollowRequestItem[]>("/settings/follow-requests");
+  },
+
+  acceptFollowRequest(requestId: string) {
+    return request<{ success: true }>(
+      `/settings/follow-requests/${requestId}/accept`,
+      { method: "POST" },
+    );
+  },
+
+  declineFollowRequest(requestId: string) {
+    return request<{ success: true }>(
+      `/settings/follow-requests/${requestId}/decline`,
+      { method: "POST" },
+    );
+  },
+
+  listBlocked() {
+    return request<ListedUser[]>("/settings/blocked");
+  },
+
+  blockUser(username: string) {
+    return request<{ blocked: true }>("/settings/blocked", {
+      method: "POST",
+      body: { username },
+    });
+  },
+
+  unblockUser(username: string) {
+    return request<{ blocked: false }>(
+      `/settings/blocked/${encodeURIComponent(username)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  listRestricted() {
+    return request<ListedUser[]>("/settings/restricted");
+  },
+
+  restrictUser(username: string) {
+    return request<{ restricted: true }>("/settings/restricted", {
+      method: "POST",
+      body: { username },
+    });
+  },
+
+  unrestrictUser(username: string) {
+    return request<{ restricted: false }>(
+      `/settings/restricted/${encodeURIComponent(username)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  listMuted() {
+    return request<ListedUser[]>("/settings/muted");
+  },
+
+  muteUser(username: string) {
+    return request<{ muted: true }>("/settings/muted", {
+      method: "POST",
+      body: { username },
+    });
+  },
+
+  unmuteUser(username: string) {
+    return request<{ muted: false }>(
+      `/settings/muted/${encodeURIComponent(username)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  listCloseFriends() {
+    return request<ListedUser[]>("/settings/close-friends");
+  },
+
+  addCloseFriend(username: string) {
+    return request<{ closeFriend: true }>("/settings/close-friends", {
+      method: "POST",
+      body: { username },
+    });
+  },
+
+  removeCloseFriend(username: string) {
+    return request<{ closeFriend: false }>(
+      `/settings/close-friends/${encodeURIComponent(username)}`,
+      { method: "DELETE" },
+    );
   },
 };

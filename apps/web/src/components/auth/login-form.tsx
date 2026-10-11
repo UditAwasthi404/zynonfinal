@@ -38,7 +38,7 @@ export function LoginForm() {
           code,
         });
         setSession(auth);
-        router.replace("/accounts");
+        router.replace(`/${auth.user.username}`);
         return;
       }
 
@@ -49,7 +49,7 @@ export function LoginForm() {
       }
 
       setSession(result);
-      router.replace("/accounts");
+      router.replace(`/${result.user.username}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not log in");
     } finally {

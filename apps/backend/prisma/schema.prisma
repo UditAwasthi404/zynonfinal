@@ -47,6 +47,20 @@ enum AuthEventType {
   ACCOUNT_DELETED
 }
 
+/// Who can perform an interaction (tags, mentions, comments, DMs, story replies)
+enum AudienceOption {
+  EVERYONE
+  FOLLOWERS
+  FOLLOWING
+  OFF
+}
+
+enum FollowRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 model User {
   id           String     @id @default(cuid())
   /// Stored lowercase; DB enforces case-insensitive uniqueness via citext
@@ -75,6 +89,8 @@ model User {
   deletionScheduledAt DateTime?
   /// Set when soft-delete is finalized (status=DELETED)
   deletedAt DateTime?
+  /// Private account: only approved followers can see posts
+  isPrivate Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -82,9 +98,134 @@ model User {
   sessions             Session[]
   events               AuthEvent[]
   twoFactorBackupCodes TwoFactorBackupCode[]
+  posts                Post[]
+  following            Follow[] @relation("UserFollowing")
+  followers            Follow[] @relation("UserFollowers")
+  settings             UserSettings?
+  followRequestsSent   FollowRequest[] @relation("FollowRequestsSent")
+  followRequestsRecv   FollowRequest[] @relation("FollowRequestsReceived")
+  blocksCreated        Block[]         @relation("BlocksCreated")
+  blocksReceived       Block[]         @relation("BlocksReceived")
+  restrictedCreated    RestrictedUser[] @relation("RestrictedCreated")
+  restrictedReceived   RestrictedUser[] @relation("RestrictedReceived")
+  mutedCreated         MutedUser[]     @relation("MutedCreated")
+  mutedReceived        MutedUser[]     @relation("MutedReceived")
+  closeFriends         CloseFriend[]   @relation("CloseFriendOwner")
+  closeFriendOf        CloseFriend[]   @relation("CloseFriendMember")
 
   @@index([deletionScheduledAt])
   @@index([status, deletionScheduledAt])
+}
+
+model UserSettings {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  allowTagsFrom              AudienceOption @default(EVERYONE)
+  allowMentionsFrom          AudienceOption @default(EVERYONE)
+  allowCommentsFrom          AudienceOption @default(EVERYONE)
+  allowMessageRequestsFrom   AudienceOption @default(EVERYONE)
+  allowStoryRepliesFrom      AudienceOption @default(EVERYONE)
+  showActivityStatus         Boolean        @default(true)
+  hideLikeAndViewCounts      Boolean        @default(false)
+  similarAccountSuggestions  Boolean        @default(true)
+  allowPostSharing           Boolean        @default(true)
+  allowRemixes               Boolean        @default(true)
+  limitInteractions          Boolean        @default(false)
+  /// Notification prefs (JSON map of category → enabled)
+  notifications              Json           @default("{}")
+  updatedAt                  DateTime       @updatedAt
+}
+
+model FollowRequest {
+  id          String              @id @default(cuid())
+  requesterId String
+  targetId    String
+  requester   User                @relation("FollowRequestsSent", fields: [requesterId], references: [id], onDelete: Cascade)
+  target      User                @relation("FollowRequestsReceived", fields: [targetId], references: [id], onDelete: Cascade)
+  status      FollowRequestStatus @default(PENDING)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@unique([requesterId, targetId])
+  @@index([targetId, status])
+  @@index([requesterId, status])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  blocker   User     @relation("BlocksCreated", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("BlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockerId])
+  @@index([blockedId])
+}
+
+model RestrictedUser {
+  id         String   @id @default(cuid())
+  ownerId    String
+  restrictedId String
+  owner      User     @relation("RestrictedCreated", fields: [ownerId], references: [id], onDelete: Cascade)
+  restricted User     @relation("RestrictedReceived", fields: [restrictedId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([ownerId, restrictedId])
+  @@index([ownerId])
+}
+
+model MutedUser {
+  id          String   @id @default(cuid())
+  muterId     String
+  mutedId     String
+  muter       User     @relation("MutedCreated", fields: [muterId], references: [id], onDelete: Cascade)
+  muted       User     @relation("MutedReceived", fields: [mutedId], references: [id], onDelete: Cascade)
+  mutePosts   Boolean  @default(true)
+  muteStories Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@unique([muterId, mutedId])
+  @@index([muterId])
+}
+
+model CloseFriend {
+  id        String   @id @default(cuid())
+  ownerId   String
+  friendId  String
+  owner     User     @relation("CloseFriendOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  friend    User     @relation("CloseFriendMember", fields: [friendId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, friendId])
+  @@index([ownerId])
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  follower    User     @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@index([followingId])
+  @@index([followerId])
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imageUrl  String
+  caption   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
 }
 
 model TwoFactorBackupCode {

@@ -25,6 +25,10 @@ const links = [
     href: "/accounts/account",
     label: "Account ownership",
   },
+  {
+    href: "/settings",
+    label: "Settings and activity",
+  },
 ];
 
 export function AccountsNav() {

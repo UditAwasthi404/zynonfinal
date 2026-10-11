@@ -53,7 +53,12 @@ export class UsersService {
     passwordHash: string;
     fullName?: string;
   }): Promise<User> {
-    return this.prisma.user.create({ data });
+    return this.prisma.user.create({
+      data: {
+        ...data,
+        settings: { create: {} },
+      },
+    });
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto): Promise<SafeUser> {
@@ -61,6 +66,7 @@ export class UsersService {
       username?: string;
       fullName?: string | null;
       bio?: string | null;
+      avatarUrl?: string | null;
     } = {};
 
     if (dto.username !== undefined) {
@@ -78,6 +84,11 @@ export class UsersService {
 
     if (dto.bio !== undefined) {
       data.bio = dto.bio.trim() || null;
+    }
+
+    if (dto.avatarUrl !== undefined) {
+      const value = dto.avatarUrl?.trim() || null;
+      data.avatarUrl = value;
     }
 
     const user = await this.prisma.user.update({

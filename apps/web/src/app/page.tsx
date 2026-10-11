@@ -10,7 +10,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (loading) return;
-    router.replace(user ? "/accounts" : "/login");
+    router.replace(user ? `/${user.username}` : "/login");
   }, [loading, user, router]);
 
   return (

@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f0f2f5;
-  --foreground: #1c1e21;
-  --ig-bg: #f0f2f5;
+  --background: #fafafa;
+  --foreground: #262626;
+  --ig-bg: #fafafa;
   --ig-surface: #ffffff;
-  --ig-text: #1c1e21;
-  --ig-muted: #65676b;
-  --ig-border: #ced0d4;
-  --ig-row-hover: #f2f3f5;
-  --ig-blue: #0866ff;
-  --ig-blue-hover: #0654d1;
+  --ig-text: #262626;
+  --ig-muted: #8e8e8e;
+  --ig-border: #dbdbdb;
+  --ig-row-hover: #f2f2f2;
+  --ig-blue: #0095f6;
+  --ig-blue-hover: #1877f2;
   --ig-brand: #e1306c;
 }
 

@@ -61,3 +61,73 @@ export type SessionDeviceView = {
     lastSeenAt: string;
   };
 };
+
+export type AudienceOption = "EVERYONE" | "FOLLOWERS" | "FOLLOWING" | "OFF";
+
+export type UserSettings = {
+  isPrivate: boolean;
+  allowTagsFrom: AudienceOption;
+  allowMentionsFrom: AudienceOption;
+  allowCommentsFrom: AudienceOption;
+  allowMessageRequestsFrom: AudienceOption;
+  allowStoryRepliesFrom: AudienceOption;
+  showActivityStatus: boolean;
+  hideLikeAndViewCounts: boolean;
+  similarAccountSuggestions: boolean;
+  allowPostSharing: boolean;
+  allowRemixes: boolean;
+  limitInteractions: boolean;
+  notifications: Record<string, boolean>;
+  updatedAt: string;
+};
+
+export type PublicProfile = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  postsCount: number;
+  followersCount: number;
+  followingCount: number;
+  isOwnProfile: boolean;
+  isFollowing: boolean;
+  isPrivate: boolean;
+  hasPendingRequest: boolean;
+  canViewContent: boolean;
+  isBlockedByViewer: boolean;
+};
+
+export type FollowRequestItem = {
+  id: string;
+  createdAt: string;
+  user: {
+    id: string;
+    username: string;
+    fullName: string | null;
+    avatarUrl: string | null;
+  };
+};
+
+export type ListedUser = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+};
+
+export type ProfileListUser = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+  isFollowing: boolean;
+  isOwnProfile: boolean;
+};
+
+export type PostItem = {
+  id: string;
+  imageUrl: string;
+  caption: string | null;
+  createdAt: string;
+};

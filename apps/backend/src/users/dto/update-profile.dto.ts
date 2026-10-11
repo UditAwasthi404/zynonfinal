@@ -25,4 +25,9 @@ export class UpdateProfileDto {
   @IsString()
   @MaxLength(150)
   bio?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  avatarUrl?: string | null;
 }
