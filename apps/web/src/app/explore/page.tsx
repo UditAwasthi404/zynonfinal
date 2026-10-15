@@ -99,6 +99,9 @@ export default function ExplorePage() {
                     prev.map((p) => (p.id === next.id ? next : p)),
                   );
                 }}
+                onRemoved={(id) => {
+                  setItems((prev) => prev.filter((p) => p.id !== id));
+                }}
               />
             ))}
             {cursor ? (

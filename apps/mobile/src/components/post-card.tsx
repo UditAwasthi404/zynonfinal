@@ -1,7 +1,9 @@
 import { useState } from "react";
 import {
+  ActionSheetIOS,
   Alert,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -18,6 +20,18 @@ import type { PostItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { Avatar, Button, Field } from "./ui";
 import { CommentsSheet } from "./comments-sheet";
+
+function formatTime(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d`;
+  return new Date(iso).toLocaleDateString();
+}
 
 function PostMedia({ post }: { post: PostItem }) {
   const uri = mediaUrl(post.imageUrl);
@@ -38,25 +52,31 @@ function PostMedia({ post }: { post: PostItem }) {
     );
   }
 
-  return (
-    <Image source={{ uri }} style={styles.image} contentFit="cover" />
-  );
+  return <Image source={{ uri }} style={styles.image} contentFit="cover" />;
 }
 
 export function PostCard({
   post: initial,
   onUpdated,
+  onRemoved,
 }: {
   post: PostItem;
   onUpdated?: (p: PostItem) => void;
+  onRemoved?: (id: string) => void;
 }) {
   const [post, setPost] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareUser, setShareUser] = useState("");
   const [sharing, setSharing] = useState(false);
   const author = post.author;
+
+  function sync(next: PostItem) {
+    setPost(next);
+    onUpdated?.(next);
+  }
 
   async function toggleLike() {
     if (busy || post.likedByViewer === undefined) return;
@@ -67,24 +87,36 @@ export function PostCard({
       likedByViewer: next,
       likesCount: Math.max(0, (post.likesCount ?? 0) + (next ? 1 : -1)),
     };
-    setPost(optimistic);
-    onUpdated?.(optimistic);
+    sync(optimistic);
     try {
       const res = next
         ? await api.likePost(post.id)
         : await api.unlikePost(post.id);
-      const synced = {
+      sync({
         ...optimistic,
         likedByViewer: res.liked,
         likesCount: res.likesCount,
-      };
-      setPost(synced);
-      onUpdated?.(synced);
+      });
     } catch {
-      setPost(post);
-      onUpdated?.(post);
+      sync(post);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function toggleSave() {
+    if (saveBusy || post.savedByViewer === undefined) return;
+    setSaveBusy(true);
+    const nextSaved = !post.savedByViewer;
+    const prev = post;
+    sync({ ...post, savedByViewer: nextSaved });
+    try {
+      if (nextSaved) await api.savePost(post.id);
+      else await api.unsavePost(post.id);
+    } catch {
+      sync(prev);
+    } finally {
+      setSaveBusy(false);
     }
   }
 
@@ -107,6 +139,69 @@ export function PostCard({
     }
   }
 
+  function openMenu() {
+    const own = Boolean(post.isOwn);
+    const options = own
+      ? ["Delete", "Archive", "Cancel"]
+      : author
+        ? [`Unfollow @${author.username}`, "Cancel"]
+        : ["Cancel"];
+    const cancelButtonIndex = options.length - 1;
+    const destructiveButtonIndex = own ? 0 : author ? 0 : undefined;
+
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options,
+          cancelButtonIndex,
+          destructiveButtonIndex,
+        },
+        (idx) => {
+          void handleMenu(idx, own);
+        },
+      );
+      return;
+    }
+
+    Alert.alert(
+      "Post options",
+      undefined,
+      options.map((label, idx) => ({
+        text: label,
+        style:
+          idx === cancelButtonIndex
+            ? "cancel"
+            : idx === destructiveButtonIndex
+              ? "destructive"
+              : "default",
+        onPress: () => void handleMenu(idx, own),
+      })),
+    );
+  }
+
+  async function handleMenu(idx: number, own: boolean) {
+    try {
+      if (own) {
+        if (idx === 0) {
+          await api.deletePost(post.id);
+          onRemoved?.(post.id);
+        } else if (idx === 1) {
+          await api.archivePost(post.id);
+          onRemoved?.(post.id);
+        }
+        return;
+      }
+      if (author && idx === 0) {
+        await api.unfollow(author.username);
+      }
+    } catch (err) {
+      Alert.alert(
+        "Action failed",
+        err instanceof ApiError ? err.message : "Try again",
+      );
+    }
+  }
+
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -116,39 +211,60 @@ export function PostCard({
               <Avatar
                 uri={author.avatarUrl}
                 name={author.fullName || author.username}
-                size={36}
+                size={32}
               />
               <View>
-                <Text style={styles.name}>
-                  {author.fullName || author.username}
-                </Text>
-                <Text style={styles.handle}>@{author.username}</Text>
+                <Text style={styles.name}>{author.username}</Text>
+                <Text style={styles.handle}>{formatTime(post.createdAt)}</Text>
               </View>
             </Pressable>
           </Link>
-        ) : null}
+        ) : (
+          <View style={{ flex: 1 }} />
+        )}
+        <Pressable onPress={openMenu} hitSlop={10} style={styles.moreBtn}>
+          <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
+        </Pressable>
       </View>
+
       <PostMedia post={post} />
+
       <View style={styles.actions}>
         <Pressable onPress={() => void toggleLike()} style={styles.action}>
           <Ionicons
             name={post.likedByViewer ? "heart" : "heart-outline"}
-            size={24}
+            size={26}
             color={post.likedByViewer ? colors.accent : colors.text}
           />
-          <Text style={styles.actionLabel}>{post.likesCount ?? 0}</Text>
         </Pressable>
         <Pressable
           onPress={() => setCommentsOpen(true)}
           style={styles.action}
         >
-          <Ionicons name="chatbubble-outline" size={22} color={colors.text} />
-          <Text style={styles.actionLabel}>{post.commentsCount ?? 0}</Text>
+          <Ionicons name="chatbubble-outline" size={24} color={colors.text} />
         </Pressable>
         <Pressable onPress={() => setShareOpen(true)} style={styles.action}>
-          <Ionicons name="paper-plane-outline" size={22} color={colors.text} />
+          <Ionicons name="paper-plane-outline" size={24} color={colors.text} />
+        </Pressable>
+        <Pressable
+          onPress={() => void toggleSave()}
+          style={[styles.action, styles.save]}
+        >
+          <Ionicons
+            name={post.savedByViewer ? "bookmark" : "bookmark-outline"}
+            size={24}
+            color={post.savedByViewer ? colors.accent : colors.text}
+          />
         </Pressable>
       </View>
+
+      {typeof post.likesCount === "number" ? (
+        <Text style={styles.likes}>
+          {post.likesCount.toLocaleString()}{" "}
+          {post.likesCount === 1 ? "like" : "likes"}
+        </Text>
+      ) : null}
+
       {post.caption ? (
         <Text style={styles.caption}>
           {author ? (
@@ -157,16 +273,27 @@ export function PostCard({
           {post.caption}
         </Text>
       ) : null}
+
+      <Pressable onPress={() => setCommentsOpen(true)}>
+        <Text style={styles.viewComments}>
+          {typeof post.commentsCount === "number" && post.commentsCount > 0
+            ? `View all ${post.commentsCount} comments`
+            : "Add a comment…"}
+        </Text>
+      </Pressable>
+
+      <Text style={styles.time}>{formatTime(post.createdAt)}</Text>
+
       <CommentsSheet
         postId={post.id}
         visible={commentsOpen}
         onClose={() => setCommentsOpen(false)}
         onCountChange={(count) => {
           const next = { ...post, commentsCount: count };
-          setPost(next);
-          onUpdated?.(next);
+          sync(next);
         }}
       />
+
       <Modal
         visible={shareOpen}
         animationType="fade"
@@ -204,36 +331,59 @@ export function PostCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: space.lg,
-    overflow: "hidden",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+    marginBottom: space.md,
   },
   header: {
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    paddingVertical: 10,
   },
-  author: { flexDirection: "row", alignItems: "center", gap: 10 },
+  author: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   name: { fontSize: 14, fontWeight: "600", color: colors.text },
-  handle: { fontSize: 12, color: colors.muted },
+  handle: { fontSize: 11, color: colors.muted, marginTop: 1 },
+  moreBtn: { padding: 4 },
   image: { width: "100%", aspectRatio: 1, backgroundColor: colors.soft },
   actions: {
     flexDirection: "row",
-    gap: 16,
-    paddingHorizontal: space.lg,
-    paddingTop: space.md,
+    alignItems: "center",
+    paddingHorizontal: 6,
+    paddingTop: 8,
   },
-  action: { flexDirection: "row", alignItems: "center", gap: 6 },
-  actionLabel: { fontSize: 14, fontWeight: "500", color: colors.text },
+  action: { paddingHorizontal: 8, paddingVertical: 4 },
+  save: { marginLeft: "auto" },
+  likes: {
+    paddingHorizontal: space.lg,
+    marginTop: 4,
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+  },
   caption: {
     paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    paddingTop: 6,
     fontSize: 14,
     color: colors.text,
     lineHeight: 20,
   },
   captionUser: { fontWeight: "600" },
+  viewComments: {
+    paddingHorizontal: space.lg,
+    paddingTop: 6,
+    fontSize: 14,
+    color: colors.muted,
+  },
+  time: {
+    paddingHorizontal: space.lg,
+    paddingTop: 4,
+    paddingBottom: 12,
+    fontSize: 11,
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
   shareBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.4)",

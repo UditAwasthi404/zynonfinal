@@ -51,6 +51,8 @@ export type PostItem = {
   commentsCount?: number;
   likedByViewer?: boolean;
   savedByViewer?: boolean;
+  archived?: boolean;
+  isOwn?: boolean;
 };
 
 export type FeedPage = { items: PostItem[]; nextCursor: string | null };

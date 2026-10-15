@@ -54,6 +54,9 @@ export default function SavedSettingsPage() {
                   );
                 }
               }}
+              onRemoved={(id) => {
+                setPosts((prev) => prev.filter((p) => p.id !== id));
+              }}
             />
           ))}
         </div>

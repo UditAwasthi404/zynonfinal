@@ -1,0 +1,222 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ApiError, api } from "@/lib/api";
+import type { CommentItem, PostItem } from "@/lib/types";
+import { MediaFrame } from "@/components/media/media-frame";
+import { Modal } from "@/components/profile/modal";
+import { Button } from "@/components/ui/button";
+import {
+  countCommentTree,
+  insertCommentReply,
+  removeCommentFromTree,
+} from "./comment-tree";
+import { CommentThread } from "./comment-thread";
+
+const EMOJIS = ["😀", "😂", "❤️", "🔥", "👍", "👏", "🎉", "😍", "😢", "😮"];
+
+export function CommentsModal({
+  open,
+  post,
+  onClose,
+  onCountChange,
+}: {
+  open: boolean;
+  post: PostItem;
+  onClose: () => void;
+  onCountChange?: (count: number) => void;
+}) {
+  const [comments, setComments] = useState<CommentItem[] | null>(null);
+  const [text, setText] = useState("");
+  const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showEmoji, setShowEmoji] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setComments(null);
+    setReplyTo(null);
+    setText("");
+    setError(null);
+    void api
+      .listComments(post.id)
+      .then((list) => {
+        setComments(list);
+        onCountChange?.(countCommentTree(list));
+      })
+      .catch((err) => {
+        setError(
+          err instanceof ApiError ? err.message : "Could not load comments",
+        );
+        setComments([]);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, post.id]);
+
+  useEffect(() => {
+    if (replyTo) inputRef.current?.focus();
+  }, [replyTo]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const value = text.trim();
+    if (!value || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await api.createComment(
+        post.id,
+        value,
+        replyTo?.id,
+      );
+      setComments((prev) => {
+        const list = prev ?? [];
+        const next = replyTo
+          ? insertCommentReply(list, replyTo.id, created)
+          : [...list, created];
+        onCountChange?.(countCommentTree(next));
+        return next;
+      });
+      setText("");
+      setReplyTo(null);
+      setShowEmoji(false);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Could not post comment",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(comment: CommentItem) {
+    try {
+      await api.deleteComment(post.id, comment.id);
+      setComments((prev) => {
+        if (!prev) return prev;
+        const next = removeCommentFromTree(prev, comment.id);
+        onCountChange?.(countCommentTree(next));
+        return next;
+      });
+      if (replyTo?.id === comment.id) setReplyTo(null);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Could not delete comment",
+      );
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      title="Comments"
+      onClose={onClose}
+      size="xl"
+      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="hidden border-r border-[var(--z-border)] bg-black lg:block">
+          <MediaFrame
+            src={post.imageUrl}
+            mediaType={post.mediaType}
+            alt={post.caption ?? "Post"}
+            mode="feed"
+            autoPlay={post.mediaType === "VIDEO"}
+            muted
+            loop
+            controls={post.mediaType === "VIDEO"}
+          />
+        </div>
+
+        <div className="flex min-h-0 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+            {comments === null ? (
+              <p className="text-sm text-[var(--z-muted)]">Loading comments…</p>
+            ) : comments.length === 0 ? (
+              <div className="flex h-full min-h-40 flex-col items-center justify-center text-center">
+                <p className="font-display text-lg font-semibold">
+                  No comments yet
+                </p>
+                <p className="mt-1 text-sm text-[var(--z-muted)]">
+                  Start the conversation.
+                </p>
+              </div>
+            ) : (
+              <CommentThread
+                comments={comments}
+                onReply={(c) => {
+                  setReplyTo(c);
+                  setShowEmoji(false);
+                }}
+                onDelete={(c) => void remove(c)}
+              />
+            )}
+          </div>
+
+          <div className="shrink-0 border-t border-[var(--z-border)] px-4 py-3 sm:px-5">
+            {replyTo ? (
+              <p className="mb-2 flex items-center gap-2 text-xs text-[var(--z-muted)]">
+                Replying to @{replyTo.author.username}
+                <button
+                  type="button"
+                  className="font-semibold text-[var(--z-accent)]"
+                  onClick={() => setReplyTo(null)}
+                >
+                  Cancel
+                </button>
+              </p>
+            ) : null}
+            {error ? (
+              <p className="mb-2 text-sm text-[var(--z-danger)]">{error}</p>
+            ) : null}
+            <form onSubmit={submit} className="flex items-center gap-2">
+              <button
+                type="button"
+                className="text-lg leading-none"
+                aria-label="Emoji"
+                onClick={() => setShowEmoji((v) => !v)}
+              >
+                🙂
+              </button>
+              <input
+                ref={inputRef}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                maxLength={2200}
+                placeholder={
+                  replyTo
+                    ? `Reply to @${replyTo.author.username}…`
+                    : "Add a comment…"
+                }
+                className="h-10 flex-1 rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm outline-none focus:border-[var(--z-accent)] focus:ring-2 focus:ring-[var(--z-ring)]"
+              />
+              <Button type="submit" disabled={busy || !text.trim()}>
+                Post
+              </Button>
+            </form>
+            {showEmoji ? (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {EMOJIS.map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    className="rounded px-1.5 text-lg hover:bg-[var(--z-hover)]"
+                    onClick={() => {
+                      setText((t) => t + e);
+                      setShowEmoji(false);
+                      inputRef.current?.focus();
+                    }}
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}

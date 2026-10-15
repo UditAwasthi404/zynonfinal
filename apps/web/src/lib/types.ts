@@ -146,6 +146,7 @@ export type PostItem = {
   likedByViewer?: boolean;
   savedByViewer?: boolean;
   archived?: boolean;
+  isOwn?: boolean;
 };
 
 export type FeedPage = {

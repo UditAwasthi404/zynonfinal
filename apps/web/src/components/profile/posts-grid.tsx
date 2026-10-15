@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ApiError, api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
 import { FeedPostCard } from "@/components/feed/feed-post-card";
 import { MediaFrame } from "@/components/media/media-frame";
-import { Button } from "@/components/ui/button";
 import { Modal } from "./modal";
 
 export function PostsGrid({
@@ -20,23 +18,8 @@ export function PostsGrid({
   onPostUpdated?: (post: PostItem) => void;
 }) {
   const [selected, setSelected] = useState<PostItem | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function remove() {
-    if (!selected) return;
-    setDeleting(true);
-    setError(null);
-    try {
-      await api.deletePost(selected.id);
-      onDeleted(selected.id);
-      setSelected(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Delete failed");
-    } finally {
-      setDeleting(false);
-    }
-  }
+  // isOwnProfile reserved for grid chrome; ownership actions live in PostMenu
+  void isOwnProfile;
 
   if (posts.length === 0) {
     return (
@@ -73,10 +56,7 @@ export function PostsGrid({
           <button
             key={post.id}
             type="button"
-            onClick={() => {
-              setSelected(post);
-              setError(null);
-            }}
+            onClick={() => setSelected(post)}
             className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
           >
             <MediaFrame
@@ -98,56 +78,18 @@ export function PostsGrid({
         wide
       >
         {selected ? (
-          <div className="space-y-3 p-3">
+          <div className="p-2 sm:p-3">
             <FeedPostCard
               post={selected}
               onUpdated={(next) => {
                 setSelected(next);
                 onPostUpdated?.(next);
               }}
+              onRemoved={(id) => {
+                onDeleted(id);
+                setSelected(null);
+              }}
             />
-            {error ? (
-              <p className="px-1 text-sm text-[var(--z-danger)]">{error}</p>
-            ) : null}
-            {isOwnProfile ? (
-              <div className="flex flex-col gap-2">
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  disabled={deleting}
-                  onClick={() => {
-                    if (!selected) return;
-                    void (async () => {
-                      setDeleting(true);
-                      setError(null);
-                      try {
-                        await api.archivePost(selected.id);
-                        onDeleted(selected.id);
-                        setSelected(null);
-                      } catch (err) {
-                        setError(
-                          err instanceof ApiError
-                            ? err.message
-                            : "Archive failed",
-                        );
-                      } finally {
-                        setDeleting(false);
-                      }
-                    })();
-                  }}
-                >
-                  Archive
-                </Button>
-                <Button
-                  variant="danger"
-                  className="w-full"
-                  disabled={deleting}
-                  onClick={() => void remove()}
-                >
-                  {deleting ? "Working…" : "Delete post"}
-                </Button>
-              </div>
-            ) : null}
           </div>
         ) : null}
       </Modal>

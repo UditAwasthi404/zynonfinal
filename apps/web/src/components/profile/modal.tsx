@@ -9,6 +9,7 @@ export function Modal({
   children,
   wide,
   size = "md",
+  bodyClassName,
 }: {
   open: boolean;
   title: string;
@@ -17,6 +18,8 @@ export function Modal({
   /** @deprecated prefer size="lg" */
   wide?: boolean;
   size?: "md" | "lg" | "xl";
+  /** Override scrollable body styles (e.g. flush layouts) */
+  bodyClassName?: string;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -49,7 +52,7 @@ export function Modal({
         className={[
           "relative z-10 flex max-h-[min(94dvh,820px)] w-full flex-col overflow-hidden rounded-t-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-enter sm:rounded-[var(--z-radius)]",
           size === "xl" || wide
-            ? "sm:max-w-3xl"
+            ? "sm:max-w-5xl"
             : size === "lg"
               ? "sm:max-w-xl"
               : "sm:max-w-md",
@@ -68,7 +71,13 @@ export function Modal({
             ×
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div
+          className={
+            bodyClassName ?? "min-h-0 flex-1 overflow-y-auto"
+          }
+        >
+          {children}
+        </div>
       </div>
     </div>
   );

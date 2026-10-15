@@ -369,18 +369,31 @@ body {
   background: var(--z-surface);
   border: 1px solid var(--z-border);
   box-shadow: var(--z-shadow-soft);
-  transition: border-color 180ms var(--z-ease), box-shadow 180ms var(--z-ease);
-}
-
-.z-moment:hover {
-  border-color: color-mix(in srgb, var(--z-accent) 28%, var(--z-border));
-  box-shadow: var(--z-shadow);
 }
 
 .z-moment-media {
-  background: var(--z-surface-soft);
+  background: #0a0a0a;
   border-top: 1px solid var(--z-border);
   border-bottom: 1px solid var(--z-border);
+}
+
+@keyframes z-heart-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.z-heart-burst {
+  animation: z-heart-pop 700ms var(--z-ease) both;
 }
 
 .z-auth-stage {

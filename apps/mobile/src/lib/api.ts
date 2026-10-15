@@ -347,6 +347,40 @@ export const api = {
     );
   },
 
+  deleteComment(postId: string, commentId: string) {
+    return request<{ success: true }>(
+      `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  savePost(postId: string) {
+    return request<{ saved: true }>(
+      `/posts/${encodeURIComponent(postId)}/save`,
+      { method: "POST" },
+    );
+  },
+
+  unsavePost(postId: string) {
+    return request<{ saved: false }>(
+      `/posts/${encodeURIComponent(postId)}/save`,
+      { method: "DELETE" },
+    );
+  },
+
+  deletePost(postId: string) {
+    return request<{ success: true }>(`/posts/${encodeURIComponent(postId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  archivePost(postId: string) {
+    return request<{ archived: true }>(
+      `/posts/${encodeURIComponent(postId)}/archive`,
+      { method: "POST" },
+    );
+  },
+
   getProfile(username: string) {
     return request<PublicProfile>(`/profiles/${encodeURIComponent(username)}`);
   },

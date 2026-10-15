@@ -29,6 +29,16 @@ type Author = {
   avatarUrl: string | null;
 };
 
+export type CommentTreeNode = {
+  id: string;
+  text: string;
+  createdAt: Date;
+  parentId: string | null;
+  author: Author;
+  isOwn: boolean;
+  replies: CommentTreeNode[];
+};
+
 type PostRow = {
   id: string;
   imageUrl: string;
@@ -464,10 +474,13 @@ export class PostsService {
     return { liked: false as const, likesCount };
   }
 
-  async listComments(viewerId: string, postId: string) {
+  async listComments(
+    viewerId: string,
+    postId: string,
+  ): Promise<CommentTreeNode[]> {
     await this.requireVisiblePost(viewerId, postId);
     const rows = await this.prisma.comment.findMany({
-      where: { postId, parentId: null },
+      where: { postId },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,
@@ -476,36 +489,31 @@ export class PostsService {
         userId: true,
         parentId: true,
         user: { select: authorSelect },
-        replies: {
-          orderBy: { createdAt: 'asc' },
-          select: {
-            id: true,
-            text: true,
-            createdAt: true,
-            userId: true,
-            parentId: true,
-            user: { select: authorSelect },
-          },
-        },
       },
     });
-    return rows.map((c) => ({
-      id: c.id,
-      text: c.text,
-      createdAt: c.createdAt,
-      parentId: c.parentId,
-      author: c.user,
-      isOwn: c.userId === viewerId,
-      replies: c.replies.map((r) => ({
-        id: r.id,
-        text: r.text,
-        createdAt: r.createdAt,
-        parentId: r.parentId,
-        author: r.user,
-        isOwn: r.userId === viewerId,
-        replies: [] as [],
-      })),
-    }));
+
+    const byId = new Map<string, CommentTreeNode>();
+    for (const c of rows) {
+      byId.set(c.id, {
+        id: c.id,
+        text: c.text,
+        createdAt: c.createdAt,
+        parentId: c.parentId,
+        author: c.user,
+        isOwn: c.userId === viewerId,
+        replies: [],
+      });
+    }
+
+    const roots: CommentTreeNode[] = [];
+    for (const node of byId.values()) {
+      if (node.parentId && byId.has(node.parentId)) {
+        byId.get(node.parentId)!.replies.push(node);
+      } else {
+        roots.push(node);
+      }
+    }
+    return roots;
   }
 
   async createComment(
@@ -526,9 +534,22 @@ export class PostsService {
         select: { id: true, parentId: true, userId: true },
       });
       if (!parent) throw new NotFoundException('Parent comment not found');
-      if (parent.parentId) {
-        throw new BadRequestException('Cannot reply to a reply');
+
+      // Cap nesting depth so threads stay usable
+      let depth = 1;
+      let walkId: string | null = parent.parentId;
+      while (walkId) {
+        depth += 1;
+        if (depth >= 8) {
+          throw new BadRequestException('Comment thread is too deep');
+        }
+        const up = await this.prisma.comment.findFirst({
+          where: { id: walkId, postId },
+          select: { parentId: true },
+        });
+        walkId = up?.parentId ?? null;
       }
+
       parentId = parent.id;
       parentAuthorId = parent.userId;
     }
@@ -558,7 +579,11 @@ export class PostsService {
       preview: text,
     });
 
-    if (parentAuthorId && parentAuthorId !== viewerId && parentAuthorId !== post.userId) {
+    if (
+      parentAuthorId &&
+      parentAuthorId !== viewerId &&
+      parentAuthorId !== post.userId
+    ) {
       void this.notifications.create({
         recipientId: parentAuthorId,
         actorId: viewerId,
@@ -656,6 +681,7 @@ export class PostsService {
         likedByViewer: likedSet.has(p.id),
         savedByViewer: savedSet.has(p.id),
         archived: Boolean(p.archivedAt),
+        isOwn: p.user.id === viewerId,
       };
     });
   }
