@@ -10,7 +10,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle } from '../common/throttle.js';
 import { UsersService } from '../users/users.service.js';
 import { AuthService } from './auth.service.js';
 import {

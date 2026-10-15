@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { ThrottleGuard } from './common/throttle.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PostsModule } from './posts/posts.module.js';
@@ -22,17 +22,6 @@ import { UsersModule } from './users/users.module.js';
       envFilePath: '.env',
     }),
     ScheduleModule.forRoot(),
-    ThrottlerModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => [
-        {
-          ttl: Number(config.get('THROTTLE_TTL_MS', 60_000)),
-          // Chat/feed traffic needs headroom; auth endpoints stay safe via Nest defaults
-          limit: Number(config.get('THROTTLE_LIMIT', 200)),
-        },
-      ],
-    }),
     PrismaModule,
     UsersModule,
     AuthModule,
@@ -48,7 +37,7 @@ import { UsersModule } from './users/users.module.js';
     AppService,
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: ThrottleGuard,
     },
   ],
 })
