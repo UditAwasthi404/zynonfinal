@@ -4,7 +4,13 @@
     "backend": {
       "root": "apps/backend",
       "framework": "nestjs",
-      "installCommand": "cd ../.. && pnpm install --frozen-lockfile"
+      "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
+      "functions": {
+        "src/main.ts": {
+          "maxDuration": 60,
+          "includeFiles": "{prisma/**,../../node_modules/.prisma/**,../../node_modules/@prisma/client/**}"
+        }
+      }
     },
     "web": {
       "root": "apps/web",
