@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { Portal } from "@/components/ui/portal";
 
 export function Modal({
   open,
@@ -37,48 +38,55 @@ export function Modal({
 
   if (!open) return null;
 
+  const maxW =
+    size === "xl" || wide
+      ? "sm:max-w-5xl"
+      : size === "lg"
+        ? "sm:max-w-xl"
+        : "sm:max-w-md";
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <button
-        type="button"
-        className="absolute inset-0 bg-[rgba(32,33,36,0.55)] z-fade backdrop-blur-[2px]"
-        aria-label="Close"
-        onClick={onClose}
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className={[
-          "relative z-10 flex max-h-[min(94dvh,820px)] w-full flex-col overflow-hidden rounded-t-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-enter sm:rounded-[var(--z-radius)]",
-          size === "xl" || wide
-            ? "sm:max-w-5xl"
-            : size === "lg"
-              ? "sm:max-w-xl"
-              : "sm:max-w-md",
-        ].join(" ")}
-      >
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--z-border)] px-4 sm:px-5">
-          <h2 className="font-display text-base font-semibold tracking-[-0.02em]">
-            {title}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="z-icon-btn !h-9 !w-9 text-xl leading-none"
-            aria-label="Close dialog"
-          >
-            ×
-          </button>
-        </div>
+    <Portal>
+      <div className="fixed inset-0 z-[180] flex items-end justify-center p-0 sm:items-center sm:p-4">
+        <button
+          type="button"
+          className="absolute inset-0 bg-[rgba(32,33,36,0.55)] z-fade backdrop-blur-[2px]"
+          aria-label="Close"
+          onClick={onClose}
+        />
         <div
-          className={
-            bodyClassName ?? "min-h-0 flex-1 overflow-y-auto"
-          }
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className={[
+            "relative z-10 flex w-full flex-col overflow-hidden rounded-t-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-enter sm:rounded-[var(--z-radius)]",
+            // Hard height cap so content never pushes the page off-screen
+            "h-[min(94dvh,820px)] max-h-[min(94dvh,820px)]",
+            maxW,
+          ].join(" ")}
         >
-          {children}
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--z-border)] px-4 sm:px-5">
+            <h2 className="font-display text-base font-semibold tracking-[-0.02em]">
+              {title}
+            </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              className="z-icon-btn !h-9 !w-9 text-xl leading-none"
+              aria-label="Close dialog"
+            >
+              ×
+            </button>
+          </div>
+          <div
+            className={
+              bodyClassName ?? "min-h-0 flex-1 overflow-y-auto"
+            }
+          >
+            {children}
+          </div>
         </div>
       </div>
-    </div>
+    </Portal>
   );
 }

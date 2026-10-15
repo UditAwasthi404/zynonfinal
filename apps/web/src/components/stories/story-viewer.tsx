@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { MediaFrame } from "@/components/media/media-frame";
+import { Portal } from "@/components/ui/portal";
 import type { StoryTrayGroup } from "@/lib/types";
 
 export function StoryViewer({
@@ -82,14 +83,15 @@ export function StoryViewer({
   if (!group || !item) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90">
+    <Portal>
+    <div className="fixed inset-0 z-[190] flex items-center justify-center bg-black/90 p-3">
       <button
         type="button"
         className="absolute inset-0"
         aria-label="Close"
         onClick={onClose}
       />
-      <div className="relative z-10 flex h-[min(90dvh,720px)] w-full max-w-md flex-col px-3">
+      <div className="relative z-10 flex h-[min(90dvh,720px)] w-full max-w-md flex-col">
         <div className="mb-2 flex gap-1">
           {group.items.map((s, i) => (
             <div
@@ -162,5 +164,6 @@ export function StoryViewer({
         ) : null}
       </div>
     </div>
+    </Portal>
   );
 }

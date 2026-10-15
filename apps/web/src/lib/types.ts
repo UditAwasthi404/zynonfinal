@@ -10,6 +10,7 @@ export type SafeUser = {
   lastLoginAt: string | null;
   twoFactorEnabled: boolean;
   deletionScheduledAt: string | null;
+  encryptionPublicKey?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -173,6 +174,7 @@ export type ChatUser = {
   username: string;
   fullName: string | null;
   avatarUrl: string | null;
+  encryptionPublicKey?: string | null;
 };
 
 export type SharedPostPreview = {
@@ -230,6 +232,8 @@ export type ConversationThread = {
   members?: (ChatUser & { role?: string })[];
   /** When the other person last read this thread */
   peerLastReadAt?: string | null;
+  /** My wrapped AES room key for group E2E (iv.ct) */
+  e2eKeyWrap?: string | null;
   messages: ChatMessage[];
   nextCursor: string | null;
 };

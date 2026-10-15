@@ -117,6 +117,19 @@ export class MessagesController {
     });
   }
 
+  @Post(':conversationId/e2e-keys')
+  saveE2eKeys(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() body: { wraps?: Record<string, string> },
+  ) {
+    return this.messagesService.saveE2eKeyWraps(
+      user.id,
+      conversationId,
+      body.wraps ?? {},
+    );
+  }
+
   @Post(':conversationId/accept')
   accept(
     @CurrentUser() user: AuthUser,

@@ -25,6 +25,7 @@ const userCard = {
   username: true,
   fullName: true,
   avatarUrl: true,
+  encryptionPublicKey: true,
 } as const;
 
 const sharedPostSelect = {
@@ -261,6 +262,9 @@ export class MessagesService {
           : conversation.userLowLastReadAt;
     }
 
+    const wraps =
+      (conversation.e2eKeyWraps as Record<string, string> | null) ?? null;
+
     return {
       id: conversation.id,
       kind: conversation.kind,
@@ -274,9 +278,37 @@ export class MessagesService {
         role: m.role,
       })),
       peerLastReadAt,
+      e2eKeyWrap: wraps?.[userId] ?? null,
       messages,
       nextCursor: hasMore ? (page[0]?.id ?? null) : null,
     };
+  }
+
+  async saveE2eKeyWraps(
+    userId: string,
+    conversationId: string,
+    wraps: Record<string, string>,
+  ) {
+    await this.requireParticipant(userId, conversationId);
+    const entries = Object.entries(wraps).filter(
+      ([id, w]) => id && typeof w === 'string' && w.length > 8 && w.length < 4000,
+    );
+    if (entries.length === 0) {
+      throw new BadRequestException('No key wraps provided');
+    }
+    const existing = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { e2eKeyWraps: true },
+    });
+    const merged = {
+      ...((existing?.e2eKeyWraps as Record<string, string> | null) ?? {}),
+      ...Object.fromEntries(entries),
+    };
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { e2eKeyWraps: merged },
+    });
+    return { success: true as const, count: Object.keys(merged).length };
   }
 
   async createGroup(

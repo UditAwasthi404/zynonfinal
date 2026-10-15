@@ -854,6 +854,20 @@ export const api = {
     );
   },
 
+  setEncryptionPublicKey(publicKey: string) {
+    return request<SafeUser>("/users/me/encryption-key", {
+      method: "PUT",
+      body: { publicKey },
+    });
+  },
+
+  saveE2eKeyWraps(conversationId: string, wraps: Record<string, string>) {
+    return request<{ success: true; count: number }>(
+      `/messages/${encodeURIComponent(conversationId)}/e2e-keys`,
+      { method: "POST", body: { wraps } },
+    );
+  },
+
   /** Replay a persisted offline mutation (idempotent via header). */
   replayQueuedRequest(
     req: { path: string; method: string; body?: unknown },

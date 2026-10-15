@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -19,6 +20,7 @@ export type SafeUser = {
   lastLoginAt: Date | null;
   twoFactorEnabled: boolean;
   deletionScheduledAt: Date | null;
+  encryptionPublicKey: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -99,6 +101,29 @@ export class UsersService {
     return this.toSafeUser(user);
   }
 
+  async setEncryptionPublicKey(
+    userId: string,
+    publicKey: string,
+  ): Promise<SafeUser> {
+    const trimmed = publicKey.trim();
+    if (trimmed.length < 20 || trimmed.length > 4000) {
+      throw new BadRequestException('Invalid encryption public key');
+    }
+    try {
+      const parsed = JSON.parse(trimmed) as { kty?: string; crv?: string };
+      if (parsed.kty !== 'EC' || parsed.crv !== 'P-256') {
+        throw new Error('bad jwk');
+      }
+    } catch {
+      throw new BadRequestException('encryptionPublicKey must be a P-256 JWK');
+    }
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { encryptionPublicKey: trimmed },
+    });
+    return this.toSafeUser(user);
+  }
+
   toSafeUser(user: User): SafeUser {
     return {
       id: user.id,
@@ -112,6 +137,7 @@ export class UsersService {
       lastLoginAt: user.lastLoginAt,
       twoFactorEnabled: user.totpEnabled,
       deletionScheduledAt: user.deletionScheduledAt,
+      encryptionPublicKey: user.encryptionPublicKey ?? null,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };

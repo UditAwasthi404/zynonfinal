@@ -5,6 +5,7 @@ import {
   Get,
   Patch,
   Post,
+  Put,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -36,6 +37,17 @@ export class UsersController {
   @Patch('me')
   updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(user.id, dto);
+  }
+
+  @Put('me/encryption-key')
+  setEncryptionKey(
+    @CurrentUser() user: AuthUser,
+    @Body() body: { publicKey?: string },
+  ) {
+    return this.usersService.setEncryptionPublicKey(
+      user.id,
+      body.publicKey ?? '',
+    );
   }
 
   @Post('me/avatar')

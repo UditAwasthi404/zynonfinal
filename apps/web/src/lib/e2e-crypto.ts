@@ -1,0 +1,253 @@
+/**
+ * Device-local E2E for chat text.
+ * - Identity P-256 keypair in IndexedDB
+ * - DM: ECDH with peer public key → AES-GCM
+ * - Group: random AES room key, wrapped for each member via ECDH
+ *
+ * Ciphertext envelope: ENC1.<iv>.<ct> (base64url)
+ * Tradeoff: media/URLs stay plaintext; peers without a published
+ * public key receive plaintext until they upgrade.
+ */
+
+const IDB_NAME = "zynon-e2e";
+const IDB_STORE = "keys";
+const IDENTITY_ID = "identity";
+const ENC_PREFIX = "ENC1.";
+
+function b64url(buf: ArrayBuffer | Uint8Array) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromB64url(s: string) {
+  const pad = s.length % 4 === 0 ? "" : "=".repeat(4 - (s.length % 4));
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/") + pad;
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGet<T>(key: string): Promise<T | undefined> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const req = tx.objectStore(IDB_STORE).get(key);
+    req.onsuccess = () => resolve(req.result as T | undefined);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSet(key: string, value: unknown) {
+  const db = await openDb();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export type PublicKeyJwk = JsonWebKey;
+
+export async function ensureIdentityKeyPair(): Promise<{
+  publicKey: CryptoKey;
+  privateKey: CryptoKey;
+  publicJwk: PublicKeyJwk;
+}> {
+  const existing = await idbGet<{
+    publicJwk: PublicKeyJwk;
+    privateJwk: JsonWebKey;
+  }>(IDENTITY_ID);
+  if (existing) {
+    const publicKey = await crypto.subtle.importKey(
+      "jwk",
+      existing.publicJwk,
+      { name: "ECDH", namedCurve: "P-256" },
+      true,
+      [],
+    );
+    const privateKey = await crypto.subtle.importKey(
+      "jwk",
+      existing.privateJwk,
+      { name: "ECDH", namedCurve: "P-256" },
+      false,
+      ["deriveBits"],
+    );
+    return { publicKey, privateKey, publicJwk: existing.publicJwk };
+  }
+
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" },
+    true,
+    ["deriveBits"],
+  );
+  const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  await idbSet(IDENTITY_ID, { publicJwk, privateJwk });
+  return {
+    publicKey: pair.publicKey,
+    privateKey: pair.privateKey,
+    publicJwk,
+  };
+}
+
+async function importPeerPublic(jwk: PublicKeyJwk) {
+  return crypto.subtle.importKey(
+    "jwk",
+    jwk,
+    { name: "ECDH", namedCurve: "P-256" },
+    true,
+    [],
+  );
+}
+
+async function deriveAesKey(privateKey: CryptoKey, publicKey: CryptoKey) {
+  const bits = await crypto.subtle.deriveBits(
+    { name: "ECDH", public: publicKey },
+    privateKey,
+    256,
+  );
+  return crypto.subtle.importKey("raw", bits, { name: "AES-GCM" }, false, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+
+export function isEncryptedPayload(text: string | null | undefined) {
+  return Boolean(text && text.startsWith(ENC_PREFIX));
+}
+
+export async function encryptText(
+  plain: string,
+  aesKey: CryptoKey,
+): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    aesKey,
+    new TextEncoder().encode(plain),
+  );
+  return `${ENC_PREFIX}${b64url(iv)}.${b64url(ct)}`;
+}
+
+export async function decryptText(
+  envelope: string,
+  aesKey: CryptoKey,
+): Promise<string> {
+  if (!isEncryptedPayload(envelope)) return envelope;
+  const parts = envelope.slice(ENC_PREFIX.length).split(".");
+  if (parts.length !== 2) throw new Error("Bad envelope");
+  const iv = fromB64url(parts[0]);
+  const ct = fromB64url(parts[1]);
+  const pt = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    aesKey,
+    ct,
+  );
+  return new TextDecoder().decode(pt);
+}
+
+async function roomKeyStorageId(conversationId: string) {
+  return `room:${conversationId}`;
+}
+
+export async function getOrCreateRoomKey(
+  conversationId: string,
+): Promise<CryptoKey> {
+  const id = await roomKeyStorageId(conversationId);
+  const existing = await idbGet<JsonWebKey>(id);
+  if (existing) {
+    return crypto.subtle.importKey(
+      "jwk",
+      existing,
+      { name: "AES-GCM" },
+      false,
+      ["encrypt", "decrypt"],
+    );
+  }
+  const key = await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 },
+    true,
+    ["encrypt", "decrypt"],
+  );
+  const jwk = await crypto.subtle.exportKey("jwk", key);
+  await idbSet(id, jwk);
+  return key;
+}
+
+export async function setRoomKey(conversationId: string, key: CryptoKey) {
+  const jwk = await crypto.subtle.exportKey("jwk", key);
+  await idbSet(await roomKeyStorageId(conversationId), jwk);
+}
+
+/** DM: ECDH with peer. Group: local room key (shared out-of-band via wraps API). */
+export async function resolveConversationKey(opts: {
+  conversationId: string;
+  isGroup: boolean;
+  peerPublicJwk?: PublicKeyJwk | null;
+}): Promise<CryptoKey | null> {
+  const { privateKey } = await ensureIdentityKeyPair();
+  if (!opts.isGroup && opts.peerPublicJwk) {
+    try {
+      const peer = await importPeerPublic(opts.peerPublicJwk);
+      return deriveAesKey(privateKey, peer);
+    } catch {
+      return null;
+    }
+  }
+  // Group (or DM without peer key): use stored/created room key
+  return getOrCreateRoomKey(opts.conversationId);
+}
+
+export async function wrapRoomKeyForPeer(
+  roomKey: CryptoKey,
+  peerPublicJwk: PublicKeyJwk,
+): Promise<string> {
+  const { privateKey } = await ensureIdentityKeyPair();
+  const peer = await importPeerPublic(peerPublicJwk);
+  const wrapKey = await deriveAesKey(privateKey, peer);
+  const raw = await crypto.subtle.exportKey("raw", roomKey);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    wrapKey,
+    raw,
+  );
+  return `${b64url(iv)}.${b64url(ct)}`;
+}
+
+export async function unwrapRoomKeyFromPeer(
+  wrap: string,
+  peerPublicJwk: PublicKeyJwk,
+): Promise<CryptoKey> {
+  const { privateKey } = await ensureIdentityKeyPair();
+  const peer = await importPeerPublic(peerPublicJwk);
+  const wrapKey = await deriveAesKey(privateKey, peer);
+  const [ivB, ctB] = wrap.split(".");
+  const raw = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: fromB64url(ivB) },
+    wrapKey,
+    fromB64url(ctB),
+  );
+  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, [
+    "encrypt",
+    "decrypt",
+  ]);
+}

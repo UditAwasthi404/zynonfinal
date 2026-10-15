@@ -18,6 +18,7 @@ import {
   onRealtime,
 } from "@/lib/socket";
 import type { ChatMessage, ConversationThread } from "@/lib/types";
+import { useChatEncryption } from "@/hooks/use-chat-encryption";
 import { useAuth } from "@/providers/auth-provider";
 import {
   ChatComposer,
@@ -152,15 +153,23 @@ export function ConversationView({
   messagesRef.current = messages;
   nextCursorRef.current = nextCursor;
 
-  const upsertMessage = useCallback((msg: LocalMessage) => {
-    setMessages((prev) => {
-      const next = mergeMessage(prev, msg);
-      if (!msg.pending && !msg.failed) {
-        upsertCachedThreadMessage(conversationIdRef.current, msg);
-      }
-      return next;
-    });
-  }, []);
+  const { enabled: encryptionOn, encryptOutgoing, decryptMessage, decryptMany } =
+    useChatEncryption(thread);
+
+  const upsertMessage = useCallback(
+    (msg: LocalMessage) => {
+      void decryptMessage(msg).then((decoded) => {
+        setMessages((prev) => {
+          const next = mergeMessage(prev, decoded);
+          if (!decoded.pending && !decoded.failed) {
+            upsertCachedThreadMessage(conversationIdRef.current, decoded);
+          }
+          return next;
+        });
+      });
+    },
+    [decryptMessage],
+  );
 
   const load = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -191,7 +200,7 @@ export function ConversationView({
           });
         }
 
-        const confirmed = normalizeMessages(data.messages);
+        const confirmed = await decryptMany(normalizeMessages(data.messages));
         const applyMerged = (prev: LocalMessage[]) => {
           const serverIds = new Set(confirmed.map((m) => m.id));
           const stillLocal = prev.filter(
@@ -258,8 +267,13 @@ export function ConversationView({
         }
       }
     },
-    [conversationId],
+    [conversationId, decryptMany],
   );
+
+  useEffect(() => {
+    if (!encryptionOn) return;
+    void decryptMany(messagesRef.current).then(setMessages);
+  }, [encryptionOn, decryptMany, conversationId]);
 
   const loadOlder = useCallback(async () => {
     if (!nextCursor || loadingMoreRef.current) return;
@@ -428,99 +442,119 @@ export function ConversationView({
     (payload: ComposerSend) => {
       if (!thread || !user) return;
 
-      const clientId = `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const body: SendBody = {
-        conversationId,
-        clientId,
-        type: payload.type,
-      };
-      if (payload.type === "TEXT") {
-        body.text = payload.text;
-      } else if (payload.type === "GIF" || payload.type === "IMAGE") {
-        body.mediaUrl = payload.mediaUrl;
-        if (payload.text) body.text = payload.text;
-      } else {
-        body.mediaUrl = payload.mediaUrl;
-        body.durationMs = payload.durationMs;
-      }
-
-      upsertMessage({
-        id: clientId,
-        clientId,
-        type: payload.type,
-        text: body.text ?? null,
-        mediaUrl: body.mediaUrl ?? null,
-        durationMs: body.durationMs ?? null,
-        createdAt: new Date().toISOString(),
-        senderId: user.id,
-        isOwn: true,
-        pending: true,
-      });
-      setError(null);
-
-      const sock = getRealtimeSocket();
-      const finalizeOk = (msg: ChatMessage) => {
-        upsertMessage({
-          ...msg,
+      void (async () => {
+        const clientId = `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const body: SendBody = {
+          conversationId,
           clientId,
+          type: payload.type,
+        };
+        let plainText: string | undefined;
+        if (payload.type === "TEXT") {
+          plainText = payload.text;
+          body.text = await encryptOutgoing(payload.text);
+        } else if (payload.type === "GIF" || payload.type === "IMAGE") {
+          body.mediaUrl = payload.mediaUrl;
+          if (payload.text) {
+            plainText = payload.text;
+            body.text = await encryptOutgoing(payload.text);
+          }
+        } else {
+          body.mediaUrl = payload.mediaUrl;
+          body.durationMs = payload.durationMs;
+        }
+
+        upsertMessage({
+          id: clientId,
+          clientId,
+          type: payload.type,
+          text: body.text ?? null,
+          decryptedText: plainText,
+          mediaUrl: body.mediaUrl ?? null,
+          durationMs: body.durationMs ?? null,
+          createdAt: new Date().toISOString(),
+          senderId: user.id,
+          sender: {
+            id: user.id,
+            username: user.username,
+            fullName: user.fullName,
+            avatarUrl: user.avatarUrl,
+          },
           isOwn: true,
-          pending: false,
-          failed: false,
+          pending: true,
         });
-      };
-      const finalizeFail = (message: string) => {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.clientId === clientId
-              ? { ...m, pending: false, failed: true }
-              : m,
-          ),
-        );
-        setError(message);
-      };
+        setError(null);
 
-      const httpSend = () =>
-        api.sendInConversation(conversationId, {
-          type: body.type,
-          text: body.text,
-          mediaUrl: body.mediaUrl,
-          durationMs: body.durationMs,
-        });
-
-      if (sock?.connected && payload.type === "TEXT") {
-        sock
-          .timeout(5000)
-          .emit(
-            "message:send",
-            { conversationId, text: payload.text, clientId, type: "TEXT" },
-            (err: Error | null, ack?: SendAck) => {
-              if (err || !ack?.ok || !ack.message) {
-                void httpSend()
-                  .then(finalizeOk)
-                  .catch((httpErr) => {
-                    finalizeFail(
-                      httpErr instanceof ApiError
-                        ? httpErr.message
-                        : "Could not send",
-                    );
-                  });
-                return;
-              }
-              finalizeOk(ack.message);
-            },
+        const sock = getRealtimeSocket();
+        const finalizeOk = (msg: ChatMessage) => {
+          upsertMessage({
+            ...msg,
+            clientId,
+            decryptedText: plainText,
+            isOwn: true,
+            pending: false,
+            failed: false,
+          });
+        };
+        const finalizeFail = (message: string) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.clientId === clientId
+                ? { ...m, pending: false, failed: true }
+                : m,
+            ),
           );
-        return;
-      }
+          setError(message);
+        };
 
-      void httpSend()
-        .then(finalizeOk)
-        .catch((err) => {
-          finalizeFail(
-            err instanceof ApiError ? err.message : "Could not send",
-          );
-        });
+        const httpSend = () =>
+          api.sendInConversation(conversationId, {
+            type: body.type,
+            text: body.text,
+            mediaUrl: body.mediaUrl,
+            durationMs: body.durationMs,
+          });
+
+        if (sock?.connected && payload.type === "TEXT") {
+          sock
+            .timeout(5000)
+            .emit(
+              "message:send",
+              {
+                conversationId,
+                text: body.text,
+                clientId,
+                type: "TEXT",
+              },
+              (err: Error | null, ack?: SendAck) => {
+                if (err || !ack?.ok || !ack.message) {
+                  void httpSend()
+                    .then(finalizeOk)
+                    .catch((httpErr) => {
+                      finalizeFail(
+                        httpErr instanceof ApiError
+                          ? httpErr.message
+                          : "Could not send",
+                      );
+                    });
+                  return;
+                }
+                finalizeOk(ack.message);
+              },
+            );
+          return;
+        }
+
+        void httpSend()
+          .then(finalizeOk)
+          .catch((err) => {
+            finalizeFail(
+              err instanceof ApiError ? err.message : "Could not send",
+            );
+          });
+      })();
     },
-    [thread, user, conversationId, upsertMessage],
+    [thread, user, conversationId, upsertMessage, encryptOutgoing],
   );
 
   async function onAccept() {
@@ -708,6 +742,8 @@ export function ConversationView({
           key={conversationId}
           messages={messages}
           otherUser={thread.otherUser}
+          isGroup={isGroup}
+          encryptionOn={encryptionOn}
           peerLastReadAt={peerLastReadAt}
           peerTyping={peerTyping}
           embedded

@@ -173,8 +173,8 @@ export function CommentsModal({
       size="xl"
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div className="hidden border-r border-[var(--z-border)] bg-black lg:block">
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(180px,42%)_minmax(0,1fr)] lg:grid-rows-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,1fr)]">
+        <div className="flex min-h-0 items-center justify-center overflow-hidden border-b border-[var(--z-border)] bg-black lg:border-b-0 lg:border-r">
           <MediaFrame
             src={post.imageUrl}
             mediaType={post.mediaType}
@@ -184,11 +184,12 @@ export function CommentsModal({
             muted
             loop
             controls={post.mediaType === "VIDEO"}
+            className="max-h-full max-w-full object-contain"
           />
         </div>
 
-        <div className="flex min-h-0 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+        <div className="flex min-h-0 flex-col overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
             {comments === null ? (
               <p className="text-sm text-[var(--z-muted)]">Loading comments…</p>
             ) : comments.length === 0 ? (

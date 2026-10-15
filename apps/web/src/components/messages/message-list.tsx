@@ -8,15 +8,19 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import type { ChatMessage } from "@/lib/types";
+import type { ChatMessage, ChatUser } from "@/lib/types";
+import { isEncryptedPayload } from "@/lib/e2e-crypto";
 import { mediaUrl } from "@/lib/media-url";
 import { MediaFrame } from "@/components/media/media-frame";
+import { MediaLightbox } from "@/components/media/media-lightbox";
 import { Avatar } from "@/components/profile/avatar";
 
 export type LocalMessage = ChatMessage & {
   pending?: boolean;
   failed?: boolean;
   clientId?: string;
+  /** Cleared plaintext after E2E decrypt */
+  decryptedText?: string;
 };
 
 type OtherUser = {
@@ -149,7 +153,8 @@ function TypingDots({
 function MessageBubble({
   m,
   showAvatar,
-  otherUser,
+  showSenderName,
+  peer,
   isFirstInGroup,
   isLastInGroup,
   animate,
@@ -158,7 +163,8 @@ function MessageBubble({
 }: {
   m: LocalMessage;
   showAvatar: boolean;
-  otherUser?: OtherUser | null;
+  showSenderName: boolean;
+  peer?: ChatUser | OtherUser | null;
   isFirstInGroup: boolean;
   isLastInGroup: boolean;
   animate: boolean;
@@ -170,6 +176,14 @@ function MessageBubble({
   const media = type === "GIF" || type === "IMAGE" ? mediaUrl(m.mediaUrl) : null;
   const isMedia = type === "GIF" || type === "IMAGE" || type === "POST_SHARE";
   const isTexty = type === "TEXT" || type === "VOICE";
+  const encrypted = isEncryptedPayload(m.text);
+  const displayText = encrypted
+    ? m.decryptedText ?? "🔒 Encrypted message"
+    : m.text;
+  const senderName =
+    peer?.fullName?.trim() ||
+    (peer && "username" in peer ? peer.username : null) ||
+    "Member";
 
   const clusterClass = (() => {
     if (!isTexty) return "rounded-[16px]";
@@ -198,15 +212,19 @@ function MessageBubble({
       ].join(" ")}
     >
       {!own ? (
-        <div className="w-7 shrink-0 self-end">
-          {showAvatar && otherUser ? (
-            <Avatar
-              src={otherUser.avatarUrl}
-              name={otherUser.fullName || otherUser.username}
-              size="sm"
-              className="!h-7 !w-7 !text-[10px] ring-2 ring-[var(--z-bg)]"
-            />
-          ) : null}
+        <div className="w-8 shrink-0 self-end">
+          {showAvatar && peer ? (
+            <Link href={`/${"username" in peer ? peer.username : ""}`}>
+              <Avatar
+                src={peer.avatarUrl}
+                name={senderName}
+                size="sm"
+                className="!h-8 !w-8 !text-[10px] ring-2 ring-[var(--z-bg)]"
+              />
+            </Link>
+          ) : (
+            <div className="h-8 w-8" />
+          )}
         </div>
       ) : null}
 
@@ -226,6 +244,11 @@ function MessageBubble({
           m.pending ? "z-msg-bubble-pending" : "",
         ].join(" ")}
       >
+        {showSenderName && !own ? (
+          <p className="mb-0.5 px-0.5 text-[11px] font-semibold text-[var(--z-accent)]">
+            {senderName}
+          </p>
+        ) : null}
         {media ? (
           <button
             type="button"
@@ -290,14 +313,25 @@ function MessageBubble({
           </Link>
         ) : null}
 
-        {m.text ? (
+        {displayText ? (
           <p
             className={[
               "whitespace-pre-wrap break-words",
               isMedia ? "px-3 py-2 text-sm" : "",
             ].join(" ")}
           >
-            {m.text}
+            {displayText}
+            {encrypted && m.decryptedText ? (
+              <span
+                className={[
+                  "ml-1.5 inline-block align-middle text-[10px]",
+                  own ? "text-white/70" : "text-[var(--z-muted)]",
+                ].join(" ")}
+                title="End-to-end encrypted"
+              >
+                🔒
+              </span>
+            ) : null}
           </p>
         ) : null}
 
@@ -354,6 +388,7 @@ function MessageBubble({
 export function MessageList({
   messages,
   otherUser,
+  isGroup = false,
   peerLastReadAt,
   peerTyping,
   embedded = false,
@@ -361,9 +396,11 @@ export function MessageList({
   loadingMore,
   onLoadMore,
   header,
+  encryptionOn = false,
 }: {
   messages: LocalMessage[];
   otherUser?: OtherUser | null;
+  isGroup?: boolean;
   peerLastReadAt?: string | null;
   peerTyping?: boolean;
   embedded?: boolean;
@@ -371,6 +408,7 @@ export function MessageList({
   loadingMore?: boolean;
   onLoadMore?: () => void;
   header?: ReactNode;
+  encryptionOn?: boolean;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -398,15 +436,6 @@ export function MessageList({
       el.scrollTop = el.scrollHeight - prev;
     }
   }, [firstId]);
-
-  useEffect(() => {
-    if (!lightbox) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLightbox(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [lightbox]);
 
   // After first paint, only brand-new messages animate
   useEffect(() => {
@@ -510,17 +539,23 @@ export function MessageList({
                 new Date(b.createdAt).getTime() -
                   new Date(a.createdAt).getTime() <=
                 5 * 60 * 1000;
+              const sameSender =
+                (a: LocalMessage, b: LocalMessage) =>
+                  a.isOwn === b.isOwn && a.senderId === b.senderId;
               const isFirstInGroup =
                 !prev ||
-                prev.isOwn !== m.isOwn ||
+                !sameSender(prev, m) ||
                 !sameDay(prev.createdAt, m.createdAt) ||
                 !gapOk(prev, m);
               const isLastInGroup =
                 !next ||
-                next.isOwn !== m.isOwn ||
+                !sameSender(next, m) ||
                 !sameDay(next.createdAt, m.createdAt) ||
                 !gapOk(m, next);
               const showAvatar = !m.isOwn && isLastInGroup;
+              const showSenderName = Boolean(isGroup && !m.isOwn && isFirstInGroup);
+              const peer: ChatUser | OtherUser | null | undefined =
+                m.sender ?? otherUser;
               const showSeen =
                 m.isOwn &&
                 m.id === lastOwnId &&
@@ -557,7 +592,8 @@ export function MessageList({
                   <MessageBubble
                     m={m}
                     showAvatar={showAvatar}
-                    otherUser={otherUser}
+                    showSenderName={showSenderName}
+                    peer={peer}
                     isFirstInGroup={isFirstInGroup}
                     isLastInGroup={isLastInGroup}
                     animate={animate}
@@ -577,27 +613,16 @@ export function MessageList({
           {peerTyping ? (
             <TypingDots name={otherUser?.username} avatar={otherUser} />
           ) : null}
+          {encryptionOn ? (
+            <p className="pb-2 pt-1 text-center text-[11px] text-[var(--z-muted)]">
+              🔒 Messages in this chat are end-to-end encrypted
+            </p>
+          ) : null}
           <div ref={bottomRef} className="h-1" />
         </div>
       </div>
 
-      {lightbox ? (
-        <div
-          className="z-msg-lightbox fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Media preview"
-          onClick={() => setLightbox(null)}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={lightbox}
-            alt="Full size"
-            className="z-msg-lightbox-img max-h-[90dvh] max-w-[min(960px,100%)] rounded-xl object-contain shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      ) : null}
+      <MediaLightbox src={lightbox} onClose={() => setLightbox(null)} />
     </>
   );
 }

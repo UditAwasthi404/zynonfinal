@@ -136,6 +136,8 @@ model User {
   deletedAt DateTime?
   /// Private account: only approved followers can see posts
   isPrivate Boolean @default(false)
+  /// ECDH P-256 public JWK (JSON string) for client E2E chat
+  encryptionPublicKey String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -373,6 +375,8 @@ model Conversation {
   userHighLastReadAt DateTime?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
+  /// Per-member AES room-key wraps for group E2E: { [userId]: "iv.ct" }
+  e2eKeyWraps  Json?
   messages     Message[]
   members      ConversationMember[]
 
