@@ -6,6 +6,7 @@ import { SocketIoAdapter } from './common/socket-io.adapter.js';
 import { AppModule } from './app.module.js';
 
 const logger = new Logger('Bootstrap');
+const isVercel = Boolean(process.env.VERCEL);
 
 function assertRequiredEnv() {
   const required = [
@@ -17,7 +18,7 @@ function assertRequiredEnv() {
   const missing = required.filter((key) => !process.env[key]?.trim());
   if (missing.length > 0) {
     throw new Error(
-      `Missing required env vars: ${missing.join(', ')}. Set them in the Vercel project (Settings → Environment Variables).`,
+      `Missing required env vars: ${missing.join(', ')}. Set them in the Vercel project (Settings → Environment Variables) for Production + Preview.`,
     );
   }
 }
@@ -26,7 +27,6 @@ function corsOriginDelegate(
   origin: string | undefined,
   callback: (err: Error | null, allow?: boolean | string) => void,
 ) {
-  // Non-browser / same-origin tooling
   if (!origin) {
     callback(null, true);
     return;
@@ -53,10 +53,12 @@ async function bootstrap() {
     rawBody: false,
   });
 
-  // Required for Nest + Socket.IO realtime messaging (CORS + transports)
-  app.useWebSocketAdapter(new SocketIoAdapter(app));
+  // Socket.IO is unreliable on Vercel Functions; skip the custom adapter there.
+  // HTTP API (auth, feed, etc.) still works. Use a long-lived host for realtime later.
+  if (!isVercel) {
+    app.useWebSocketAdapter(new SocketIoAdapter(app));
+  }
 
-  // Needed for correct client IPs behind proxies / reverse proxies
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   app.enableCors({
@@ -80,9 +82,12 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
 
-  const port = process.env.PORT ?? 3001;
+  const port = Number(process.env.PORT ?? 3001);
   await app.listen(port);
-  logger.log(`Listening on ${port}`);
+  logger.log(`Listening on ${port}${isVercel ? ' (vercel)' : ''}`);
 }
 
-await bootstrap();
+bootstrap().catch((err) => {
+  console.error('Nest bootstrap failed:', err);
+  process.exit(1);
+});
