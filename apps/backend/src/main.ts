@@ -67,7 +67,14 @@ async function bootstrap() {
     origin: corsOriginDelegate,
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Accept',
+      'X-Idempotency-Key',
+      'If-None-Match',
+    ],
+    exposedHeaders: ['ETag'],
   });
 
   app.useStaticAssets(join(process.cwd(), 'uploads'), {

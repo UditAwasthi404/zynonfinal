@@ -5,6 +5,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import {
+  MsgKeys,
+  persistThreadSnapshot,
+  seedThreadFromCreate,
+  setCachedThread,
+  upsertCachedThreadMessage,
+} from "@/lib/message-cache";
+import { cachePeek } from "@/lib/query-cache";
+import {
   getRealtimeSocket,
   isRealtimeConnected,
   onRealtime,
@@ -137,9 +145,21 @@ export function ConversationView({
   conversationIdRef.current = conversationId;
   const typingClearRef = useRef<number | null>(null);
   const loadingMoreRef = useRef(false);
+  const threadRef = useRef<ConversationThread | null>(null);
+  const messagesRef = useRef<LocalMessage[]>([]);
+  const nextCursorRef = useRef<string | null>(null);
+  threadRef.current = thread;
+  messagesRef.current = messages;
+  nextCursorRef.current = nextCursor;
 
   const upsertMessage = useCallback((msg: LocalMessage) => {
-    setMessages((prev) => mergeMessage(prev, msg));
+    setMessages((prev) => {
+      const next = mergeMessage(prev, msg);
+      if (!msg.pending && !msg.failed) {
+        upsertCachedThreadMessage(conversationIdRef.current, msg);
+      }
+      return next;
+    });
   }, []);
 
   const load = useCallback(
@@ -170,34 +190,58 @@ export function ConversationView({
               : prev;
           });
         }
+
+        const confirmed = normalizeMessages(data.messages);
+        const applyMerged = (prev: LocalMessage[]) => {
+          const serverIds = new Set(confirmed.map((m) => m.id));
+          const stillLocal = prev.filter(
+            (m) => (m.pending || m.failed) && !serverIds.has(m.id),
+          );
+          const oldestServer = confirmed[0]?.createdAt;
+          const older = oldestServer
+            ? prev.filter(
+                (m) =>
+                  !m.pending &&
+                  !m.failed &&
+                  !serverIds.has(m.id) &&
+                  new Date(m.createdAt).getTime() <
+                    new Date(oldestServer).getTime(),
+              )
+            : [];
+          const merged = [...older, ...confirmed, ...stillLocal];
+          persistThreadSnapshot(
+            requestedId,
+            data,
+            merged,
+            data.nextCursor,
+          );
+          return merged;
+        };
+
         if (silent) {
-          setMessages((prev) => {
-            const confirmed = normalizeMessages(data.messages);
-            const serverIds = new Set(confirmed.map((m) => m.id));
-            const stillLocal = prev.filter(
-              (m) => (m.pending || m.failed) && !serverIds.has(m.id),
-            );
-            // Keep older pages that silent sync doesn't include
-            const oldestServer = confirmed[0]?.createdAt;
-            const older = oldestServer
-              ? prev.filter(
-                  (m) =>
-                    !m.pending &&
-                    !m.failed &&
-                    !serverIds.has(m.id) &&
-                    new Date(m.createdAt).getTime() <
-                      new Date(oldestServer).getTime(),
-                )
-              : [];
-            return [...older, ...confirmed, ...stillLocal];
-          });
+          setMessages(applyMerged);
         } else {
-          setMessages(normalizeMessages(data.messages));
+          setMessages((prev) =>
+            prev.length ? applyMerged(prev) : confirmed,
+          );
+          if (!messagesRef.current.length) {
+            setCachedThread(data);
+          }
         }
       } catch (err) {
         if (requestedId !== conversationIdRef.current) return;
         if (!silent && gen !== loadGen.current) return;
         if (!silent) {
+          const warm = cachePeek<ConversationThread>(
+            MsgKeys.thread(requestedId),
+          );
+          if (warm) {
+            setThread(warm);
+            setMessages(normalizeMessages(warm.messages));
+            setNextCursor(warm.nextCursor);
+            setLoading(false);
+            return;
+          }
           setThread(null);
           setMessages([]);
           setError(
@@ -231,7 +275,14 @@ export function ConversationView({
       setMessages((prev) => {
         const older = normalizeMessages(data.messages);
         const ids = new Set(prev.map((m) => m.id));
-        return [...older.filter((m) => !ids.has(m.id)), ...prev];
+        const merged = [...older.filter((m) => !ids.has(m.id)), ...prev];
+        persistThreadSnapshot(
+          conversationId,
+          threadRef.current,
+          merged,
+          data.nextCursor,
+        );
+        return merged;
       });
     } catch {
       /* keep current page */
@@ -245,7 +296,22 @@ export function ConversationView({
     if (!user) return;
     setPeerTyping(false);
     setPeerLastReadAt(null);
-    setNextCursor(null);
+    // Instant paint from localStorage
+    const warm = cachePeek<ConversationThread>(
+      MsgKeys.thread(conversationId),
+    );
+    if (warm) {
+      setThread(warm);
+      setMessages(normalizeMessages(warm.messages));
+      setNextCursor(warm.nextCursor);
+      if (warm.peerLastReadAt) setPeerLastReadAt(warm.peerLastReadAt);
+      setLoading(false);
+    } else {
+      setNextCursor(null);
+      setThread(null);
+      setMessages([]);
+      setLoading(true);
+    }
     void load();
   }, [user?.id, conversationId, load, user]);
 
@@ -464,6 +530,7 @@ export function ConversationView({
       setThread(data);
       setNextCursor(data.nextCursor);
       setMessages(normalizeMessages(data.messages));
+      seedThreadFromCreate(data);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not accept");
     } finally {

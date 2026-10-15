@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ApiError, api } from "@/lib/api";
-import type { MediaKind, PostItem } from "@/lib/types";
+import { ApiError } from "@/lib/api";
+import type { MediaKind } from "@/lib/types";
+import { useUploadQueue } from "@/providers/upload-queue-provider";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Modal } from "./modal";
@@ -25,11 +26,12 @@ function formatBytes(n: number) {
 export function NewPostModal({
   open,
   onClose,
-  onCreated,
+  onQueued,
 }: {
   open: boolean;
   onClose: () => void;
-  onCreated: (post: PostItem) => void;
+  /** Fired when the post is handed to the background upload queue */
+  onQueued?: () => void;
 }) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,9 +41,9 @@ export function NewPostModal({
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [showUrl, setShowUrl] = useState(false);
+  const { enqueuePost } = useUploadQueue();
 
   useEffect(() => {
     if (!open) return;
@@ -53,7 +55,6 @@ export function NewPostModal({
     setError(null);
     setDragging(false);
     setShowUrl(false);
-    setPending(false);
   }, [open]);
 
   useEffect(() => {
@@ -63,7 +64,11 @@ export function NewPostModal({
     }
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
+    // Keep blob alive until upload queue owns it — don't revoke on change here
+    // if we're about to enqueue; revoke only when clearing without share.
+    return () => {
+      /* revoked on clearMedia or after queue finishes */
+    };
   }, [file]);
 
   function pickFile(next: File | null) {
@@ -71,8 +76,10 @@ export function NewPostModal({
     setShowUrl(false);
     setMode("upload");
     setImageUrl("");
+    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     if (!next) {
       setFile(null);
+      setPreviewUrl(null);
       return;
     }
     const allowed = ACCEPT.split(",");
@@ -95,6 +102,7 @@ export function NewPostModal({
   }
 
   function clearMedia() {
+    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     setFile(null);
     setImageUrl("");
     setPreviewUrl(null);
@@ -102,32 +110,36 @@ export function NewPostModal({
     if (inputRef.current) inputRef.current.value = "";
   }
 
-  async function onSubmit(e: React.FormEvent) {
+  function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setPending(true);
     setError(null);
     try {
-      let finalUrl = imageUrl.trim();
-      let mediaType: MediaKind = "IMAGE";
       if (mode === "upload") {
-        if (!file) throw new ApiError("Choose a photo or video to upload", 400);
-        const uploaded = await api.uploadPostImage(file);
-        finalUrl = uploaded.imageUrl;
-        mediaType = uploaded.mediaType;
-      } else if (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(finalUrl)) {
-        mediaType = "VIDEO";
+        if (!file || !previewUrl) {
+          throw new ApiError("Choose a photo or video to upload", 400);
+        }
+        // Transfer blob ownership to the background queue
+        enqueuePost({
+          file,
+          previewUrl,
+          caption,
+        });
+        setFile(null);
+        setPreviewUrl(null);
+        if (inputRef.current) inputRef.current.value = "";
+      } else {
+        const finalUrl = imageUrl.trim();
+        if (!finalUrl) throw new ApiError("Enter a media URL", 400);
+        enqueuePost({
+          imageUrl: finalUrl,
+          previewUrl: finalUrl,
+          caption,
+        });
       }
-      const post = await api.createPost({
-        imageUrl: finalUrl,
-        mediaType,
-        caption: caption.trim() || undefined,
-      });
-      onCreated(post);
+      onQueued?.();
       onClose();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not create post");
-    } finally {
-      setPending(false);
     }
   }
 
@@ -139,6 +151,7 @@ export function NewPostModal({
     (file && kindOf(file) === "VIDEO") ||
     (!!preview && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(preview));
   const hasMedia = Boolean(preview);
+  const pending = false;
 
   return (
     <Modal open={open} title="New post" onClose={onClose} size="xl">
@@ -374,16 +387,11 @@ export function NewPostModal({
             </div>
 
             <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[var(--z-border)] pt-4 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onClose}
-                disabled={pending}
-              >
+              <Button type="button" variant="secondary" onClick={onClose}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={pending || !canSubmit}>
-                {pending ? "Sharing…" : "Share post"}
+              <Button type="submit" disabled={!canSubmit}>
+                Share post
               </Button>
             </div>
           </div>

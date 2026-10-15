@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
+import { MsgKeys } from "@/lib/message-cache";
+import { cacheInvalidate } from "@/lib/query-cache";
 import type { ProfileListUser } from "@/lib/types";
 import { Modal } from "@/components/profile/modal";
 import { Avatar } from "@/components/profile/avatar";
@@ -64,6 +66,7 @@ export function NewMessageModal({
     setError(null);
     try {
       const msg = await api.sendMessage(to, body);
+      cacheInvalidate(MsgKeys.inbox);
       onClose();
       if (msg.conversationId) {
         router.push(`/messages/${msg.conversationId}`);

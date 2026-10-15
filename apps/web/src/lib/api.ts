@@ -47,6 +47,10 @@ type RequestOptions = {
   body?: unknown;
   auth?: boolean;
   retry?: boolean;
+  /** Client idempotency key — server should dedupe on this */
+  idempotencyKey?: string;
+  /** Optional ETag for conditional GET */
+  ifNoneMatch?: string;
 };
 
 async function parseError(res: Response): Promise<ApiError> {
@@ -103,12 +107,22 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     const access = tokenStorage.getAccess();
     if (access) headers.Authorization = `Bearer ${access}`;
   }
+  if (options.idempotencyKey) {
+    headers["X-Idempotency-Key"] = options.idempotencyKey;
+  }
+  if (options.ifNoneMatch) {
+    headers["If-None-Match"] = options.ifNoneMatch;
+  }
 
   const res = await fetch(`${apiUrl()}${path}`, {
     method: options.method ?? "GET",
     headers,
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
+
+  if (res.status === 304) {
+    return undefined as T;
+  }
 
   if (res.status === 401 && options.auth !== false && options.retry !== false) {
     refreshPromise ??= refreshTokens().finally(() => {
@@ -838,6 +852,32 @@ export const api = {
       `/stories/${encodeURIComponent(id)}`,
       { method: "DELETE" },
     );
+  },
+
+  /** Replay a persisted offline mutation (idempotent via header). */
+  replayQueuedRequest(
+    req: { path: string; method: string; body?: unknown },
+    idempotencyKey: string,
+  ) {
+    return request<unknown>(req.path, {
+      method: req.method,
+      body: req.body,
+      idempotencyKey,
+    });
+  },
+
+  /** Delta sync since a server timestamp (ISO). */
+  changesSince(since: string) {
+    const params = new URLSearchParams({ since });
+    return request<{
+      serverTime: string;
+      posts: { upserted: PostItem[]; deletedIds: string[] };
+      inbox: { upserted: InboxThread[]; deletedIds: string[] };
+      notifications: {
+        upserted: unknown[];
+        deletedIds: string[];
+      };
+    }>(`/sync/changes?${params}`);
   },
 };
 

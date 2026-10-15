@@ -59,14 +59,16 @@ export default function CreatePostScreen() {
           type: mime,
           caption: caption.trim() || undefined,
         });
-      } else {
-        await api.createPost({
-          uri,
-          name,
-          type: mime,
-          caption: caption.trim() || undefined,
-        });
+        router.back();
+        return;
       }
+      const { enqueueMobilePost } = await import("@/lib/upload-queue");
+      enqueueMobilePost({
+        uri,
+        name,
+        type: mime,
+        caption: caption.trim() || undefined,
+      });
       router.back();
     } catch (err) {
       Alert.alert(

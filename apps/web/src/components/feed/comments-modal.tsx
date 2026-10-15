@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import {
+  CacheTTL,
+  cachePeek,
+  cacheSet,
+  cachedQuery,
+} from "@/lib/query-cache";
 import type { CommentItem, PostItem } from "@/lib/types";
+import { useAuth } from "@/providers/auth-provider";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Modal } from "@/components/profile/modal";
 import { Button } from "@/components/ui/button";
@@ -15,6 +22,10 @@ import { CommentThread } from "./comment-thread";
 
 const EMOJIS = ["😀", "😂", "❤️", "🔥", "👍", "👏", "🎉", "😍", "😢", "😮"];
 
+function commentsKey(postId: string) {
+  return `comments:${postId}`;
+}
+
 export function CommentsModal({
   open,
   post,
@@ -26,31 +37,40 @@ export function CommentsModal({
   onClose: () => void;
   onCountChange?: (count: number) => void;
 }) {
+  const { user } = useAuth();
   const [comments, setComments] = useState<CommentItem[] | null>(null);
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showEmoji, setShowEmoji] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const sending = useRef(false);
 
   useEffect(() => {
     if (!open) return;
-    setComments(null);
+    const key = commentsKey(post.id);
+    const warm = cachePeek<CommentItem[]>(key);
+    setComments(warm ?? null);
     setReplyTo(null);
     setText("");
     setError(null);
-    void api
-      .listComments(post.id)
+    if (warm) onCountChange?.(countCommentTree(warm));
+
+    void cachedQuery(key, () => api.listComments(post.id), {
+      ttlMs: CacheTTL.comments,
+      staleWhileRevalidate: true,
+    })
       .then((list) => {
         setComments(list);
         onCountChange?.(countCommentTree(list));
       })
       .catch((err) => {
-        setError(
-          err instanceof ApiError ? err.message : "Could not load comments",
-        );
-        setComments([]);
+        if (!warm) {
+          setError(
+            err instanceof ApiError ? err.message : "Could not load comments",
+          );
+          setComments([]);
+        }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, post.id]);
@@ -59,49 +79,86 @@ export function CommentsModal({
     if (replyTo) inputRef.current?.focus();
   }, [replyTo]);
 
+  function persist(next: CommentItem[]) {
+    cacheSet(commentsKey(post.id), next, CacheTTL.comments);
+    onCountChange?.(countCommentTree(next));
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const value = text.trim();
-    if (!value || busy) return;
-    setBusy(true);
+    if (!value || sending.current || !user) return;
+    sending.current = true;
     setError(null);
+
+    const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimistic: CommentItem = {
+      id: tempId,
+      text: value,
+      createdAt: new Date().toISOString(),
+      parentId: replyTo?.id ?? null,
+      author: {
+        id: user.id,
+        username: user.username,
+        fullName: user.fullName,
+        avatarUrl: user.avatarUrl,
+      },
+      isOwn: true,
+      replies: [],
+    };
+
+    const parentId = replyTo?.id;
+    setComments((prev) => {
+      const list = prev ?? [];
+      const next = parentId
+        ? insertCommentReply(list, parentId, optimistic)
+        : [...list, optimistic];
+      persist(next);
+      return next;
+    });
+    setText("");
+    setReplyTo(null);
+    setShowEmoji(false);
+
     try {
-      const created = await api.createComment(
-        post.id,
-        value,
-        replyTo?.id,
-      );
+      const created = await api.createComment(post.id, value, parentId);
       setComments((prev) => {
-        const list = prev ?? [];
-        const next = replyTo
-          ? insertCommentReply(list, replyTo.id, created)
-          : [...list, created];
-        onCountChange?.(countCommentTree(next));
+        if (!prev) return prev;
+        const replaced = replaceTemp(prev, tempId, created);
+        persist(replaced);
+        return replaced;
+      });
+    } catch (err) {
+      setComments((prev) => {
+        if (!prev) return prev;
+        const next = removeCommentFromTree(prev, tempId);
+        persist(next);
         return next;
       });
-      setText("");
-      setReplyTo(null);
-      setShowEmoji(false);
-    } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not post comment",
       );
     } finally {
-      setBusy(false);
+      sending.current = false;
     }
   }
 
   async function remove(comment: CommentItem) {
+    const snapshot = comments;
+    setComments((prev) => {
+      if (!prev) return prev;
+      const next = removeCommentFromTree(prev, comment.id);
+      persist(next);
+      return next;
+    });
+    if (replyTo?.id === comment.id) setReplyTo(null);
     try {
       await api.deleteComment(post.id, comment.id);
-      setComments((prev) => {
-        if (!prev) return prev;
-        const next = removeCommentFromTree(prev, comment.id);
-        onCountChange?.(countCommentTree(next));
-        return next;
-      });
-      if (replyTo?.id === comment.id) setReplyTo(null);
     } catch (err) {
+      if (snapshot) {
+        setComments(snapshot);
+        persist(snapshot);
+      }
       setError(
         err instanceof ApiError ? err.message : "Could not delete comment",
       );
@@ -192,7 +249,7 @@ export function CommentsModal({
                 }
                 className="h-10 flex-1 rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm outline-none focus:border-[var(--z-accent)] focus:ring-2 focus:ring-[var(--z-ring)]"
               />
-              <Button type="submit" disabled={busy || !text.trim()}>
+              <Button type="submit" disabled={!text.trim() || !user}>
                 Post
               </Button>
             </form>
@@ -219,4 +276,18 @@ export function CommentsModal({
       </div>
     </Modal>
   );
+}
+
+function replaceTemp(
+  list: CommentItem[],
+  tempId: string,
+  real: CommentItem,
+): CommentItem[] {
+  return list.map((c) => {
+    if (c.id === tempId) return { ...real, replies: c.replies ?? [] };
+    if (c.replies?.length) {
+      return { ...c, replies: replaceTemp(c.replies, tempId, real) };
+    }
+    return c;
+  });
 }

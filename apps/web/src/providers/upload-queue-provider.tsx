@@ -1,0 +1,273 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { ApiError, api } from "@/lib/api";
+import { prependCachedPost } from "@/lib/optimistic-cache";
+import { cacheInvalidate } from "@/lib/query-cache";
+import type { MediaKind, PostItem } from "@/lib/types";
+
+export type UploadJob = {
+  id: string;
+  status: "queued" | "uploading" | "publishing" | "done" | "error";
+  previewUrl: string;
+  caption: string;
+  mode: "file" | "url";
+  file?: File;
+  imageUrl?: string;
+  mediaType?: MediaKind;
+  error?: string;
+  post?: PostItem;
+  createdAt: number;
+};
+
+type UploadQueueContextValue = {
+  jobs: UploadJob[];
+  activeCount: number;
+  enqueuePost: (input: {
+    file?: File;
+    imageUrl?: string;
+    caption?: string;
+    previewUrl: string;
+  }) => string;
+  dismissJob: (id: string) => void;
+  retryJob: (id: string) => void;
+};
+
+const UploadQueueContext = createContext<UploadQueueContextValue | null>(null);
+
+const listeners = new Set<(post: PostItem) => void>();
+
+export function onPostUploaded(fn: (post: PostItem) => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+function notifyUploaded(post: PostItem) {
+  for (const fn of listeners) fn(post);
+}
+
+export function UploadQueueProvider({ children }: { children: ReactNode }) {
+  const [jobs, setJobs] = useState<UploadJob[]>([]);
+  const processing = useRef(false);
+  const jobsRef = useRef(jobs);
+  jobsRef.current = jobs;
+
+  const updateJob = useCallback((id: string, patch: Partial<UploadJob>) => {
+    setJobs((prev) =>
+      prev.map((j) => (j.id === id ? { ...j, ...patch } : j)),
+    );
+  }, []);
+
+  const processQueue = useCallback(async () => {
+    if (processing.current) return;
+    processing.current = true;
+    try {
+      while (true) {
+        const next = jobsRef.current.find((j) => j.status === "queued");
+        if (!next) break;
+
+        updateJob(next.id, { status: "uploading", error: undefined });
+        try {
+          let imageUrl = next.imageUrl?.trim() ?? "";
+          let mediaType: MediaKind = next.mediaType ?? "IMAGE";
+
+          if (next.mode === "file") {
+            if (!next.file) throw new ApiError("Missing file", 400);
+            const uploaded = await api.uploadPostImage(next.file);
+            imageUrl = uploaded.imageUrl;
+            mediaType = uploaded.mediaType;
+          } else if (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(imageUrl)) {
+            mediaType = "VIDEO";
+          }
+
+          updateJob(next.id, { status: "publishing", imageUrl, mediaType });
+          const post = await api.createPost({
+            imageUrl,
+            mediaType,
+            caption: next.caption.trim() || undefined,
+          });
+
+          cacheInvalidate("feed:");
+          cacheInvalidate("explore:");
+          cacheInvalidate("profile-posts:");
+          prependCachedPost(post);
+          notifyUploaded(post);
+          updateJob(next.id, { status: "done", post });
+
+          // Auto-dismiss success after a beat
+          window.setTimeout(() => {
+            setJobs((prev) => {
+              const job = prev.find((j) => j.id === next.id);
+              if (job?.previewUrl.startsWith("blob:")) {
+                URL.revokeObjectURL(job.previewUrl);
+              }
+              return prev.filter((j) => j.id !== next.id);
+            });
+          }, 3500);
+        } catch (err) {
+          updateJob(next.id, {
+            status: "error",
+            error:
+              err instanceof ApiError
+                ? err.message
+                : "Could not share post",
+          });
+        }
+      }
+    } finally {
+      processing.current = false;
+    }
+  }, [updateJob]);
+
+  useEffect(() => {
+    if (jobs.some((j) => j.status === "queued")) {
+      void processQueue();
+    }
+  }, [jobs, processQueue]);
+
+  const enqueuePost = useCallback(
+    (input: {
+      file?: File;
+      imageUrl?: string;
+      caption?: string;
+      previewUrl: string;
+    }) => {
+      const id =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `up-${Date.now()}`;
+      const job: UploadJob = {
+        id,
+        status: "queued",
+        previewUrl: input.previewUrl,
+        caption: input.caption?.trim() ?? "",
+        mode: input.file ? "file" : "url",
+        file: input.file,
+        imageUrl: input.imageUrl,
+        mediaType: input.file?.type.startsWith("video/")
+          ? "VIDEO"
+          : "IMAGE",
+        createdAt: Date.now(),
+      };
+      setJobs((prev) => [...prev, job]);
+      return id;
+    },
+    [],
+  );
+
+  const dismissJob = useCallback((id: string) => {
+    setJobs((prev) => {
+      const job = prev.find((j) => j.id === id);
+      if (job?.previewUrl.startsWith("blob:") && job.status !== "uploading") {
+        URL.revokeObjectURL(job.previewUrl);
+      }
+      return prev.filter((j) => j.id !== id);
+    });
+  }, []);
+
+  const retryJob = useCallback((id: string) => {
+    setJobs((prev) =>
+      prev.map((j) =>
+        j.id === id ? { ...j, status: "queued", error: undefined } : j,
+      ),
+    );
+  }, []);
+
+  const value = useMemo<UploadQueueContextValue>(
+    () => ({
+      jobs,
+      activeCount: jobs.filter((j) =>
+        ["queued", "uploading", "publishing"].includes(j.status),
+      ).length,
+      enqueuePost,
+      dismissJob,
+      retryJob,
+    }),
+    [jobs, enqueuePost, dismissJob, retryJob],
+  );
+
+  return (
+    <UploadQueueContext.Provider value={value}>
+      {children}
+      <UploadStatusBar />
+    </UploadQueueContext.Provider>
+  );
+}
+
+export function useUploadQueue() {
+  const ctx = useContext(UploadQueueContext);
+  if (!ctx) {
+    throw new Error("useUploadQueue must be used within UploadQueueProvider");
+  }
+  return ctx;
+}
+
+function UploadStatusBar() {
+  const { jobs, dismissJob, retryJob } = useUploadQueue();
+  const visible = jobs.filter((j) => j.status !== "done").slice(-3);
+  if (visible.length === 0) return null;
+
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-[70] flex flex-col items-end gap-2 px-3 md:bottom-4 md:right-4 md:left-auto md:w-[360px] md:px-0">
+      {visible.map((job) => (
+        <div
+          key={job.id}
+          className="pointer-events-auto flex w-full items-center gap-3 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] p-3 shadow-[var(--z-shadow)]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={job.previewUrl}
+            alt=""
+            className="h-12 w-12 shrink-0 rounded-[var(--z-radius-sm)] object-cover bg-[var(--z-surface-soft)]"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">
+              {job.status === "error"
+                ? "Upload failed"
+                : job.status === "publishing"
+                  ? "Publishing…"
+                  : "Uploading in background…"}
+            </p>
+            <p className="truncate text-xs text-[var(--z-muted)]">
+              {job.error ??
+                (job.caption
+                  ? job.caption
+                  : "You can keep using Zynon")}
+            </p>
+          </div>
+          {job.status === "error" ? (
+            <div className="flex shrink-0 flex-col gap-1">
+              <button
+                type="button"
+                className="text-xs font-semibold text-[var(--z-accent)]"
+                onClick={() => retryJob(job.id)}
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                className="text-xs font-semibold text-[var(--z-muted)]"
+                onClick={() => dismissJob(job.id)}
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : (
+            <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-[var(--z-border)] border-t-[var(--z-accent)]" />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

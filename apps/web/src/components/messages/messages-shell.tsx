@@ -12,6 +12,14 @@ import {
 } from "react";
 import { api } from "@/lib/api";
 import {
+  MsgKeys,
+  clearInboxUnread,
+  patchInboxFromMessage as patchCachedInbox,
+  setCachedInbox,
+  setCachedRequests,
+} from "@/lib/message-cache";
+import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
+import {
   getRealtimeSocket,
   isRealtimeConnected,
   onRealtime,
@@ -191,15 +199,35 @@ export function MessagesShell({
       try {
         if (tab === "inbox") {
           const [rows, requests] = await Promise.all([
-            api.listInbox(),
-            api.listMessageRequests().catch(() => [] as InboxThread[]),
+            cachedQuery(MsgKeys.inbox, () => api.listInbox(), {
+              ttlMs: CacheTTL.inbox,
+              staleWhileRevalidate: true,
+            }),
+            cachedQuery(
+              MsgKeys.requests,
+              () => api.listMessageRequests(),
+              {
+                ttlMs: CacheTTL.messageRequests,
+                staleWhileRevalidate: true,
+              },
+            ).catch(() => [] as InboxThread[]),
           ]);
           setThreads(rows);
+          setCachedInbox(rows);
           setRequestCount(requests.length);
+          setCachedRequests(requests);
         } else {
-          const rows = await api.listMessageRequests();
+          const rows = await cachedQuery(
+            MsgKeys.requests,
+            () => api.listMessageRequests(),
+            {
+              ttlMs: CacheTTL.messageRequests,
+              staleWhileRevalidate: true,
+            },
+          );
           setThreads(rows);
           setRequestCount(rows.length);
+          setCachedRequests(rows);
         }
       } catch {
         /* chat pane surfaces load errors */
@@ -212,8 +240,20 @@ export function MessagesShell({
 
   useEffect(() => {
     if (!user) return;
+    // Hydrate from localStorage after mount (no Date.now in render)
+    const key = tab === "inbox" ? MsgKeys.inbox : MsgKeys.requests;
+    const warm = cachePeek<InboxThread[]>(key);
+    if (warm) {
+      setThreads(warm);
+      setLoading(false);
+    } else {
+      setThreads([]);
+      setLoading(true);
+    }
+    const warmRequests = cachePeek<InboxThread[]>(MsgKeys.requests);
+    if (warmRequests) setRequestCount(warmRequests.length);
     void load();
-  }, [user?.id, load]);
+  }, [user?.id, load, tab, user]);
 
   const loadRef = useRef(load);
   loadRef.current = load;
@@ -221,6 +261,8 @@ export function MessagesShell({
   activeIdRef.current = activeConversationId;
   const userIdRef = useRef(user?.id);
   userIdRef.current = user?.id;
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   // Fallback poll only when realtime is down
   useEffect(() => {
@@ -270,7 +312,20 @@ export function MessagesShell({
           activeIdRef.current,
         );
         // Unknown thread → full refresh
-        if (patched === prev) scheduleRefresh();
+        if (patched === prev) {
+          scheduleRefresh();
+          return patched;
+        }
+        if (tabRef.current === "inbox") {
+          setCachedInbox(patched);
+        } else {
+          patchCachedInbox(
+            payload.conversationId!,
+            payload.message!,
+            uid,
+            activeIdRef.current,
+          );
+        }
         return patched;
       });
     };
@@ -296,16 +351,19 @@ export function MessagesShell({
     };
   }, [user?.id]);
 
-  // Clear unread badge for the open conversation locally
+  // Clear unread badge for the open conversation locally + cache
   useEffect(() => {
     if (!activeConversationId) return;
-    setThreads((prev) =>
-      prev.map((t) =>
+    setThreads((prev) => {
+      const next = prev.map((t) =>
         t.id === activeConversationId
           ? { ...t, unread: false, unreadCount: 0 }
           : t,
-      ),
-    );
+      );
+      if (tabRef.current === "inbox") setCachedInbox(next);
+      else clearInboxUnread(activeConversationId);
+      return next;
+    });
   }, [activeConversationId]);
 
   const openCompose = useCallback((username = "") => {

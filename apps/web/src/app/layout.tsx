@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { JetBrains_Mono, Plus_Jakarta_Sans, Syne } from "next/font/google";
 import { AuthProvider } from "@/providers/auth-provider";
+import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
+import { UploadQueueProvider } from "@/providers/upload-queue-provider";
 import "./globals.css";
 
 const body = Plus_Jakarta_Sans({
@@ -42,7 +44,11 @@ export default function RootLayout({
     >
       <body className="z-atmosphere min-h-full antialiased">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <QueryProvider>
+            <AuthProvider>
+              <UploadQueueProvider>{children}</UploadQueueProvider>
+            </AuthProvider>
+          </QueryProvider>
         </ThemeProvider>
         <Analytics />
       </body>

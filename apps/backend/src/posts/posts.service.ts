@@ -10,6 +10,7 @@ import {
   NotificationType,
   UserStatus,
 } from '@prisma/client';
+import { MemoryCacheService } from '../common/cache/memory-cache.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateCommentDto } from './dto/create-comment.dto';
@@ -72,6 +73,7 @@ export class PostsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly cache: MemoryCacheService,
   ) {}
 
   async create(userId: string, dto: CreatePostDto) {
@@ -97,6 +99,7 @@ export class PostsService {
         user: { select: authorSelect },
       },
     });
+    this.cache.invalidate(`explore:`);
     const [enriched] = await this.enrichPosts(userId, [post]);
     return enriched;
   }
@@ -190,8 +193,22 @@ export class PostsService {
 
   /**
    * Explore: recent posts from public accounts (not muted/blocked).
+   * First page is cached briefly per viewer.
    */
   async explore(viewerId: string, opts?: { cursor?: string; limit?: number }) {
+    const limit = opts?.limit ?? 20;
+    if (!opts?.cursor) {
+      return this.cache.getOrSet(`explore:${viewerId}:${limit}`, 30_000, () =>
+        this.exploreUncached(viewerId, { limit }),
+      );
+    }
+    return this.exploreUncached(viewerId, opts);
+  }
+
+  private async exploreUncached(
+    viewerId: string,
+    opts?: { cursor?: string; limit?: number },
+  ) {
     const limit = opts?.limit ?? 20;
 
     const [muted, blocked] = await Promise.all([

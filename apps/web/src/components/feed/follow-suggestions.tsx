@@ -3,19 +3,26 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { ProfileListUser } from "@/lib/types";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
+
+const SUGGESTIONS_KEY = "suggestions:home";
 
 export function FollowSuggestions() {
   const [items, setItems] = useState<ProfileListUser[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    void api
-      .suggestions()
+    const warm = cachePeek<ProfileListUser[]>(SUGGESTIONS_KEY);
+    if (warm) setItems(warm);
+    void cachedQuery(SUGGESTIONS_KEY, () => api.suggestions(), {
+      ttlMs: CacheTTL.suggestions,
+      staleWhileRevalidate: true,
+    })
       .then(setItems)
-      .catch(() => setItems([]));
+      .catch(() => setItems((prev) => prev));
   }, []);
 
   if (items.length === 0) return null;
@@ -56,16 +63,17 @@ export function FollowSuggestions() {
               className="w-full"
               disabled={busy === u.username || u.isFollowing}
               onClick={() => {
+                if (u.isFollowing) return;
+                const prev = items;
+                setItems((list) =>
+                  list.map((x) =>
+                    x.id === u.id ? { ...x, isFollowing: true } : x,
+                  ),
+                );
                 setBusy(u.username);
                 void api
                   .follow(u.username)
-                  .then(() => {
-                    setItems((prev) =>
-                      prev.map((x) =>
-                        x.id === u.id ? { ...x, isFollowing: true } : x,
-                      ),
-                    );
-                  })
+                  .catch(() => setItems(prev))
                   .finally(() => setBusy(null));
               }}
             >

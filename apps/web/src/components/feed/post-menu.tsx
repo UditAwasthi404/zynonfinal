@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { ApiError, api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
 import { MoreIcon } from "./post-icons";
@@ -10,31 +11,33 @@ export function PostMenu({
   onDeleted,
   onArchived,
   onUnfollowed,
+  onShare,
 }: {
   post: PostItem;
   onDeleted?: () => void;
   onArchived?: () => void;
   onUnfollowed?: () => void;
+  onShare?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
   const isOwn = Boolean(post.isOwn);
+
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!open) return;
-    function onDoc(e: MouseEvent) {
-      if (!panelRef.current?.contains(e.target as Node)) setOpen(false);
-    }
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
     }
-    document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDoc);
+      document.body.style.overflow = prev;
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
@@ -47,7 +50,10 @@ export function PostMenu({
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      window.setTimeout(() => {
+        setCopied(false);
+        setOpen(false);
+      }, 900);
     } catch {
       setError("Could not copy link");
     }
@@ -99,57 +105,87 @@ export function PostMenu({
     }
   }
 
+  const sheet =
+    open && mounted
+      ? createPortal(
+          <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
+            <button
+              type="button"
+              className="absolute inset-0 bg-black/50 backdrop-blur-[1px]"
+              aria-label="Close menu"
+              onClick={() => setOpen(false)}
+            />
+            <div
+              role="menu"
+              aria-label="Post options"
+              className="relative z-10 w-full max-w-md overflow-hidden rounded-t-[20px] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] sm:rounded-[16px]"
+            >
+              <div className="flex justify-center pt-3 sm:hidden" aria-hidden>
+                <span className="h-1 w-10 rounded-full bg-[var(--z-border)]" />
+              </div>
+              {isOwn ? (
+                <>
+                  <SheetItem danger onClick={() => void remove()} disabled={busy}>
+                    Delete
+                  </SheetItem>
+                  <SheetItem onClick={() => void archive()} disabled={busy}>
+                    Archive
+                  </SheetItem>
+                </>
+              ) : post.author ? (
+                <SheetItem danger onClick={() => void unfollow()} disabled={busy}>
+                  Unfollow @{post.author.username}
+                </SheetItem>
+              ) : null}
+              {onShare ? (
+                <SheetItem
+                  onClick={() => {
+                    setOpen(false);
+                    onShare();
+                  }}
+                >
+                  Share to…
+                </SheetItem>
+              ) : null}
+              <SheetItem onClick={() => void copyLink()}>
+                {copied ? "Link copied" : "Copy link"}
+              </SheetItem>
+              <SheetItem onClick={() => setOpen(false)}>Cancel</SheetItem>
+              {error ? (
+                <p className="border-t border-[var(--z-border)] px-4 py-3 text-center text-xs text-[var(--z-danger)]">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
-    <div className="relative" ref={panelRef}>
+    <>
       <button
         type="button"
         aria-label="More options"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => {
+        title="More options"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
           setError(null);
-          setOpen((v) => !v);
+          setOpen(true);
         }}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--z-text)] transition-colors hover:bg-[var(--z-hover)]"
+        className="relative z-20 -mr-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--z-text)] hover:bg-[var(--z-hover)] active:scale-95"
       >
         <MoreIcon />
       </button>
-
-      {open ? (
-        <div
-          role="menu"
-          className="absolute right-0 top-10 z-30 w-56 overflow-hidden rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)]"
-        >
-          {isOwn ? (
-            <>
-              <MenuItem danger onClick={() => void remove()} disabled={busy}>
-                Delete
-              </MenuItem>
-              <MenuItem onClick={() => void archive()} disabled={busy}>
-                Archive
-              </MenuItem>
-            </>
-          ) : post.author ? (
-            <MenuItem danger onClick={() => void unfollow()} disabled={busy}>
-              Unfollow @{post.author.username}
-            </MenuItem>
-          ) : null}
-          <MenuItem onClick={() => void copyLink()}>
-            {copied ? "Link copied" : "Copy link"}
-          </MenuItem>
-          <MenuItem onClick={() => setOpen(false)}>Cancel</MenuItem>
-          {error ? (
-            <p className="border-t border-[var(--z-border)] px-3 py-2 text-xs text-[var(--z-danger)]">
-              {error}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+      {sheet}
+    </>
   );
 }
 
-function MenuItem({
+function SheetItem({
   children,
   onClick,
   danger,
@@ -167,7 +203,7 @@ function MenuItem({
       disabled={disabled}
       onClick={onClick}
       className={[
-        "block w-full border-b border-[var(--z-border)] px-3 py-3 text-center text-sm font-semibold last:border-b-0 disabled:opacity-50",
+        "block w-full border-b border-[var(--z-border)] px-4 py-3.5 text-center text-[15px] font-semibold last:border-b-0 disabled:opacity-50",
         danger
           ? "text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
           : "text-[var(--z-text)] hover:bg-[var(--z-hover)]",

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { api } from "@/lib/api";
+import { cacheInvalidateAll } from "@/lib/query-cache";
 import {
   disconnectRealtimeSocket,
   syncRealtimeAuth,
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // still clear local session
     }
     tokenStorage.clear();
+    cacheInvalidateAll();
     disconnectRealtimeSocket();
     setUser(null);
   }, []);

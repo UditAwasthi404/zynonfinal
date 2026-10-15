@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
+import { MsgKeys, setCachedUnread } from "@/lib/message-cache";
+import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar } from "@/components/profile/avatar";
@@ -138,13 +140,22 @@ export function AppShell({
         .catch(() => undefined);
     };
     const refreshMessages = () => {
-      void api
-        .messagesUnreadCount()
+      void cachedQuery(
+        MsgKeys.unread,
+        () => api.messagesUnreadCount(),
+        { ttlMs: CacheTTL.msgUnread, staleWhileRevalidate: true },
+      )
         .then((r) => {
-          if (!cancelled) setMsgUnread(r.count);
+          if (!cancelled) {
+            setMsgUnread(r.count);
+            setCachedUnread(r.count);
+          }
         })
         .catch(() => undefined);
     };
+
+    const warmUnread = cachePeek<{ count: number }>(MsgKeys.unread);
+    if (warmUnread) setMsgUnread(warmUnread.count);
 
     refreshNotifs();
     refreshMessages();
@@ -163,6 +174,7 @@ export function AppShell({
       const payload = args[0] as { unreadConversationCount?: number };
       if (typeof payload?.unreadConversationCount === "number") {
         setMsgUnread(payload.unreadConversationCount);
+        setCachedUnread(payload.unreadConversationCount);
       } else {
         refreshMessages();
       }
@@ -405,7 +417,7 @@ export function AppShell({
         <NewPostModal
           open={createOpen}
           onClose={() => setCreateOpen(false)}
-          onCreated={() => setCreateOpen(false)}
+          onQueued={() => setCreateOpen(false)}
         />
       ) : null}
     </div>

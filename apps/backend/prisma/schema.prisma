@@ -305,6 +305,8 @@ model Post {
   shares     Message[] @relation("SharedPost")
 
   @@index([userId, createdAt])
+  /// Matches profile/list ordering: author + createdAt desc + id tie-break
+  @@index([userId, createdAt, id])
   @@index([archivedAt, createdAt])
   @@index([mediaType, createdAt])
 }

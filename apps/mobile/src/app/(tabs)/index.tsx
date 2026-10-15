@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, memo } from "react";
 import {
-  FlatList,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -8,48 +7,138 @@ import {
   Text,
   View,
 } from "react-native";
+import { FlashList } from "@shopify/flash-list";
 import { router, Stack } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@zynon/shared";
 import { api } from "@/lib/api";
+import {
+  cachePeek,
+  cachedQuery,
+  ensureCacheHydrated,
+} from "@/lib/query-cache";
 import type { PostItem, StoryTrayGroup } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
+import { onMobilePostUploaded } from "@/lib/upload-queue";
+import { useHomeFeed } from "@/hooks/use-home-feed";
 import { PostCard } from "@/components/post-card";
 import { Avatar, Empty, Loading } from "@/components/ui";
 
+const FeedRow = memo(function FeedRow({
+  post,
+  onUpdated,
+}: {
+  post: PostItem;
+  onUpdated: (next: PostItem) => void;
+}) {
+  return <PostCard post={post} onUpdated={onUpdated} />;
+});
+
 export default function HomeScreen() {
   const { user } = useAuth();
-  const [items, setItems] = useState<PostItem[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [stories, setStories] = useState<StoryTrayGroup[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const client = useQueryClient();
+  const {
+    items,
+    isLoading,
+    isRefreshing,
+    refetch,
+    onEndReached,
+    patchItem,
+  } = useHomeFeed(Boolean(user));
 
-  const load = useCallback(async (reset = false) => {
-    try {
-      const [feed, tray] = await Promise.all([
-        api.getFeed({ cursor: reset ? undefined : undefined, limit: 12 }),
-        api.storiesTray().catch(() => [] as StoryTrayGroup[]),
-      ]);
-      setItems(feed.items);
-      setCursor(feed.nextCursor);
+  const [stories, setStories] = useState<StoryTrayGroup[]>(
+    () => cachePeek<StoryTrayGroup[]>("stories:tray") ?? [],
+  );
+
+  useEffect(() => {
+    void (async () => {
+      await ensureCacheHydrated();
+      const tray = await cachedQuery(
+        "stories:tray",
+        () => api.storiesTray(),
+        60_000,
+      ).catch(() => [] as StoryTrayGroup[]);
       setStories(tray);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+    })();
   }, []);
 
   useEffect(() => {
-    void load(true);
-  }, [load]);
+    return onMobilePostUploaded((post) => {
+      client.setQueryData(queryKeys.feed.home(), (data: unknown) => {
+        const typed = data as
+          | { pages: { items: PostItem[]; nextCursor: string | null }[]; pageParams: unknown[] }
+          | undefined;
+        if (!typed?.pages?.length) {
+          return {
+            pages: [{ items: [post], nextCursor: null }],
+            pageParams: [null],
+          };
+        }
+        const [first, ...rest] = typed.pages;
+        if (first.items.some((p) => p.id === post.id)) return typed;
+        return {
+          ...typed,
+          pages: [{ ...first, items: [post, ...first.items] }, ...rest],
+        };
+      });
+    });
+  }, [client]);
 
-  async function loadMore() {
-    if (!cursor) return;
-    const page = await api.getFeed({ cursor, limit: 12 });
-    setItems((prev) => [...prev, ...page.items]);
-    setCursor(page.nextCursor);
-  }
+  const renderItem = useCallback(
+    ({ item }: { item: PostItem }) => (
+      <FeedRow post={item} onUpdated={patchItem} />
+    ),
+    [patchItem],
+  );
+
+  const keyExtractor = useCallback((item: PostItem) => item.id, []);
+
+  const listHeader = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.stories}
+      contentContainerStyle={{ gap: 12, paddingVertical: 8 }}
+    >
+      <Pressable
+        style={styles.storyItem}
+        onPress={() => router.push("/create")}
+      >
+        <View style={styles.storyRingMuted}>
+          <Avatar
+            uri={user?.avatarUrl}
+            name={user?.fullName || user?.username || "You"}
+            size={56}
+          />
+        </View>
+        <Text style={styles.storyLabel}>Your story</Text>
+      </Pressable>
+      {stories
+        .filter((g) => g.user.id !== user?.id)
+        .map((g) => (
+          <Pressable
+            key={g.user.id}
+            style={styles.storyItem}
+            onPress={() => router.push(`/story/${g.user.id}`)}
+          >
+            <View
+              style={g.hasUnseen ? styles.storyRing : styles.storyRingMuted}
+            >
+              <Avatar
+                uri={g.user.avatarUrl}
+                name={g.user.fullName || g.user.username}
+                size={56}
+              />
+            </View>
+            <Text style={styles.storyLabel} numberOfLines={1}>
+              {g.user.username}
+            </Text>
+          </Pressable>
+        ))}
+    </ScrollView>
+  );
 
   return (
     <View style={styles.screen}>
@@ -59,7 +148,11 @@ export default function HomeScreen() {
           headerRight: () => (
             <View style={styles.headerActions}>
               <Pressable onPress={() => router.push("/create")} hitSlop={8}>
-                <Ionicons name="add-circle-outline" size={26} color={colors.accent} />
+                <Ionicons
+                  name="add-circle-outline"
+                  size={26}
+                  color={colors.accent}
+                />
               </Pressable>
               <Pressable
                 onPress={() => router.push("/messages")}
@@ -77,86 +170,29 @@ export default function HomeScreen() {
         }}
       />
 
-      {loading ? (
+      {isLoading ? (
         <Loading />
       ) : (
-        <FlatList
+        <FlashList
           data={items}
-          keyExtractor={(item) => item.id}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
           contentContainerStyle={styles.list}
           refreshControl={
             <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                void load(true);
-              }}
+              refreshing={isRefreshing}
+              onRefresh={() => void refetch()}
               tintColor={colors.accent}
             />
           }
-          ListHeaderComponent={
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.stories}
-              contentContainerStyle={{ gap: 12, paddingVertical: 8 }}
-            >
-              <Pressable
-                style={styles.storyItem}
-                onPress={() => router.push("/create")}
-              >
-                <View style={styles.storyRingMuted}>
-                  <Avatar
-                    uri={user?.avatarUrl}
-                    name={user?.fullName || user?.username || "You"}
-                    size={56}
-                  />
-                </View>
-                <Text style={styles.storyLabel}>Your story</Text>
-              </Pressable>
-              {stories
-                .filter((g) => g.user.id !== user?.id)
-                .map((g) => (
-                  <Pressable
-                    key={g.user.id}
-                    style={styles.storyItem}
-                    onPress={() => router.push(`/story/${g.user.id}`)}
-                  >
-                    <View
-                      style={
-                        g.hasUnseen ? styles.storyRing : styles.storyRingMuted
-                      }
-                    >
-                      <Avatar
-                        uri={g.user.avatarUrl}
-                        name={g.user.fullName || g.user.username}
-                        size={56}
-                      />
-                    </View>
-                    <Text style={styles.storyLabel} numberOfLines={1}>
-                      {g.user.username}
-                    </Text>
-                  </Pressable>
-                ))}
-            </ScrollView>
-          }
+          ListHeaderComponent={listHeader}
           ListEmptyComponent={
             <Empty
               title="Your feed is quiet"
               subtitle="Follow people or share your first post."
             />
           }
-          renderItem={({ item }) => (
-            <PostCard
-              post={item}
-              onUpdated={(next) =>
-                setItems((prev) =>
-                  prev.map((p) => (p.id === next.id ? next : p)),
-                )
-              }
-            />
-          )}
-          onEndReached={() => void loadMore()}
+          onEndReached={onEndReached}
           onEndReachedThreshold={0.4}
         />
       )}

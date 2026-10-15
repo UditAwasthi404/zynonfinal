@@ -3,7 +3,9 @@
   "compilerOptions": {
     "plugins": [{ "name": "next" }],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@zynon/shared": ["../../packages/shared/src/index.ts"],
+      "@zynon/shared/*": ["../../packages/shared/src/*"]
     }
   },
   "include": [

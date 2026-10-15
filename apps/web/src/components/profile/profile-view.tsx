@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { PostItem, PublicProfile } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
+import { onPostUploaded } from "@/providers/upload-queue-provider";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "./avatar";
@@ -13,6 +15,13 @@ import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
 import { NewPostModal } from "./new-post-modal";
 import { PostsGrid } from "./posts-grid";
+
+function profileKey(username: string) {
+  return `profile:${username.toLowerCase()}`;
+}
+function profilePostsKey(username: string) {
+  return `profile-posts:${username.toLowerCase()}`;
+}
 
 export function ProfileView({ username }: { username: string }) {
   const router = useRouter();
@@ -29,13 +38,21 @@ export function ProfileView({ username }: { username: string }) {
   );
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const p = await api.getProfile(username);
+      const p = await cachedQuery(
+        profileKey(username),
+        () => api.getProfile(username),
+        { ttlMs: CacheTTL.profile, staleWhileRevalidate: true },
+      );
       setProfile(p);
       if (p.canViewContent) {
-        setPosts(await api.listPosts(username));
+        const list = await cachedQuery(
+          profilePostsKey(username),
+          () => api.listPosts(username),
+          { ttlMs: CacheTTL.profilePosts, staleWhileRevalidate: true },
+        );
+        setPosts(list);
       } else {
         setPosts([]);
       }
@@ -54,47 +71,95 @@ export function ProfileView({ username }: { username: string }) {
       router.replace(`/login?next=/${encodeURIComponent(username)}`);
       return;
     }
+    const warmProfile = cachePeek<PublicProfile>(profileKey(username));
+    const warmPosts = cachePeek<PostItem[]>(profilePostsKey(username));
+    if (warmProfile) {
+      setProfile(warmProfile);
+      if (warmPosts) setPosts(warmPosts);
+      setLoading(false);
+    }
     void load();
   }, [authLoading, user, username, router, load]);
 
+  useEffect(() => {
+    return onPostUploaded((post) => {
+      if (user && username.toLowerCase() !== user.username.toLowerCase()) return;
+      setPosts((prev) => {
+        if (prev.some((p) => p.id === post.id)) return prev;
+        return [post, ...prev];
+      });
+      setProfile((prev) =>
+        prev ? { ...prev, postsCount: prev.postsCount + 1 } : prev,
+      );
+    });
+  }, [user, username]);
+
   async function toggleFollow() {
-    if (!profile || profile.isOwnProfile) return;
+    if (!profile || profile.isOwnProfile || followBusy) return;
+    const snapshot = profile;
     setFollowBusy(true);
-    try {
-      if (profile.isFollowing || profile.hasPendingRequest) {
+
+    if (profile.isFollowing || profile.hasPendingRequest) {
+      setProfile({
+        ...profile,
+        isFollowing: false,
+        hasPendingRequest: false,
+        followersCount: profile.isFollowing
+          ? Math.max(0, profile.followersCount - 1)
+          : profile.followersCount,
+        canViewContent: profile.isOwnProfile || !profile.isPrivate,
+      });
+      try {
         await api.unfollow(profile.username);
-        setProfile({
-          ...profile,
-          isFollowing: false,
-          hasPendingRequest: false,
-          followersCount: profile.isFollowing
-            ? Math.max(0, profile.followersCount - 1)
-            : profile.followersCount,
-          canViewContent: profile.isOwnProfile || !profile.isPrivate,
-        });
-      } else {
-        const result = await api.follow(profile.username);
-        setProfile({
-          ...profile,
-          isFollowing: result.following,
-          hasPendingRequest: result.requested,
-          followersCount: result.following
-            ? profile.followersCount + 1
-            : profile.followersCount,
-          canViewContent:
-            profile.isOwnProfile ||
-            result.following ||
-            !profile.isPrivate,
-        });
+      } catch {
+        setProfile(snapshot);
+      } finally {
+        setFollowBusy(false);
       }
+      return;
+    }
+
+    // Optimistic follow — private accounts may become "requested"
+    setProfile({
+      ...profile,
+      isFollowing: !profile.isPrivate,
+      hasPendingRequest: profile.isPrivate,
+      followersCount: profile.isPrivate
+        ? profile.followersCount
+        : profile.followersCount + 1,
+      // Pending request on a private account does not unlock content yet
+      canViewContent: profile.canViewContent,
+    });
+    try {
+      const result = await api.follow(profile.username);
+      setProfile({
+        ...snapshot,
+        isFollowing: result.following,
+        hasPendingRequest: result.requested,
+        followersCount: result.following
+          ? snapshot.followersCount + 1
+          : snapshot.followersCount,
+        canViewContent:
+          snapshot.isOwnProfile ||
+          result.following ||
+          !snapshot.isPrivate,
+      });
     } catch {
-      // leave state
+      setProfile(snapshot);
     } finally {
       setFollowBusy(false);
     }
   }
 
-  if (authLoading || loading) {
+  if (authLoading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center text-[var(--z-muted)]">
+        Loading profile…
+      </div>
+    );
+  }
+
+  if (loading && !profile) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-[var(--z-muted)]">
         Loading profile…
@@ -368,12 +433,7 @@ export function ProfileView({ username }: { username: string }) {
       <NewPostModal
         open={newPostOpen}
         onClose={() => setNewPostOpen(false)}
-        onCreated={(post) => {
-          setPosts((prev) => [post, ...prev]);
-          setProfile((prev) =>
-            prev ? { ...prev, postsCount: prev.postsCount + 1 } : prev,
-          );
-        }}
+        onQueued={() => setNewPostOpen(false)}
       />
       <FollowListModal
         open={listMode !== null}

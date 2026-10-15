@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FlatList,
   Modal,
@@ -9,8 +9,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
+import {
+  cachePeek,
+  cacheSet,
+  cachedQuery,
+} from "@/lib/query-cache";
 import type { CommentItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
+import { useAuth } from "@/providers/auth-provider";
 import { Avatar, Button, Empty, Field, Loading } from "./ui";
 
 function countTree(list: CommentItem[]): number {
@@ -43,6 +49,20 @@ function removeFromTree(list: CommentItem[], commentId: string): CommentItem[] {
     );
 }
 
+function replaceTemp(
+  list: CommentItem[],
+  tempId: string,
+  real: CommentItem,
+): CommentItem[] {
+  return list.map((c) => {
+    if (c.id === tempId) return { ...real, replies: c.replies ?? [] };
+    if (c.replies?.length) {
+      return { ...c, replies: replaceTemp(c.replies, tempId, real) };
+    }
+    return c;
+  });
+}
+
 function flattenComments(
   list: CommentItem[],
   depth = 0,
@@ -57,6 +77,10 @@ function flattenComments(
   return out;
 }
 
+function keyFor(postId: string) {
+  return `comments:${postId}`;
+}
+
 export function CommentsSheet({
   postId,
   visible,
@@ -68,21 +92,33 @@ export function CommentsSheet({
   onClose: () => void;
   onCountChange?: (count: number) => void;
 }) {
-  const [items, setItems] = useState<CommentItem[]>([]);
+  const { user } = useAuth();
+  const [items, setItems] = useState<CommentItem[]>(
+    () => cachePeek<CommentItem[]>(keyFor(postId)) ?? [],
+  );
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(
+    () => cachePeek<CommentItem[]>(keyFor(postId)) === undefined,
+  );
   const [error, setError] = useState<string | null>(null);
+  const sending = useRef(false);
 
   useEffect(() => {
     if (!visible) return;
-    setLoading(true);
+    const key = keyFor(postId);
+    const warm = cachePeek<CommentItem[]>(key);
+    if (warm) {
+      setItems(warm);
+      setLoading(false);
+      onCountChange?.(countTree(warm));
+    } else {
+      setLoading(true);
+    }
     setReplyTo(null);
     setText("");
     setError(null);
-    void api
-      .listComments(postId)
+    void cachedQuery(key, () => api.listComments(postId), 60_000)
       .then((list) => {
         setItems(list);
         onCountChange?.(countTree(list));
@@ -91,35 +127,71 @@ export function CommentsSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, postId]);
 
+  function persist(next: CommentItem[]) {
+    cacheSet(keyFor(postId), next, 60_000);
+    onCountChange?.(countTree(next));
+  }
+
   async function send() {
     const value = text.trim();
-    if (!value || busy) return;
-    setBusy(true);
+    if (!value || sending.current || !user) return;
+    sending.current = true;
     setError(null);
+
+    const tempId = `tmp-${Date.now()}`;
+    const optimistic: CommentItem = {
+      id: tempId,
+      text: value,
+      createdAt: new Date().toISOString(),
+      parentId: replyTo?.id ?? null,
+      author: {
+        id: user.id,
+        username: user.username,
+        fullName: user.fullName,
+        avatarUrl: user.avatarUrl,
+      },
+      isOwn: true,
+      replies: [],
+    };
+    const parentId = replyTo?.id;
+    const next = parentId
+      ? insertReply(items, parentId, optimistic)
+      : [...items, optimistic];
+    setItems(next);
+    persist(next);
+    setText("");
+    setReplyTo(null);
+
     try {
-      const created = await api.createComment(postId, value, replyTo?.id);
-      const next = replyTo
-        ? insertReply(items, replyTo.id, created)
-        : [...items, created];
-      setItems(next);
-      setText("");
-      setReplyTo(null);
-      onCountChange?.(countTree(next));
+      const created = await api.createComment(postId, value, parentId);
+      setItems((prev) => {
+        const replaced = replaceTemp(prev, tempId, created);
+        persist(replaced);
+        return replaced;
+      });
     } catch (err) {
+      setItems((prev) => {
+        const rolled = removeFromTree(prev, tempId);
+        persist(rolled);
+        return rolled;
+      });
       setError(err instanceof ApiError ? err.message : "Could not post");
     } finally {
-      setBusy(false);
+      sending.current = false;
     }
   }
 
   async function remove(comment: CommentItem) {
+    const snapshot = items;
+    const next = removeFromTree(items, comment.id);
+    setItems(next);
+    persist(next);
+    if (replyTo?.id === comment.id) setReplyTo(null);
     try {
       await api.deleteComment(postId, comment.id);
-      const next = removeFromTree(items, comment.id);
-      setItems(next);
-      onCountChange?.(countTree(next));
-      if (replyTo?.id === comment.id) setReplyTo(null);
     } catch (err) {
+      setItems(snapshot);
+      persist(snapshot);
       setError(err instanceof ApiError ? err.message : "Could not delete");
     }
   }
@@ -135,7 +207,7 @@ export function CommentsSheet({
             <Text style={styles.close}>Close</Text>
           </Pressable>
         </View>
-        {loading ? (
+        {loading && items.length === 0 ? (
           <Loading />
         ) : (
           <FlatList
@@ -207,8 +279,7 @@ export function CommentsSheet({
             <Button
               label="Post"
               onPress={() => void send()}
-              loading={busy}
-              disabled={!text.trim()}
+              disabled={!text.trim() || !user}
             />
           </View>
         </View>

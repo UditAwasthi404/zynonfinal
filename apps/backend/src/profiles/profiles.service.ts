@@ -10,6 +10,7 @@ import {
   NotificationType,
   UserStatus,
 } from '@prisma/client';
+import { MemoryCacheService } from '../common/cache/memory-cache.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -35,7 +36,14 @@ export class ProfilesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly cache: MemoryCacheService,
   ) {}
+
+  private bustSocialCaches(viewerId: string) {
+    this.cache.invalidate(`suggestions:${viewerId}`);
+    this.cache.invalidate(`search:${viewerId}:`);
+    this.cache.invalidate(`explore:${viewerId}:`);
+  }
 
   async getByUsername(
     username: string,
@@ -111,6 +119,7 @@ export class ProfilesService {
   }
 
   async follow(viewerId: string, username: string) {
+    this.bustSocialCaches(viewerId);
     const target = await this.requireActiveUser(username);
     if (target.id === viewerId) {
       throw new BadRequestException('You cannot follow yourself');
@@ -178,6 +187,7 @@ export class ProfilesService {
   }
 
   async unfollow(viewerId: string, username: string) {
+    this.bustSocialCaches(viewerId);
     const target = await this.requireActiveUser(username);
     await this.prisma.follow.deleteMany({
       where: { followerId: viewerId, followingId: target.id },
@@ -264,54 +274,66 @@ export class ProfilesService {
     const query = q.trim().replace(/^@/, '').toLowerCase();
     if (query.length < 1) return [];
 
-    const blocked = await this.prisma.block.findMany({
-      where: {
-        OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
-      },
-      select: { blockerId: true, blockedId: true },
-    });
-    const blockedIds = new Set<string>();
-    for (const row of blocked) {
-      blockedIds.add(
-        row.blockerId === viewerId ? row.blockedId : row.blockerId,
-      );
-    }
+    return this.cache.getOrSet(
+      `search:${viewerId}:${query}`,
+      45_000,
+      async () => {
+        const blocked = await this.prisma.block.findMany({
+          where: {
+            OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
+          },
+          select: { blockerId: true, blockedId: true },
+        });
+        const blockedIds = new Set<string>();
+        for (const row of blocked) {
+          blockedIds.add(
+            row.blockerId === viewerId ? row.blockedId : row.blockerId,
+          );
+        }
 
-    const rows = await this.prisma.user.findMany({
-      where: {
-        status: UserStatus.ACTIVE,
-        id: { notIn: [...blockedIds, viewerId] },
-        OR: [
-          { username: { contains: query, mode: 'insensitive' } },
-          { fullName: { contains: query, mode: 'insensitive' } },
-        ],
-      },
-      take: 20,
-      orderBy: { username: 'asc' },
-      select: {
-        id: true,
-        username: true,
-        fullName: true,
-        avatarUrl: true,
-      },
-    });
+        const rows = await this.prisma.user.findMany({
+          where: {
+            status: UserStatus.ACTIVE,
+            id: { notIn: [...blockedIds, viewerId] },
+            OR: [
+              { username: { contains: query, mode: 'insensitive' } },
+              { fullName: { contains: query, mode: 'insensitive' } },
+            ],
+          },
+          take: 20,
+          orderBy: { username: 'asc' },
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            avatarUrl: true,
+          },
+        });
 
-    const ids = rows.map((r) => r.id);
-    const follows = await this.prisma.follow.findMany({
-      where: { followerId: viewerId, followingId: { in: ids } },
-      select: { followingId: true },
-    });
-    const followingSet = new Set(follows.map((f) => f.followingId));
+        const ids = rows.map((r) => r.id);
+        const follows = await this.prisma.follow.findMany({
+          where: { followerId: viewerId, followingId: { in: ids } },
+          select: { followingId: true },
+        });
+        const followingSet = new Set(follows.map((f) => f.followingId));
 
-    return rows.map((r) => ({
-      ...r,
-      isFollowing: followingSet.has(r.id),
-      isOwnProfile: false as const,
-    }));
+        return rows.map((r) => ({
+          ...r,
+          isFollowing: followingSet.has(r.id),
+          isOwnProfile: false as const,
+        }));
+      },
+    );
   }
 
   /** People followed by accounts you follow, then recent signups as fill. */
   async suggestions(viewerId: string) {
+    return this.cache.getOrSet(`suggestions:${viewerId}`, 90_000, () =>
+      this.suggestionsUncached(viewerId),
+    );
+  }
+
+  private async suggestionsUncached(viewerId: string) {
     const blocked = await this.prisma.block.findMany({
       where: {
         OR: [{ blockerId: viewerId }, { blockedId: viewerId }],

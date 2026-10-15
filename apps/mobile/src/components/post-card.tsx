@@ -79,8 +79,10 @@ export function PostCard({
   }
 
   async function toggleLike() {
-    if (busy || post.likedByViewer === undefined) return;
+    if (post.likedByViewer === undefined) return;
+    if (busy) return;
     setBusy(true);
+    const prev = post;
     const next = !post.likedByViewer;
     const optimistic = {
       ...post,
@@ -98,14 +100,15 @@ export function PostCard({
         likesCount: res.likesCount,
       });
     } catch {
-      sync(post);
+      sync(prev);
     } finally {
       setBusy(false);
     }
   }
 
   async function toggleSave() {
-    if (saveBusy || post.savedByViewer === undefined) return;
+    if (post.savedByViewer === undefined) return;
+    if (saveBusy) return;
     setSaveBusy(true);
     const nextSaved = !post.savedByViewer;
     const prev = post;

@@ -3,14 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
+import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
+import { onPostUploaded } from "@/providers/upload-queue-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { FeedPostCard } from "@/components/feed/feed-post-card";
 import { NewPostModal } from "@/components/profile/new-post-modal";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingScreen } from "@/components/ui/loading-screen";
+
+const EXPLORE_KEY = "explore:first";
+
+type ExploreCache = { items: PostItem[]; nextCursor: string | null };
 
 export default function ExplorePage() {
   const router = useRouter();
@@ -22,22 +28,33 @@ export default function ExplorePage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [newPostOpen, setNewPostOpen] = useState(false);
+  const booted = useRef(false);
 
   const load = useCallback(async (reset = false) => {
     if (reset) {
-      setLoading(true);
       setError(null);
     } else {
       setLoadingMore(true);
     }
     try {
-      const page = await api.getExplore({
-        cursor: reset ? undefined : (cursorRef.current ?? undefined),
-        limit: 12,
-      });
-      setItems((prev) => (reset ? page.items : [...prev, ...page.items]));
-      cursorRef.current = page.nextCursor;
-      setCursor(page.nextCursor);
+      if (reset) {
+        const page = await cachedQuery(
+          EXPLORE_KEY,
+          () => api.getExplore({ limit: 12 }),
+          { ttlMs: CacheTTL.explore, staleWhileRevalidate: true },
+        );
+        setItems(page.items);
+        cursorRef.current = page.nextCursor;
+        setCursor(page.nextCursor);
+      } else {
+        const page = await api.getExplore({
+          cursor: cursorRef.current ?? undefined,
+          limit: 12,
+        });
+        setItems((prev) => [...prev, ...page.items]);
+        cursorRef.current = page.nextCursor;
+        setCursor(page.nextCursor);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load explore");
     } finally {
@@ -52,8 +69,27 @@ export default function ExplorePage() {
       router.replace("/login?next=/explore");
       return;
     }
+    if (booted.current) return;
+    booted.current = true;
+    // Hydrate from localStorage only after mount (no Date.now in render)
+    const cached = cachePeek<ExploreCache>(EXPLORE_KEY);
+    if (cached) {
+      setItems(cached.items);
+      setCursor(cached.nextCursor);
+      cursorRef.current = cached.nextCursor;
+      setLoading(false);
+    }
     void load(true);
   }, [authLoading, user, router, load]);
+
+  useEffect(() => {
+    return onPostUploaded((post) => {
+      setItems((prev) => {
+        if (prev.some((p) => p.id === post.id)) return prev;
+        return [post, ...prev];
+      });
+    });
+  }, []);
 
   if (authLoading || !user) {
     return <LoadingScreen label="Opening Explore…" />;
@@ -121,7 +157,7 @@ export default function ExplorePage() {
       <NewPostModal
         open={newPostOpen}
         onClose={() => setNewPostOpen(false)}
-        onCreated={() => void load(true)}
+        onQueued={() => setNewPostOpen(false)}
       />
     </AppShell>
   );

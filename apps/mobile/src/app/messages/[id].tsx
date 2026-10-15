@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -9,11 +9,32 @@ import {
 } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { api } from "@/lib/api";
+import {
+  CacheTTL,
+  MsgKeys,
+  cachePeek,
+  cacheSet,
+  ensureCacheHydrated,
+} from "@/lib/query-cache";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import type { ChatMessage, ConversationThread } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
 import { Button, Empty, Field, Loading } from "@/components/ui";
+
+const MAX_CACHED = 400;
+
+function persistThread(thread: ConversationThread) {
+  const messages =
+    thread.messages.length > MAX_CACHED
+      ? thread.messages.slice(thread.messages.length - MAX_CACHED)
+      : thread.messages;
+  cacheSet(
+    MsgKeys.thread(thread.id),
+    { ...thread, messages },
+    CacheTTL.conversation,
+  );
+}
 
 export default function ConversationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,18 +50,44 @@ export default function ConversationScreen() {
     idRef.current = id;
   }, [id]);
 
-  const load = useCallback(async () => {
-    if (!id) return;
-    try {
-      setThread(await api.getConversation(id));
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    void (async () => {
+      if (!id) return;
+      await ensureCacheHydrated();
+      const warm = cachePeek<ConversationThread>(MsgKeys.thread(id));
+      if (warm) {
+        setThread(warm);
+        setLoading(false);
+      } else {
+        setThread(null);
+        setLoading(true);
+      }
+      try {
+        const data = await api.getConversation(id);
+        setThread((prev) => {
+          if (!prev || prev.id !== data.id) {
+            persistThread(data);
+            return data;
+          }
+          const serverIds = new Set(data.messages.map((m) => m.id));
+          const oldest = data.messages[0]?.createdAt;
+          const older = oldest
+            ? prev.messages.filter(
+                (m) =>
+                  !serverIds.has(m.id) &&
+                  new Date(m.createdAt).getTime() <
+                    new Date(oldest).getTime(),
+              )
+            : [];
+          const merged = { ...data, messages: [...older, ...data.messages] };
+          persistThread(merged);
+          return merged;
+        });
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [id]);
 
   useEffect(() => {
     void getRealtimeSocket();
@@ -55,10 +102,12 @@ export default function ConversationScreen() {
       setThread((prev) => {
         if (!prev) return prev;
         if (prev.messages.some((m) => m.id === payload.message!.id)) return prev;
-        return {
+        const next = {
           ...prev,
           messages: [...prev.messages, payload.message!],
         };
+        persistThread(next);
+        return next;
       });
       requestAnimationFrame(() =>
         listRef.current?.scrollToEnd({ animated: true }),
@@ -66,12 +115,18 @@ export default function ConversationScreen() {
     };
 
     const offNew = onRealtime("message:new", onNew);
-    const offConnect = onRealtime("connect", () => void load());
+    const offConnect = onRealtime("connect", () => {
+      if (!idRef.current) return;
+      void api.getConversation(idRef.current).then((data) => {
+        setThread(data);
+        persistThread(data);
+      });
+    });
     return () => {
       offNew();
       offConnect();
     };
-  }, [load]);
+  }, []);
 
   async function send() {
     const value = text.trim();
@@ -80,13 +135,13 @@ export default function ConversationScreen() {
     setText("");
     try {
       const msg = await api.sendInConversation(id, value);
-      setThread((prev) =>
-        prev
-          ? prev.messages.some((m) => m.id === msg.id)
-            ? prev
-            : { ...prev, messages: [...prev.messages, msg] }
-          : prev,
-      );
+      setThread((prev) => {
+        if (!prev) return prev;
+        if (prev.messages.some((m) => m.id === msg.id)) return prev;
+        const next = { ...prev, messages: [...prev.messages, msg] };
+        persistThread(next);
+        return next;
+      });
       requestAnimationFrame(() =>
         listRef.current?.scrollToEnd({ animated: true }),
       );

@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
+import { patchPostInFeeds } from "@/lib/feed-cache";
+import { patchCachedPost } from "@/lib/optimistic-cache";
+import { enqueueMutation } from "@/lib/offline-mutation-queue";
+import { createIdempotencyKey } from "@zynon/shared";
 import type { PostItem } from "@/lib/types";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar } from "@/components/profile/avatar";
@@ -35,6 +40,7 @@ export function FeedPostCard({
   const [heartBurst, setHeartBurst] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastTap = useRef(0);
+  const queryClient = useQueryClient();
 
   const author = post.author;
   const captionLong = (post.caption?.length ?? 0) > 125;
@@ -47,14 +53,17 @@ export function FeedPostCard({
     (next: PostItem) => {
       setPost(next);
       onUpdated?.(next);
+      patchCachedPost(next.id, next);
+      patchPostInFeeds(queryClient, next.id, next);
     },
-    [onUpdated],
+    [onUpdated, queryClient],
   );
 
   async function toggleLike(forceLike?: boolean) {
-    if (likeBusy || post.likedByViewer === undefined) return;
+    if (post.likedByViewer === undefined) return;
     const nextLiked = forceLike === true ? true : !post.likedByViewer;
     if (forceLike && post.likedByViewer) return;
+    if (likeBusy && !forceLike) return;
 
     setLikeBusy(true);
     setError(null);
@@ -69,7 +78,18 @@ export function FeedPostCard({
       ),
     };
     sync(optimistic);
+    const idempotencyKey = createIdempotencyKey("like");
+    const path = `/posts/${encodeURIComponent(post.id)}/like`;
+    const method = nextLiked ? "POST" : "DELETE";
     try {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        await enqueueMutation({
+          label: nextLiked ? "like" : "unlike",
+          idempotencyKey,
+          request: { path, method },
+        });
+        return;
+      }
       const res = nextLiked
         ? await api.likePost(post.id)
         : await api.unlikePost(post.id);
@@ -79,6 +99,18 @@ export function FeedPostCard({
         likesCount: res.likesCount,
       });
     } catch (err) {
+      if (
+        typeof navigator !== "undefined" &&
+        !navigator.onLine &&
+        err instanceof TypeError
+      ) {
+        await enqueueMutation({
+          label: nextLiked ? "like" : "unlike",
+          idempotencyKey,
+          request: { path, method },
+        });
+        return;
+      }
       sync(prev);
       setError(err instanceof ApiError ? err.message : "Could not update like");
     } finally {
@@ -87,7 +119,8 @@ export function FeedPostCard({
   }
 
   async function toggleSave() {
-    if (saveBusy || post.savedByViewer === undefined) return;
+    if (post.savedByViewer === undefined) return;
+    if (saveBusy) return;
     setSaveBusy(true);
     setError(null);
     const prev = post;
@@ -118,7 +151,7 @@ export function FeedPostCard({
 
   return (
     <article className="z-moment overflow-visible">
-      <header className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
+      <header className="relative z-10 flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
         {author ? (
           <Link
             href={`/${author.username}`}
@@ -128,7 +161,7 @@ export function FeedPostCard({
               src={author.avatarUrl}
               name={author.fullName || author.username}
               size="sm"
-              className="!h-8 !w-8 ring-1 ring-[var(--z-border)]"
+              className="!h-9 !w-9 ring-1 ring-[var(--z-border)]"
             />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold leading-tight">
@@ -148,6 +181,7 @@ export function FeedPostCard({
           post={post}
           onDeleted={() => onRemoved?.(post.id)}
           onArchived={() => onRemoved?.(post.id)}
+          onShare={() => setShareOpen(true)}
         />
       </header>
 
@@ -184,7 +218,7 @@ export function FeedPostCard({
         <div className="flex items-center gap-1">
           <ActionButton
             label={post.likedByViewer ? "Unlike" : "Like"}
-            disabled={likeBusy || post.likedByViewer === undefined}
+            disabled={post.likedByViewer === undefined}
             active={Boolean(post.likedByViewer)}
             onClick={() => void toggleLike()}
           >
@@ -202,7 +236,7 @@ export function FeedPostCard({
           <ActionButton
             label={post.savedByViewer ? "Unsave" : "Save"}
             className="ml-auto"
-            disabled={saveBusy || post.savedByViewer === undefined}
+            disabled={post.savedByViewer === undefined}
             active={Boolean(post.savedByViewer)}
             onClick={() => void toggleSave()}
           >

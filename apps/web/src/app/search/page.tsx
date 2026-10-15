@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { ProfileListUser } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
@@ -11,6 +12,10 @@ import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingScreen } from "@/components/ui/loading-screen";
+
+function searchKey(term: string) {
+  return `search:profiles:${term.toLowerCase()}`;
+}
 
 export default function SearchPage() {
   const router = useRouter();
@@ -34,14 +39,23 @@ export default function SearchPage() {
       setError(null);
       return;
     }
+    const key = searchKey(term);
     const t = window.setTimeout(() => {
-      setLoading(true);
-      void api
-        .searchProfiles(term)
+      const cached = cachePeek<ProfileListUser[]>(key);
+      if (cached) {
+        setResults(cached);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+      void cachedQuery(key, () => api.searchProfiles(term), {
+        ttlMs: CacheTTL.search,
+        staleWhileRevalidate: true,
+      })
         .then(setResults)
         .catch((err) => {
           setError(err instanceof ApiError ? err.message : "Search failed");
-          setResults([]);
+          if (!cached) setResults([]);
         })
         .finally(() => setLoading(false));
     }, 250);

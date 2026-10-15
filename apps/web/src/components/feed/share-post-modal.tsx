@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { MsgKeys, setCachedInbox } from "@/lib/message-cache";
+import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { InboxThread, ProfileListUser } from "@/lib/types";
 import { Modal } from "@/components/profile/modal";
 import { Avatar } from "@/components/profile/avatar";
@@ -34,42 +36,65 @@ export function SharePostModal({
     setNote("");
     setError(null);
     setDone(false);
-    setLoading(true);
-    void Promise.all([
-      api.suggestions().catch(() => [] as ProfileListUser[]),
-      api.listInbox().catch(() => [] as InboxThread[]),
-    ])
-      .then(([suggestions, inbox]) => {
-        const map = new Map<string, PickRow>();
-        for (const u of suggestions) {
-          map.set(`u:${u.username}`, {
-            key: `u:${u.username}`,
+
+    const buildRows = (
+      suggestions: ProfileListUser[],
+      inbox: InboxThread[],
+    ) => {
+      const map = new Map<string, PickRow>();
+      for (const u of suggestions) {
+        map.set(`u:${u.username}`, {
+          key: `u:${u.username}`,
+          kind: "user",
+          username: u.username,
+          label: u.fullName || u.username,
+          avatarUrl: u.avatarUrl,
+        });
+      }
+      for (const t of inbox) {
+        if (t.kind === "GROUP") {
+          map.set(`c:${t.id}`, {
+            key: `c:${t.id}`,
+            kind: "conversation",
+            conversationId: t.id,
+            label: t.title || "Group",
+            avatarUrl: t.members?.[0]?.avatarUrl ?? null,
+          });
+        } else if (t.otherUser) {
+          map.set(`u:${t.otherUser.username}`, {
+            key: `u:${t.otherUser.username}`,
             kind: "user",
-            username: u.username,
-            label: u.fullName || u.username,
-            avatarUrl: u.avatarUrl,
+            username: t.otherUser.username,
+            label: t.otherUser.fullName || t.otherUser.username,
+            avatarUrl: t.otherUser.avatarUrl,
           });
         }
-        for (const t of inbox) {
-          if (t.kind === "GROUP") {
-            map.set(`c:${t.id}`, {
-              key: `c:${t.id}`,
-              kind: "conversation",
-              conversationId: t.id,
-              label: t.title || "Group",
-              avatarUrl: t.members?.[0]?.avatarUrl ?? null,
-            });
-          } else if (t.otherUser) {
-            map.set(`u:${t.otherUser.username}`, {
-              key: `u:${t.otherUser.username}`,
-              kind: "user",
-              username: t.otherUser.username,
-              label: t.otherUser.fullName || t.otherUser.username,
-              avatarUrl: t.otherUser.avatarUrl,
-            });
-          }
-        }
-        setRows([...map.values()]);
+      }
+      return [...map.values()];
+    };
+
+    const warmInbox = cachePeek<InboxThread[]>(MsgKeys.inbox);
+    const warmSuggestions = cachePeek<ProfileListUser[]>("suggestions:home");
+    if (warmInbox || warmSuggestions) {
+      setRows(buildRows(warmSuggestions ?? [], warmInbox ?? []));
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    void Promise.all([
+      cachedQuery("suggestions:home", () => api.suggestions(), {
+        ttlMs: CacheTTL.suggestions,
+        staleWhileRevalidate: true,
+      }).catch(() => [] as ProfileListUser[]),
+      cachedQuery(MsgKeys.inbox, () => api.listInbox(), {
+        ttlMs: CacheTTL.inbox,
+        staleWhileRevalidate: true,
+      }).catch(() => [] as InboxThread[]),
+    ])
+      .then(([suggestions, inbox]) => {
+        setCachedInbox(inbox);
+        setRows(buildRows(suggestions, inbox));
       })
       .finally(() => setLoading(false));
   }, [open]);

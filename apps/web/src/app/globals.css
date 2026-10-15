@@ -364,7 +364,7 @@ body {
 
 .z-moment {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   border-radius: var(--z-radius);
   background: var(--z-surface);
   border: 1px solid var(--z-border);

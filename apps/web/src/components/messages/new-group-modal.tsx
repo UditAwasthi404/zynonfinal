@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
+import { seedThreadFromCreate } from "@/lib/message-cache";
 import type { ProfileListUser } from "@/lib/types";
 import { Modal } from "@/components/profile/modal";
 import { Avatar } from "@/components/profile/avatar";
@@ -67,6 +68,7 @@ export function NewGroupModal({
         title.trim() || "Group chat",
         picked.map((p) => p.username),
       );
+      seedThreadFromCreate(thread);
       onClose();
       router.push(`/messages/${thread.id}`);
     } catch (err) {

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { gifCacheKey, gifTtl } from "@/lib/message-cache";
+import { cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { GifItem } from "@/lib/types";
 
 const EMOJIS = [
@@ -134,12 +136,22 @@ export function ChatComposer({
     if (panel !== "gif") return;
     const term =
       gifQ.trim() || (mediaKind === "sticker" ? "hello" : "happy");
+    const key = gifCacheKey(mediaKind, term);
+    const warm = cachePeek<GifItem[]>(key);
+    if (warm?.length) {
+      setGifs(warm);
+      setGifLoading(false);
+    }
     const t = window.setTimeout(() => {
-      setGifLoading(true);
-      void api
-        .searchGifs(term, mediaKind)
+      if (!warm?.length) setGifLoading(true);
+      void cachedQuery(key, () => api.searchGifs(term, mediaKind), {
+        ttlMs: gifTtl(mediaKind),
+        staleWhileRevalidate: true,
+      })
         .then(setGifs)
-        .catch(() => setGifs([]))
+        .catch(() => {
+          if (!warm?.length) setGifs([]);
+        })
         .finally(() => setGifLoading(false));
     }, 280);
     return () => window.clearTimeout(t);

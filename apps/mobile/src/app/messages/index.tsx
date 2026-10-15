@@ -9,27 +9,92 @@ import {
 } from "react-native";
 import { router, Stack } from "expo-router";
 import { api } from "@/lib/api";
+import {
+  CacheTTL,
+  MsgKeys,
+  cachePeek,
+  cacheSet,
+  cachedQuery,
+  ensureCacheHydrated,
+} from "@/lib/query-cache";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
-import type { InboxThread } from "@/lib/types";
+import type { ChatMessage, InboxThread } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { Avatar, Empty, Loading } from "@/components/ui";
+
+function previewFor(m: InboxThread["lastMessage"]) {
+  if (!m) return "No messages yet";
+  return `${m.isOwn ? "You: " : ""}${m.text}`;
+}
+
+function patchFromMessage(
+  threads: InboxThread[],
+  conversationId: string,
+  message: ChatMessage,
+): InboxThread[] {
+  const idx = threads.findIndex((t) => t.id === conversationId);
+  if (idx < 0) return threads;
+  const isOwn = Boolean(message.isOwn);
+  const next: InboxThread = {
+    ...threads[idx],
+    lastMessage: {
+      id: message.id,
+      text:
+        message.text?.trim() ||
+        (message.type === "GIF"
+          ? "GIF"
+          : message.type === "IMAGE"
+            ? "Photo"
+            : message.type === "VOICE"
+              ? "Voice message"
+              : "Message"),
+      createdAt:
+        typeof message.createdAt === "string"
+          ? message.createdAt
+          : new Date(message.createdAt).toISOString(),
+      isOwn,
+    },
+    updatedAt:
+      typeof message.createdAt === "string"
+        ? message.createdAt
+        : new Date(message.createdAt).toISOString(),
+    unread: isOwn ? false : true,
+    unreadCount: isOwn ? 0 : (threads[idx].unreadCount ?? 0) + 1,
+  };
+  return [next, ...threads.filter((_, i) => i !== idx)];
+}
 
 export default function MessagesInboxScreen() {
   const [threads, setThreads] = useState<InboxThread[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
     try {
-      setThreads(await api.listInbox());
+      await ensureCacheHydrated();
+      const rows = await cachedQuery(
+        MsgKeys.inbox,
+        () => api.listInbox(),
+        CacheTTL.inbox,
+      );
+      setThreads(rows);
+      cacheSet(MsgKeys.inbox, rows, CacheTTL.inbox);
     } finally {
-      setLoading(false);
+      if (!opts?.silent) setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void (async () => {
+      await ensureCacheHydrated();
+      const warm = cachePeek<InboxThread[]>(MsgKeys.inbox);
+      if (warm) {
+        setThreads(warm);
+        setLoading(false);
+      }
+      await load();
+    })();
   }, [load]);
 
   useEffect(() => {
@@ -37,10 +102,32 @@ export default function MessagesInboxScreen() {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const schedule = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void load(), 200);
+      timer = setTimeout(() => void load({ silent: true }), 200);
     };
     const offInbox = onRealtime("inbox:updated", schedule);
-    const offNew = onRealtime("message:new", schedule);
+    const offNew = onRealtime("message:new", (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        message?: ChatMessage;
+      };
+      if (!payload?.conversationId || !payload.message) {
+        schedule();
+        return;
+      }
+      setThreads((prev) => {
+        const patched = patchFromMessage(
+          prev,
+          payload.conversationId!,
+          payload.message!,
+        );
+        if (patched === prev) {
+          schedule();
+          return patched;
+        }
+        cacheSet(MsgKeys.inbox, patched, CacheTTL.inbox);
+        return patched;
+      });
+    });
     return () => {
       offInbox();
       offNew();
@@ -94,9 +181,7 @@ export default function MessagesInboxScreen() {
                     {name}
                   </Text>
                   <Text style={styles.preview} numberOfLines={1}>
-                    {item.lastMessage
-                      ? `${item.lastMessage.isOwn ? "You: " : ""}${item.lastMessage.text}`
-                      : "No messages yet"}
+                    {previewFor(item.lastMessage)}
                   </Text>
                 </View>
                 {item.unreadCount > 0 ? (

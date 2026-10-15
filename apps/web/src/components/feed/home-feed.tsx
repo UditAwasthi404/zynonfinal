@@ -1,10 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, api } from "@/lib/api";
-import type { PostItem } from "@/lib/types";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@zynon/shared";
+import type { FeedPage } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
+import { useDeltaSync } from "@/hooks/use-delta-sync";
+import { useHomeFeed } from "@/hooks/use-home-feed";
+import { patchPostInFeeds } from "@/lib/feed-cache";
 import { AppShell } from "@/components/layout/app-shell";
 import { NewPostModal } from "@/components/profile/new-post-modal";
 import { StoriesTray } from "@/components/stories/stories-tray";
@@ -14,52 +18,52 @@ import { LoadingScreen } from "@/components/ui/loading-screen";
 import { FeedPostCard } from "./feed-post-card";
 import { FollowSuggestions } from "./follow-suggestions";
 
+function PrefetchSentinel({ onVisible }: { onVisible: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) onVisible();
+      },
+      { rootMargin: "240px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [onVisible]);
+  return <div ref={ref} className="h-px w-full" aria-hidden />;
+}
+
 export function HomeFeed() {
   const router = useRouter();
+  const client = useQueryClient();
   const { user, loading: authLoading } = useAuth();
-  const [items, setItems] = useState<PostItem[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const cursorRef = useRef<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [newPostOpen, setNewPostOpen] = useState(false);
+  const enabled = Boolean(user) && !authLoading;
+  useDeltaSync(enabled);
 
-  const load = useCallback(async (reset = false) => {
-    if (reset) {
-      setLoading(true);
-      setError(null);
-    } else {
-      setLoadingMore(true);
-    }
-    try {
-      const page = await api.getFeed({
-        cursor: reset ? undefined : (cursorRef.current ?? undefined),
-        limit: 10,
-      });
-      setItems((prev) => (reset ? page.items : [...prev, ...page.items]));
-      cursorRef.current = page.nextCursor;
-      setCursor(page.nextCursor);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load feed");
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  }, []);
+  const {
+    items,
+    error,
+    isLoading,
+    isFetchingNextPage,
+    hasNextPage,
+    onNearEnd,
+    onPostPressIn,
+  } = useHomeFeed(enabled);
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) {
-      router.replace("/login");
-      return;
-    }
-    void load(true);
-  }, [authLoading, user, router, load]);
+    if (!user) router.replace("/login");
+  }, [authLoading, user, router]);
 
   if (authLoading || !user) {
     return <LoadingScreen label="Opening Home…" />;
   }
+
+  const errMsg =
+    error instanceof Error ? error.message : error ? "Failed to load feed" : null;
 
   return (
     <AppShell onCreate={() => setNewPostOpen(true)}>
@@ -76,11 +80,11 @@ export function HomeFeed() {
         <StoriesTray />
         <FollowSuggestions />
 
-        {error ? (
-          <p className="mb-4 text-sm text-[var(--z-pulse)]">{error}</p>
+        {errMsg ? (
+          <p className="mb-4 text-sm text-[var(--z-pulse)]">{errMsg}</p>
         ) : null}
 
-        {loading ? (
+        {isLoading ? (
           <div className="space-y-5" aria-busy="true" aria-label="Loading feed">
             {[0, 1, 2].map((i) => (
               <div key={i} className="z-moment !pl-0">
@@ -104,14 +108,27 @@ export function HomeFeed() {
             title="Nothing here yet"
             description="Follow people or share your first post."
             icon={
-              <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 12h3l2-6 3 12 2-6h6" />
+              <svg
+                viewBox="0 0 24 24"
+                className="h-7 w-7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4 12h3l2-6 3 12 2-6h6"
+                />
               </svg>
             }
             action={
               <>
                 <Button onClick={() => setNewPostOpen(true)}>New post</Button>
-                <Button variant="secondary" onClick={() => router.push("/explore")}>
+                <Button
+                  variant="secondary"
+                  onClick={() => router.push("/explore")}
+                >
                   Explore
                 </Button>
               </>
@@ -119,28 +136,52 @@ export function HomeFeed() {
           />
         ) : (
           <div className="flex flex-col gap-6">
-            {items.map((post) => (
-              <FeedPostCard
+            {items.map((post, index) => (
+              <div
                 key={post.id}
-                post={post}
-                onUpdated={(next) => {
-                  setItems((prev) =>
-                    prev.map((p) => (p.id === next.id ? next : p)),
-                  );
-                }}
-                onRemoved={(id) => {
-                  setItems((prev) => prev.filter((p) => p.id !== id));
-                }}
-              />
+                onMouseEnter={() => onPostPressIn(post)}
+                onFocus={() => onPostPressIn(post)}
+              >
+                {index === Math.max(0, items.length - 3) ? (
+                  <PrefetchSentinel
+                    onVisible={() => onNearEnd(index)}
+                  />
+                ) : null}
+                <FeedPostCard
+                  post={post}
+                  onUpdated={(next) => {
+                    patchPostInFeeds(client, next.id, next);
+                  }}
+                  onRemoved={(id) => {
+                    client.setQueryData(
+                      queryKeys.feed.home(),
+                      (
+                        data:
+                          | { pages: FeedPage[]; pageParams: unknown[] }
+                          | undefined,
+                      ) => {
+                        if (!data) return data;
+                        return {
+                          ...data,
+                          pages: data.pages.map((page) => ({
+                            ...page,
+                            items: page.items.filter((p) => p.id !== id),
+                          })),
+                        };
+                      },
+                    );
+                  }}
+                />
+              </div>
             ))}
-            {cursor ? (
+            {hasNextPage ? (
               <div className="flex justify-center pt-2">
                 <Button
                   variant="secondary"
-                  disabled={loadingMore}
-                  onClick={() => void load(false)}
+                  disabled={isFetchingNextPage}
+                  onClick={() => onNearEnd(items.length)}
                 >
-                  {loadingMore ? "Loading…" : "Load more"}
+                  {isFetchingNextPage ? "Loading…" : "Load more"}
                 </Button>
               </div>
             ) : null}
@@ -151,9 +192,7 @@ export function HomeFeed() {
       <NewPostModal
         open={newPostOpen}
         onClose={() => setNewPostOpen(false)}
-        onCreated={(post) => {
-          setItems((prev) => [post, ...prev]);
-        }}
+        onQueued={() => setNewPostOpen(false)}
       />
     </AppShell>
   );

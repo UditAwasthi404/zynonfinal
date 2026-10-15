@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { StoryTrayGroup } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar } from "@/components/profile/avatar";
 import { NewStoryModal } from "./new-story-modal";
 import { StoryViewer } from "./story-viewer";
+
+const STORIES_KEY = "stories:tray";
 
 export function StoriesTray() {
   const { user } = useAuth();
@@ -16,13 +19,20 @@ export function StoriesTray() {
 
   const load = useCallback(async () => {
     try {
-      setGroups(await api.storiesTray());
+      setGroups(
+        await cachedQuery(STORIES_KEY, () => api.storiesTray(), {
+          ttlMs: CacheTTL.stories,
+          staleWhileRevalidate: true,
+        }),
+      );
     } catch {
       /* ignore tray errors on feed */
     }
   }, []);
 
   useEffect(() => {
+    const warm = cachePeek<StoryTrayGroup[]>(STORIES_KEY);
+    if (warm) setGroups(warm);
     void load();
   }, [load]);
 
