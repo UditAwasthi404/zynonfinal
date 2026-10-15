@@ -1,0 +1,57 @@
+/**
+ * Vercel monorepo fix: Nest's default function tracing misses pnpm-hoisted
+ * @nestjs/* packages. Bundle the compiled app into one CJS file so the
+ * serverless function is self-contained (Prisma stays external for engines).
+ */
+import { build } from 'esbuild';
+import { execSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const outfile = join(root, 'api', 'server.cjs');
+
+process.chdir(root);
+
+console.log('→ prisma generate');
+execSync('pnpm exec prisma generate', { stdio: 'inherit' });
+
+console.log('→ nest build');
+execSync('pnpm exec nest build', { stdio: 'inherit' });
+
+mkdirSync(join(root, 'api'), { recursive: true });
+
+console.log('→ esbuild bundle → api/server.cjs');
+await build({
+  entryPoints: [join(root, 'dist', 'main.js')],
+  outfile,
+  bundle: true,
+  platform: 'node',
+  target: 'node22',
+  format: 'cjs',
+  keepNames: true,
+  legalComments: 'none',
+  // Prisma engines load from node_modules; optional Nest packages are try/catch'd
+  external: [
+    '@prisma/client',
+    '.prisma/client',
+    '@prisma/engines',
+    '@prisma/engines/*',
+    'prisma',
+    'fsevents',
+    '@nestjs/microservices',
+    '@nestjs/microservices/*',
+    '@nestjs/microservices/microservices-module.js',
+  ],
+  banner: {
+    js: 'require("reflect-metadata");',
+  },
+});
+
+writeFileSync(
+  join(root, 'api', 'package.json'),
+  `${JSON.stringify({ type: 'commonjs' }, null, 2)}\n`,
+);
+
+console.log('✓ vercel backend bundle ready:', outfile);

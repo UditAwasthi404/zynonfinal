@@ -42,6 +42,7 @@ apps/mobile/ios
 # Nest / coverage
 coverage
 *.lcov
+apps/backend/api
 
 # Local media uploads
 apps/backend/uploads
