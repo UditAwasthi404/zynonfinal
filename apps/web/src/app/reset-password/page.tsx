@@ -1,6 +1,7 @@
+import { Suspense } from "react";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
-export default async function ResetPasswordPage({
+async function ResetPasswordContent({
   searchParams,
 }: {
   searchParams: Promise<{ token?: string }>;
@@ -50,3 +51,5 @@ export default async function ResetPasswordPage({
     </main>
   );
 }
+
+export default function ResetPasswordPage() {return (<Suspense fallback={null}><ResetPasswordContent /></Suspense>);}
