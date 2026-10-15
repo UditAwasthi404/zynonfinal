@@ -1,23 +1,13 @@
 /**
- * Resolve the Nest API base URL for browser and server runtimes.
+ * Nest API base URL (must include `/api`).
  *
- * - Explicit `NEXT_PUBLIC_API_URL` wins (local `.env.local`, custom domains).
- * - Server-side on Vercel uses the `BACKEND_URL` service binding (internal).
- * - Browser on the shared Vercel domain uses same-origin `/api` (public rewrite).
- * - Local `next` without env falls back to the Nest dev port.
+ * Separate Vercel projects: set `NEXT_PUBLIC_API_URL` on the web project to the
+ * backend deployment, e.g. `https://zynon-api.vercel.app/api`.
+ * Local: `http://localhost:3001/api` via `.env.local`.
  */
 export function getApiBaseUrl(): string {
   const fromEnv = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (fromEnv) return fromEnv.replace(/\/$/, "");
-
-  if (typeof window === "undefined" && process.env.BACKEND_URL) {
-    return new URL("/api", process.env.BACKEND_URL).toString().replace(/\/$/, "");
-  }
-
-  if (typeof window !== "undefined") {
-    return "/api";
-  }
-
   return "http://localhost:3001/api";
 }
 
