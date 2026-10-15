@@ -106,6 +106,11 @@ export class PostsController {
     return this.postsService.unlike(user.id, postId);
   }
 
+  @Get('posts/:postId/likes')
+  listLikers(@CurrentUser() user: AuthUser, @Param('postId') postId: string) {
+    return this.postsService.listLikers(user.id, postId);
+  }
+
   @Get('posts/:postId/comments')
   listComments(
     @CurrentUser() user: AuthUser,

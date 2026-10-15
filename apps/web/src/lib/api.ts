@@ -17,11 +17,13 @@ import type {
   MessageType,
   NotificationsPage,
   PostItem,
+  PostLikersPage,
   ProfileListUser,
   PublicProfile,
   SafeUser,
   SessionDeviceView,
   StoryItem,
+  StoryPeoplePage,
   StoryTrayGroup,
   UserSettings,
 } from "./types";
@@ -847,10 +849,42 @@ export const api = {
     );
   },
 
+  storyViewers(id: string) {
+    return request<StoryPeoplePage>(
+      `/stories/${encodeURIComponent(id)}/viewers`,
+    );
+  },
+
+  likeStory(id: string) {
+    return request<{ liked: true; likesCount: number }>(
+      `/stories/${encodeURIComponent(id)}/like`,
+      { method: "POST" },
+    );
+  },
+
+  unlikeStory(id: string) {
+    return request<{ liked: false; likesCount: number }>(
+      `/stories/${encodeURIComponent(id)}/like`,
+      { method: "DELETE" },
+    );
+  },
+
+  storyLikers(id: string) {
+    return request<StoryPeoplePage>(
+      `/stories/${encodeURIComponent(id)}/likes`,
+    );
+  },
+
   deleteStory(id: string) {
     return request<{ success: true }>(
       `/stories/${encodeURIComponent(id)}`,
       { method: "DELETE" },
+    );
+  },
+
+  listPostLikers(postId: string) {
+    return request<PostLikersPage>(
+      `/posts/${encodeURIComponent(postId)}/likes`,
     );
   },
 

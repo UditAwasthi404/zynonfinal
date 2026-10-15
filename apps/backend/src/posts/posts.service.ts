@@ -491,6 +491,32 @@ export class PostsService {
     return { liked: false as const, likesCount };
   }
 
+  async listLikers(viewerId: string, postId: string) {
+    await this.requireVisiblePost(viewerId, postId);
+    const rows = await this.prisma.like.findMany({
+      where: { postId },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+    return {
+      count: rows.length,
+      items: rows.map((r) => ({
+        ...r.user,
+        likedAt: r.createdAt,
+      })),
+    };
+  }
+
   async listComments(
     viewerId: string,
     postId: string,

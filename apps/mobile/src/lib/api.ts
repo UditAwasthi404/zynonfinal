@@ -15,7 +15,9 @@ import type {
   ProfileListUser,
   PublicProfile,
   SafeUser,
+  PostLikersPage,
   StoryItem,
+  StoryPeoplePage,
   StoryTrayGroup,
 } from "./types";
 
@@ -515,6 +517,38 @@ export const api = {
     return request<{ success: true }>(
       `/stories/${encodeURIComponent(id)}/view`,
       { method: "POST" },
+    );
+  },
+
+  storyViewers(id: string) {
+    return request<StoryPeoplePage>(
+      `/stories/${encodeURIComponent(id)}/viewers`,
+    );
+  },
+
+  likeStory(id: string) {
+    return request<{ liked: true; likesCount: number }>(
+      `/stories/${encodeURIComponent(id)}/like`,
+      { method: "POST" },
+    );
+  },
+
+  unlikeStory(id: string) {
+    return request<{ liked: false; likesCount: number }>(
+      `/stories/${encodeURIComponent(id)}/like`,
+      { method: "DELETE" },
+    );
+  },
+
+  storyLikers(id: string) {
+    return request<StoryPeoplePage>(
+      `/stories/${encodeURIComponent(id)}/likes`,
+    );
+  },
+
+  listPostLikers(postId: string) {
+    return request<PostLikersPage>(
+      `/posts/${encodeURIComponent(postId)}/likes`,
     );
   },
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActionSheetIOS,
   Alert,
@@ -20,6 +20,7 @@ import type { PostItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { Avatar, Button, Field } from "./ui";
 import { CommentsSheet } from "./comments-sheet";
+import { PeopleSheet } from "./people-sheet";
 
 function formatTime(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -72,6 +73,7 @@ export function PostCard({
   const [busy, setBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [likersOpen, setLikersOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareUser, setShareUser] = useState("");
   const [sharing, setSharing] = useState(false);
@@ -81,6 +83,11 @@ export function PostCard({
     setPost(next);
     onUpdated?.(next);
   }
+
+  const loadLikers = useCallback(
+    () => api.listPostLikers(post.id),
+    [post.id],
+  );
 
   async function toggleLike() {
     if (post.likedByViewer === undefined) return;

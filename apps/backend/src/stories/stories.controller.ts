@@ -56,6 +56,26 @@ export class StoriesController {
     return this.stories.markViewed(user.id, id);
   }
 
+  @Get(':id/viewers')
+  viewers(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.stories.listViewers(user.id, id);
+  }
+
+  @Post(':id/like')
+  like(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.stories.like(user.id, id);
+  }
+
+  @Delete(':id/like')
+  unlike(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.stories.unlike(user.id, id);
+  }
+
+  @Get(':id/likes')
+  likers(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.stories.listLikers(user.id, id);
+  }
+
   @Delete(':id')
   remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.stories.remove(user.id, id);

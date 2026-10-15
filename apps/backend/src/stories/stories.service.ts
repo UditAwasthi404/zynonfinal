@@ -68,7 +68,11 @@ export class StoriesService {
         closeFriendsOnly: Boolean(opts.closeFriendsOnly),
         expiresAt: new Date(Date.now() + STORY_TTL_MS),
       },
-      include: { user: { select: authorSelect } },
+      include: {
+        user: { select: authorSelect },
+        likes: { where: { userId }, select: { id: true } },
+        _count: { select: { views: true, likes: true } },
+      },
     });
     return this.toStoryDto(story, userId, false);
   }
@@ -125,6 +129,11 @@ export class StoriesService {
           where: { viewerId },
           select: { id: true },
         },
+        likes: {
+          where: { userId: viewerId },
+          select: { id: true },
+        },
+        _count: { select: { views: true, likes: true } },
       },
     });
 
@@ -177,12 +186,80 @@ export class StoriesService {
     }
     await this.assertCanView(viewerId, story);
 
-    await this.prisma.storyView.upsert({
-      where: { storyId_viewerId: { storyId, viewerId } },
-      create: { storyId, viewerId },
-      update: { viewedAt: new Date() },
-    });
+    // Don't count the author viewing their own story
+    if (story.userId !== viewerId) {
+      await this.prisma.storyView.upsert({
+        where: { storyId_viewerId: { storyId, viewerId } },
+        create: { storyId, viewerId },
+        update: { viewedAt: new Date() },
+      });
+    }
     return { success: true as const };
+  }
+
+  /** Owner-only: who viewed this story */
+  async listViewers(userId: string, storyId: string) {
+    const story = await this.prisma.story.findFirst({
+      where: { id: storyId, userId },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+
+    const rows = await this.prisma.storyView.findMany({
+      where: { storyId },
+      orderBy: { viewedAt: 'desc' },
+      take: 200,
+      include: { viewer: { select: authorSelect } },
+    });
+    return {
+      count: rows.length,
+      items: rows.map((r) => ({
+        ...r.viewer,
+        viewedAt: r.viewedAt,
+      })),
+    };
+  }
+
+  async like(userId: string, storyId: string) {
+    const story = await this.prisma.story.findUnique({ where: { id: storyId } });
+    if (!story || story.expiresAt <= new Date()) {
+      throw new NotFoundException('Story not found');
+    }
+    await this.assertCanView(userId, story);
+    await this.prisma.storyLike.upsert({
+      where: { storyId_userId: { storyId, userId } },
+      create: { storyId, userId },
+      update: {},
+    });
+    const likesCount = await this.prisma.storyLike.count({ where: { storyId } });
+    return { liked: true as const, likesCount };
+  }
+
+  async unlike(userId: string, storyId: string) {
+    await this.prisma.storyLike.deleteMany({ where: { storyId, userId } });
+    const likesCount = await this.prisma.storyLike.count({ where: { storyId } });
+    return { liked: false as const, likesCount };
+  }
+
+  /** Owner-only: who liked this story */
+  async listLikers(userId: string, storyId: string) {
+    const story = await this.prisma.story.findFirst({
+      where: { id: storyId, userId },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+
+    const rows = await this.prisma.storyLike.findMany({
+      where: { storyId },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      include: { user: { select: authorSelect } },
+    });
+    return {
+      count: rows.length,
+      items: rows.map((r) => ({
+        ...r.user,
+        likedAt: r.createdAt,
+      })),
+    };
   }
 
   async remove(userId: string, storyId: string) {
@@ -257,6 +334,8 @@ export class StoriesService {
         fullName: string | null;
         avatarUrl: string | null;
       };
+      _count?: { views?: number; likes?: number };
+      likes?: { id: string }[];
     },
     viewerId: string,
     seen: boolean,
@@ -269,6 +348,7 @@ export class StoriesService {
           ? MediaKind.VIDEO
           : MediaKind.IMAGE;
 
+    const isOwn = s.userId === viewerId;
     return {
       id: s.id,
       imageUrl: s.imageUrl,
@@ -279,7 +359,10 @@ export class StoriesService {
       createdAt: s.createdAt,
       user: s.user,
       seen,
-      isOwn: s.userId === viewerId,
+      isOwn,
+      viewsCount: isOwn ? (s._count?.views ?? 0) : undefined,
+      likesCount: s._count?.likes ?? 0,
+      likedByViewer: Boolean(s.likes?.length),
     };
   }
 }

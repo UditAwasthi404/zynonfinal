@@ -13,6 +13,7 @@ import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar } from "@/components/profile/avatar";
 import { formatPostTime } from "./comment-tree";
 import { CommentsModal } from "./comments-modal";
+import { PostLikersModal } from "./likers-modal";
 import {
   BookmarkIcon,
   CommentIcon,
@@ -35,6 +36,7 @@ export function FeedPostCard({
   const [likeBusy, setLikeBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [likersOpen, setLikersOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [heartBurst, setHeartBurst] = useState(false);
@@ -245,10 +247,16 @@ export function FeedPostCard({
         </div>
 
         {typeof post.likesCount === "number" ? (
-          <p className="mt-1 px-1 text-sm font-semibold tabular-nums">
+          <button
+            type="button"
+            className="mt-1 px-1 text-sm font-semibold tabular-nums hover:underline"
+            onClick={() => {
+              if (post.likesCount && post.likesCount > 0) setLikersOpen(true);
+            }}
+          >
             {post.likesCount.toLocaleString()}{" "}
             {post.likesCount === 1 ? "like" : "likes"}
-          </p>
+          </button>
         ) : null}
 
         {post.caption ? (
@@ -317,6 +325,11 @@ export function FeedPostCard({
             return next;
           });
         }}
+      />
+      <PostLikersModal
+        open={likersOpen}
+        postId={post.id}
+        onClose={() => setLikersOpen(false)}
       />
       <SharePostModal
         open={shareOpen}

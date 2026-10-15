@@ -256,6 +256,26 @@ export type StoryItem = {
   user: ChatUser;
   seen: boolean;
   isOwn: boolean;
+  viewsCount?: number;
+  likesCount?: number;
+  likedByViewer?: boolean;
+};
+
+export type StoryPerson = ChatUser & {
+  viewedAt?: string;
+  likedAt?: string;
+};
+
+export type StoryPeoplePage = {
+  count: number;
+  items: StoryPerson[];
+};
+
+export type PostLiker = ChatUser & { likedAt: string };
+
+export type PostLikersPage = {
+  count: number;
+  items: PostLiker[];
 };
 
 export type StoryTrayGroup = {
