@@ -4,8 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { MediaKind, UserStatus } from '@prisma/client';
-import { saveUserMedia } from '../common/media-upload';
 import { PrismaService } from '../prisma/prisma.service';
+import { MediaUploadService } from '../storage/media-upload.service';
 
 const authorSelect = {
   id: true,
@@ -20,28 +20,50 @@ const STORY_TTL_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class StoriesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mediaUpload: MediaUploadService,
+  ) {}
 
   async create(
     userId: string,
     opts: {
       file?: Express.Multer.File;
+      imageUrl?: string;
+      mediaType?: MediaKind;
       caption?: string;
       closeFriendsOnly?: boolean;
     },
   ) {
-    const saved = await saveUserMedia({
-      userId,
-      bucket: 'stories',
-      file: opts.file,
-      maxImageBytes: MAX_IMAGE,
-      maxVideoBytes: MAX_VIDEO,
-    });
+    let imageUrl: string;
+    let mediaType: MediaKind;
+
+    if (opts.imageUrl?.trim()) {
+      imageUrl = opts.imageUrl.trim();
+      mediaType =
+        opts.mediaType === MediaKind.VIDEO || opts.mediaType === MediaKind.IMAGE
+          ? opts.mediaType
+          : /\/video\/upload\//i.test(imageUrl) ||
+              /\.(mp4|webm|mov|m4v)(\?|$)/i.test(imageUrl)
+            ? MediaKind.VIDEO
+            : MediaKind.IMAGE;
+    } else {
+      const saved = await this.mediaUpload.saveUserMedia({
+        userId,
+        bucket: 'stories',
+        file: opts.file,
+        maxImageBytes: MAX_IMAGE,
+        maxVideoBytes: MAX_VIDEO,
+      });
+      imageUrl = saved.path;
+      mediaType = saved.mediaType;
+    }
+
     const story = await this.prisma.story.create({
       data: {
         userId,
-        imageUrl: saved.path,
-        mediaType: saved.mediaType,
+        imageUrl,
+        mediaType,
         caption: opts.caption?.trim() || null,
         closeFriendsOnly: Boolean(opts.closeFriendsOnly),
         expiresAt: new Date(Date.now() + STORY_TTL_MS),
@@ -242,7 +264,8 @@ export class StoriesService {
     const mediaType =
       s.mediaType === MediaKind.VIDEO || s.mediaType === MediaKind.IMAGE
         ? s.mediaType
-        : /\.(mp4|webm|mov|m4v)(\?|$)/i.test(s.imageUrl)
+        : /\/video\/upload\//i.test(s.imageUrl) ||
+            /\.(mp4|webm|mov|m4v)(\?|$)/i.test(s.imageUrl)
           ? MediaKind.VIDEO
           : MediaKind.IMAGE;
 

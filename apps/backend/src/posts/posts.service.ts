@@ -47,9 +47,14 @@ function inferMediaType(
   if (mediaType === MediaKind.VIDEO || mediaType === MediaKind.IMAGE) {
     return mediaType;
   }
-  return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(imageUrl)
-    ? MediaKind.VIDEO
-    : MediaKind.IMAGE;
+  // Cloudinary video delivery paths, or common video extensions
+  if (
+    /\/video\/upload\//i.test(imageUrl) ||
+    /\.(mp4|webm|mov|m4v)(\?|$)/i.test(imageUrl)
+  ) {
+    return MediaKind.VIDEO;
+  }
+  return MediaKind.IMAGE;
 }
 
 @Injectable()
@@ -60,7 +65,7 @@ export class PostsService {
   ) {}
 
   async create(userId: string, dto: CreatePostDto) {
-    // Keep /uploads/ paths relative so any host can resolve them
+    // Bucket https URLs or local /uploads/ paths (dev fallback)
     const imageUrl = dto.imageUrl.trim();
     const mediaType = inferMediaType(imageUrl, dto.mediaType ?? null);
 

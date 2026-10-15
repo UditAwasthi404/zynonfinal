@@ -156,6 +156,70 @@ async function requestForm<T>(
   return (await res.json()) as T;
 }
 
+type CloudinaryPurpose = "posts" | "stories" | "avatars" | "messages";
+
+type CloudinarySignResponse =
+  | {
+      provider: "cloudinary";
+      cloudName: string;
+      apiKey: string;
+      timestamp: number;
+      signature: string;
+      folder: string;
+      uploadUrl: string;
+    }
+  | { provider: "server" };
+
+type DirectUploadResult = {
+  url: string;
+  mediaType: "IMAGE" | "VIDEO";
+};
+
+async function signCloudinaryUpload(purpose: CloudinaryPurpose) {
+  return request<CloudinarySignResponse>("/media/cloudinary/sign", {
+    method: "POST",
+    body: { purpose },
+  });
+}
+
+/** Upload file straight to Cloudinary using a backend-issued signature. */
+async function uploadToCloudinary(
+  file: File,
+  sign: Extract<CloudinarySignResponse, { provider: "cloudinary" }>,
+): Promise<DirectUploadResult> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("api_key", sign.apiKey);
+  form.append("timestamp", String(sign.timestamp));
+  form.append("signature", sign.signature);
+  form.append("folder", sign.folder);
+
+  const res = await fetch(sign.uploadUrl, { method: "POST", body: form });
+  if (!res.ok) {
+    let message = "Cloudinary upload failed";
+    try {
+      const data = (await res.json()) as { error?: { message?: string } };
+      if (data.error?.message) message = data.error.message;
+    } catch {
+      /* ignore */
+    }
+    throw new ApiError(message, res.status);
+  }
+
+  const data = (await res.json()) as {
+    secure_url?: string;
+    url?: string;
+    resource_type?: string;
+  };
+  const url = data.secure_url || data.url;
+  if (!url) throw new ApiError("Cloudinary did not return a URL", 502);
+
+  return {
+    url,
+    mediaType: data.resource_type === "video" ? "VIDEO" : "IMAGE",
+  };
+}
+
 export const api = {
   register(input: {
     email: string;
@@ -250,7 +314,15 @@ export const api = {
     });
   },
 
-  uploadAvatar(file: File) {
+  async uploadAvatar(file: File) {
+    const sign = await signCloudinaryUpload("avatars");
+    if (sign.provider === "cloudinary") {
+      const uploaded = await uploadToCloudinary(file, sign);
+      return request<SafeUser>("/users/me", {
+        method: "PATCH",
+        body: { avatarUrl: uploaded.url },
+      });
+    }
     return requestForm<SafeUser>("/users/me/avatar", file);
   },
 
@@ -368,7 +440,15 @@ export const api = {
     });
   },
 
-  uploadPostImage(file: File) {
+  async uploadPostImage(file: File) {
+    const sign = await signCloudinaryUpload("posts");
+    if (sign.provider === "cloudinary") {
+      const uploaded = await uploadToCloudinary(file, sign);
+      return {
+        imageUrl: uploaded.url,
+        mediaType: uploaded.mediaType,
+      };
+    }
     return requestForm<{
       imageUrl: string;
       mediaType: "IMAGE" | "VIDEO";
@@ -648,7 +728,12 @@ export const api = {
     return request<GifItem[]>(`/messages/gifs?${params}`);
   },
 
-  uploadMessageMedia(conversationId: string, file: File) {
+  async uploadMessageMedia(conversationId: string, file: File) {
+    const sign = await signCloudinaryUpload("messages");
+    if (sign.provider === "cloudinary") {
+      const uploaded = await uploadToCloudinary(file, sign);
+      return { url: uploaded.url };
+    }
     const form = new FormData();
     form.append("file", file);
     return requestMultipart<{ url: string }>(
@@ -696,11 +781,24 @@ export const api = {
     return request<StoryTrayGroup[]>("/stories/tray");
   },
 
-  createStory(input: {
+  async createStory(input: {
     file: File;
     caption?: string;
     closeFriendsOnly?: boolean;
   }) {
+    const sign = await signCloudinaryUpload("stories");
+    if (sign.provider === "cloudinary") {
+      const uploaded = await uploadToCloudinary(input.file, sign);
+      return request<StoryItem>("/stories", {
+        method: "POST",
+        body: {
+          imageUrl: uploaded.url,
+          mediaType: uploaded.mediaType,
+          caption: input.caption,
+          closeFriendsOnly: input.closeFriendsOnly,
+        },
+      });
+    }
     const form = new FormData();
     form.append("image", input.file);
     if (input.caption) form.append("caption", input.caption);

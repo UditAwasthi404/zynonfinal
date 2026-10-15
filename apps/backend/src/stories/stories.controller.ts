@@ -16,6 +16,7 @@ import {
   type AuthUser,
 } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CreateStoryDto } from './dto/create-story.dto';
 import { StoriesService } from './stories.service';
 
 @Controller('stories')
@@ -28,6 +29,7 @@ export class StoriesController {
     return this.stories.tray(user.id);
   }
 
+  /** Multipart (S3/local fallback) or JSON `{ imageUrl }` after Cloudinary direct upload */
   @Post()
   @UseInterceptors(
     FileInterceptor('image', {
@@ -37,15 +39,15 @@ export class StoriesController {
   )
   create(
     @CurrentUser() user: AuthUser,
-    @UploadedFile() file: Express.Multer.File,
-    @Body('caption') caption?: string,
-    @Body('closeFriendsOnly') closeFriendsOnly?: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() body: CreateStoryDto,
   ) {
     return this.stories.create(user.id, {
       file,
-      caption,
-      closeFriendsOnly:
-        closeFriendsOnly === 'true' || closeFriendsOnly === '1',
+      imageUrl: body.imageUrl,
+      mediaType: body.mediaType,
+      caption: body.caption,
+      closeFriendsOnly: Boolean(body.closeFriendsOnly),
     });
   }
 

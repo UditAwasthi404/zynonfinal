@@ -15,9 +15,9 @@ import {
   type Conversation,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { extname } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
+import { ObjectStorageService } from '../storage/object-storage.service';
 import { MessagesRealtimeService } from './messages-realtime.service';
 
 const userCard = {
@@ -62,6 +62,7 @@ export class MessagesService {
     private readonly prisma: PrismaService,
     private readonly realtime: MessagesRealtimeService,
     private readonly config: ConfigService,
+    private readonly storage: ObjectStorageService,
   ) {}
 
   /** Number of conversations with unread messages (each peer/group counts as 1). */
@@ -465,12 +466,20 @@ export class MessagesService {
           ? '.ogg'
           : file.mimetype.includes('gif')
             ? '.gif'
-            : '.bin');
-    const filename = `${randomUUID()}${ext}`;
-    const dir = join(process.cwd(), 'uploads', 'messages', userId);
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, filename), file.buffer);
-    return { url: `/uploads/messages/${userId}/${filename}` };
+            : file.mimetype.includes('png')
+              ? '.png'
+              : file.mimetype.includes('webp')
+                ? '.webp'
+                : file.mimetype.includes('jpeg') || file.mimetype.includes('jpg')
+                  ? '.jpg'
+                  : '.bin');
+    const key = `messages/${userId}/${randomUUID()}${ext}`;
+    const put = await this.storage.putObject({
+      key,
+      body: file.buffer,
+      contentType: file.mimetype,
+    });
+    return { url: put.url };
   }
 
   /**

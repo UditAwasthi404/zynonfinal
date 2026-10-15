@@ -43,6 +43,9 @@ await build({
     '@nestjs/microservices',
     '@nestjs/microservices/*',
     '@nestjs/microservices/microservices-module.js',
+    // Optional AWS CRT bindings (not required for PutObject on Node)
+    '@aws-sdk/signature-v4-crt',
+    '@aws-sdk/client-s3-crt',
   ],
   banner: {
     js: 'require("reflect-metadata");',

@@ -20,5 +20,6 @@ export function mediaUrl(path: string | null | undefined) {
   if (!path) return "";
   if (/^https?:\/\//i.test(path) || path.startsWith("blob:")) return path;
   const base = API_URL.replace(/\/api\/?$/, "");
+  // Legacy local `/uploads/...` paths; new media is absolute bucket HTTPS
   return path.startsWith("/") ? `${base}${path}` : `${base}/${path}`;
 }

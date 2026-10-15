@@ -8,7 +8,7 @@ import {
 } from 'class-validator';
 
 export class CreatePostDto {
-  /** Absolute http(s) URL or uploaded path under /uploads/ */
+  /** Absolute http(s) URL (object bucket) or local `/uploads/` path */
   @IsString()
   @MaxLength(2000)
   @Matches(/^(https?:\/\/\S+|\/uploads\/\S+)$/i, {

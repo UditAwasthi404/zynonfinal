@@ -123,6 +123,70 @@ async function requestMultipart<T>(
   return (await res.json()) as T;
 }
 
+type CloudinaryPurpose = "posts" | "stories" | "avatars" | "messages";
+
+type CloudinarySignResponse =
+  | {
+      provider: "cloudinary";
+      cloudName: string;
+      apiKey: string;
+      timestamp: number;
+      signature: string;
+      folder: string;
+      uploadUrl: string;
+    }
+  | { provider: "server" };
+
+async function signCloudinaryUpload(purpose: CloudinaryPurpose) {
+  return request<CloudinarySignResponse>("/media/cloudinary/sign", {
+    method: "POST",
+    body: { purpose },
+  });
+}
+
+async function uploadToCloudinary(
+  file: { uri: string; name: string; type: string },
+  sign: Extract<CloudinarySignResponse, { provider: "cloudinary" }>,
+) {
+  const form = new FormData();
+  form.append("file", {
+    uri: file.uri,
+    name: file.name,
+    type: file.type,
+  } as unknown as Blob);
+  form.append("api_key", sign.apiKey);
+  form.append("timestamp", String(sign.timestamp));
+  form.append("signature", sign.signature);
+  form.append("folder", sign.folder);
+
+  const res = await fetch(sign.uploadUrl, { method: "POST", body: form });
+  if (!res.ok) {
+    let message = "Cloudinary upload failed";
+    try {
+      const data = (await res.json()) as { error?: { message?: string } };
+      if (data.error?.message) message = data.error.message;
+    } catch {
+      /* ignore */
+    }
+    throw new ApiError(message, res.status);
+  }
+
+  const data = (await res.json()) as {
+    secure_url?: string;
+    url?: string;
+    resource_type?: string;
+  };
+  const url = data.secure_url || data.url;
+  if (!url) throw new ApiError("Cloudinary did not return a URL", 502);
+
+  return {
+    url,
+    mediaType: (data.resource_type === "video" ? "VIDEO" : "IMAGE") as
+      | "IMAGE"
+      | "VIDEO",
+  };
+}
+
 export const api = {
   register(input: {
     email: string;
@@ -197,23 +261,40 @@ export const api = {
   }) {
     const mime = input.type ?? "image/jpeg";
     const isVideo = mime.startsWith("video/");
-    const form = new FormData();
-    form.append("file", {
+    const file = {
       uri: input.uri,
-      name:
-        input.name ??
-        (isVideo ? "video.mp4" : "photo.jpg"),
+      name: input.name ?? (isVideo ? "video.mp4" : "photo.jpg"),
       type: mime,
-    } as unknown as Blob);
-    const uploaded = await requestMultipart<{
-      imageUrl: string;
-      mediaType: "IMAGE" | "VIDEO";
-    }>("/posts/upload", form);
+    };
+
+    const sign = await signCloudinaryUpload("posts");
+    let imageUrl: string;
+    let mediaType: "IMAGE" | "VIDEO";
+
+    if (sign.provider === "cloudinary") {
+      const uploaded = await uploadToCloudinary(file, sign);
+      imageUrl = uploaded.url;
+      mediaType = uploaded.mediaType;
+    } else {
+      const form = new FormData();
+      form.append("file", {
+        uri: file.uri,
+        name: file.name,
+        type: file.type,
+      } as unknown as Blob);
+      const uploaded = await requestMultipart<{
+        imageUrl: string;
+        mediaType: "IMAGE" | "VIDEO";
+      }>("/posts/upload", form);
+      imageUrl = uploaded.imageUrl;
+      mediaType = uploaded.mediaType;
+    }
+
     return request<PostItem>("/posts", {
       method: "POST",
       body: {
-        imageUrl: uploaded.imageUrl,
-        mediaType: uploaded.mediaType,
+        imageUrl,
+        mediaType,
         caption: input.caption,
       },
     });
@@ -336,7 +417,7 @@ export const api = {
     return request<StoryTrayGroup[]>("/stories/tray");
   },
 
-  createStory(input: {
+  async createStory(input: {
     uri: string;
     name?: string;
     type?: string;
@@ -345,13 +426,31 @@ export const api = {
   }) {
     const mime = input.type ?? "image/jpeg";
     const isVideo = mime.startsWith("video/");
+    const file = {
+      uri: input.uri,
+      name: input.name ?? (isVideo ? "story.mp4" : "story.jpg"),
+      type: mime,
+    };
+
+    const sign = await signCloudinaryUpload("stories");
+    if (sign.provider === "cloudinary") {
+      const uploaded = await uploadToCloudinary(file, sign);
+      return request<StoryItem>("/stories", {
+        method: "POST",
+        body: {
+          imageUrl: uploaded.url,
+          mediaType: uploaded.mediaType,
+          caption: input.caption,
+          closeFriendsOnly: input.closeFriendsOnly,
+        },
+      });
+    }
+
     const form = new FormData();
     form.append("image", {
-      uri: input.uri,
-      name:
-        input.name ??
-        (isVideo ? "story.mp4" : "story.jpg"),
-      type: mime,
+      uri: file.uri,
+      name: file.name,
+      type: file.type,
     } as unknown as Blob);
     if (input.caption) form.append("caption", input.caption);
     if (input.closeFriendsOnly) form.append("closeFriendsOnly", "true");

@@ -12,6 +12,7 @@ import { PostsModule } from './posts/posts.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { SettingsModule } from './settings/settings.module';
+import { ObjectStorageModule } from './storage/object-storage.module';
 import { StoriesModule } from './stories/stories.module';
 import { UsersModule } from './users/users.module';
 
@@ -22,6 +23,7 @@ import { UsersModule } from './users/users.module';
       envFilePath: '.env',
     }),
     ScheduleModule.forRoot(),
+    ObjectStorageModule,
     PrismaModule,
     UsersModule,
     AuthModule,
