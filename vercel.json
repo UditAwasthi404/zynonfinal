@@ -11,7 +11,7 @@
         "api/server.cjs": {
           "maxDuration": 60,
           "memory": 1024,
-          "includeFiles": "{package.json,api/package.json,prisma/**,node_modules/.prisma/**,node_modules/@prisma/client/**,../../node_modules/.prisma/**,../../node_modules/@prisma/client/**,../../node_modules/.pnpm/@prisma+client@*/node_modules/.prisma/**,../../node_modules/.pnpm/@prisma+client@*/node_modules/@prisma/client/**}"
+          "includeFiles": "{package.json,api/**,prisma/**,node_modules/.prisma/**,node_modules/@prisma/client/**,../../node_modules/.pnpm/@prisma+client@*/**}"
         }
       }
     },
