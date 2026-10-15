@@ -1,6 +1,22 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "JWT_ACCESS_SECRET",
+    "JWT_REFRESH_SECRET",
+    "TOTP_ENCRYPTION_KEY",
+    "JWT_ACCESS_EXPIRES_IN",
+    "JWT_REFRESH_EXPIRES_IN",
+    "JWT_SESSION_ABSOLUTE_EXPIRES_IN",
+    "CORS_ORIGINS",
+    "GIPHY_API_KEY",
+    "TENOR_API_KEY",
+    "THROTTLE_TTL_MS",
+    "THROTTLE_LIMIT",
+    "NEXT_PUBLIC_API_URL",
+    "BACKEND_URL"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

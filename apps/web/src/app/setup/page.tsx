@@ -31,8 +31,11 @@ export default function SetupPage() {
     return <LoadingScreen label="Opening setup…" />;
   }
 
+  // Narrowed for nested callbacks (TS does not carry the guard into `finish`)
+  const currentUser = user;
+
   async function finish(skip = false) {
-    const username = user.username;
+    const username = currentUser.username;
     setPending(true);
     setError(null);
     try {
@@ -73,8 +76,8 @@ export default function SetupPage() {
 
         <div className="space-y-5 rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-6 shadow-[var(--z-shadow)] sm:p-8">
           <AvatarUploader
-            name={fullName || user.username}
-            avatarUrl={user.avatarUrl}
+            name={fullName || currentUser.username}
+            avatarUrl={currentUser.avatarUrl}
             size="xl"
           />
 
