@@ -23,6 +23,7 @@ import {
   SendInConversationDto,
   SendMessageDto,
   SharePostDto,
+  ShareStoryDto,
 } from './dto/send-message.dto';
 import { MessagesService } from './messages.service';
 
@@ -64,6 +65,11 @@ export class MessagesController {
   @Post('share-post')
   sharePost(@CurrentUser() user: AuthUser, @Body() dto: SharePostDto) {
     return this.messagesService.sharePost(user.id, dto);
+  }
+
+  @Post('share-story')
+  shareStory(@CurrentUser() user: AuthUser, @Body() dto: ShareStoryDto) {
+    return this.messagesService.shareStory(user.id, dto);
   }
 
   @Post()
@@ -114,6 +120,7 @@ export class MessagesController {
       mediaUrl: dto.mediaUrl,
       durationMs: dto.durationMs,
       sharedPostId: dto.sharedPostId,
+      sharedStoryId: dto.sharedStoryId,
     });
   }
 

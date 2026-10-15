@@ -47,7 +47,13 @@ function patchFromMessage(
             ? "Photo"
             : message.type === "VOICE"
               ? "Voice message"
-              : "Message"),
+              : message.type === "STORY_REPLY"
+                ? "Replied to your story"
+                : message.type === "STORY_SHARE"
+                  ? "Shared a story"
+                  : message.type === "POST_SHARE"
+                    ? "Shared a post"
+                    : "Message"),
       createdAt:
         typeof message.createdAt === "string"
           ? message.createdAt

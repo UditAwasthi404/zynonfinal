@@ -174,8 +174,29 @@ function MessageBubble({
   const own = m.isOwn;
   const type = m.type ?? "TEXT";
   const media = type === "GIF" || type === "IMAGE" ? mediaUrl(m.mediaUrl) : null;
-  const isMedia = type === "GIF" || type === "IMAGE" || type === "POST_SHARE";
+  const isMedia =
+    type === "GIF" ||
+    type === "IMAGE" ||
+    type === "POST_SHARE" ||
+    type === "STORY_REPLY" ||
+    type === "STORY_SHARE";
   const isTexty = type === "TEXT" || type === "VOICE";
+  const storyPreview =
+    m.sharedStory ??
+    (m.mediaUrl && (type === "STORY_REPLY" || type === "STORY_SHARE")
+      ? {
+          id: m.sharedStoryId ?? "story",
+          imageUrl: m.mediaUrl,
+          mediaType: "IMAGE" as const,
+          caption: null,
+          author: m.sender ?? {
+            id: m.senderId,
+            username: "story",
+            fullName: null,
+            avatarUrl: null,
+          },
+        }
+      : null);
   const encrypted = isEncryptedPayload(m.text);
   const displayText = encrypted
     ? m.decryptedText ?? "🔒 Encrypted message"
@@ -311,6 +332,37 @@ function MessageBubble({
               ) : null}
             </div>
           </Link>
+        ) : null}
+
+        {(type === "STORY_REPLY" || type === "STORY_SHARE") && storyPreview ? (
+          <div className="w-[220px] overflow-hidden rounded-[14px] bg-[var(--z-surface)] text-[var(--z-text)]">
+            <div className="relative aspect-[9/16] max-h-56 w-full bg-[var(--z-surface-soft)]">
+              <MediaFrame
+                src={storyPreview.imageUrl}
+                mediaType={storyPreview.mediaType}
+                alt={
+                  type === "STORY_REPLY"
+                    ? "Story reply"
+                    : (storyPreview.caption ?? "Shared story")
+                }
+                mode="thumb"
+                className="h-full w-full object-cover"
+              />
+              <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                {type === "STORY_REPLY" ? "Reply" : "Story"}
+              </span>
+            </div>
+            <div className="px-3 py-2">
+              <p className="text-xs font-medium">
+                @{storyPreview.author.username}
+              </p>
+              {type === "STORY_SHARE" && !displayText ? (
+                <p className="mt-0.5 text-xs text-[var(--z-muted)]">
+                  Shared a story
+                </p>
+              ) : null}
+            </div>
+          </div>
         ) : null}
 
         {displayText ? (

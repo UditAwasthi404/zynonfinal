@@ -11,6 +11,8 @@ type NewMessagePayload = {
     durationMs?: number | null;
     sharedPostId?: string | null;
     sharedPost?: unknown;
+    sharedStoryId?: string | null;
+    sharedStory?: unknown;
     createdAt: Date | string;
     senderId: string;
     sender: {

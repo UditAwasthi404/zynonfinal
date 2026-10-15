@@ -99,7 +99,14 @@ export type ChatUser = {
   avatarUrl: string | null;
 };
 
-export type MessageType = "TEXT" | "POST_SHARE" | "VOICE" | "GIF" | "IMAGE";
+export type MessageType =
+  | "TEXT"
+  | "POST_SHARE"
+  | "STORY_REPLY"
+  | "STORY_SHARE"
+  | "VOICE"
+  | "GIF"
+  | "IMAGE";
 
 export type ChatMessage = {
   id: string;
@@ -116,6 +123,15 @@ export type ChatMessage = {
     imageUrl: string;
     mediaType?: MediaKind;
     caption: string | null;
+    author: ChatUser;
+  } | null;
+  sharedStoryId?: string | null;
+  sharedStory?: {
+    id: string;
+    imageUrl: string;
+    mediaType?: MediaKind;
+    caption: string | null;
+    expiresAt?: string | null;
     author: ChatUser;
   } | null;
 };

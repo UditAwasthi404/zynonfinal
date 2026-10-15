@@ -167,7 +167,14 @@ export type CommentItem = {
 
 export type ConversationStatus = "ACCEPTED" | "REQUESTED" | "DECLINED";
 export type ConversationKind = "DIRECT" | "GROUP";
-export type MessageType = "TEXT" | "POST_SHARE" | "VOICE" | "GIF" | "IMAGE";
+export type MessageType =
+  | "TEXT"
+  | "POST_SHARE"
+  | "STORY_REPLY"
+  | "STORY_SHARE"
+  | "VOICE"
+  | "GIF"
+  | "IMAGE";
 
 export type ChatUser = {
   id: string;
@@ -185,6 +192,15 @@ export type SharedPostPreview = {
   author: ChatUser;
 };
 
+export type SharedStoryPreview = {
+  id: string;
+  imageUrl: string;
+  mediaType?: MediaKind;
+  caption: string | null;
+  expiresAt?: string | null;
+  author: ChatUser;
+};
+
 export type ChatMessage = {
   id: string;
   type?: MessageType;
@@ -193,6 +209,8 @@ export type ChatMessage = {
   durationMs?: number | null;
   sharedPostId?: string | null;
   sharedPost?: SharedPostPreview | null;
+  sharedStoryId?: string | null;
+  sharedStory?: SharedStoryPreview | null;
   createdAt: string;
   senderId: string;
   sender?: ChatUser;

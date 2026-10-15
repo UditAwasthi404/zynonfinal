@@ -375,20 +375,38 @@ export class SettingsService {
     if (target.id === userId) {
       throw new BadRequestException('You cannot mute yourself');
     }
+    const existing = await this.prisma.mutedUser.findUnique({
+      where: { muterId_mutedId: { muterId: userId, mutedId: target.id } },
+    });
+    // Preserve existing flags; when only one is specified (e.g. mute stories
+    // from the viewer), default the other to false for a first-time mute.
+    const mutePosts =
+      opts?.mutePosts ??
+      existing?.mutePosts ??
+      (opts?.muteStories !== undefined ? false : true);
+    const muteStories =
+      opts?.muteStories ??
+      existing?.muteStories ??
+      (opts?.mutePosts !== undefined ? false : true);
+
+    if (!mutePosts && !muteStories) {
+      await this.prisma.mutedUser.deleteMany({
+        where: { muterId: userId, mutedId: target.id },
+      });
+      return { muted: false as const, mutePosts: false, muteStories: false };
+    }
+
     await this.prisma.mutedUser.upsert({
       where: { muterId_mutedId: { muterId: userId, mutedId: target.id } },
       create: {
         muterId: userId,
         mutedId: target.id,
-        mutePosts: opts?.mutePosts ?? true,
-        muteStories: opts?.muteStories ?? true,
+        mutePosts,
+        muteStories,
       },
-      update: {
-        mutePosts: opts?.mutePosts ?? true,
-        muteStories: opts?.muteStories ?? true,
-      },
+      update: { mutePosts, muteStories },
     });
-    return { muted: true as const };
+    return { muted: true as const, mutePosts, muteStories };
   }
 
   async unmuteUser(userId: string, username: string) {

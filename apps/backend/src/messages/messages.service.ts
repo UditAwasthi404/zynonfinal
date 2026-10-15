@@ -36,6 +36,15 @@ const sharedPostSelect = {
   user: { select: userCard },
 } as const;
 
+const sharedStorySelect = {
+  id: true,
+  imageUrl: true,
+  mediaType: true,
+  caption: true,
+  expiresAt: true,
+  user: { select: userCard },
+} as const;
+
 const messageSelect = {
   id: true,
   type: true,
@@ -43,10 +52,12 @@ const messageSelect = {
   mediaUrl: true,
   durationMs: true,
   sharedPostId: true,
+  sharedStoryId: true,
   createdAt: true,
   senderId: true,
   sender: { select: userCard },
   sharedPost: { select: sharedPostSelect },
+  sharedStory: { select: sharedStorySelect },
 } as const;
 
 export type AppendMessageInput = {
@@ -55,6 +66,7 @@ export type AppendMessageInput = {
   mediaUrl?: string | null;
   durationMs?: number | null;
   sharedPostId?: string | null;
+  sharedStoryId?: string | null;
 };
 
 @Injectable()
@@ -421,6 +433,92 @@ export class MessagesService {
     return { shared: results.length, messages: results };
   }
 
+  async shareStory(
+    userId: string,
+    input: {
+      storyId: string;
+      usernames?: string[];
+      conversationIds?: string[];
+      text?: string;
+    },
+  ) {
+    const story = await this.prisma.story.findUnique({
+      where: { id: input.storyId },
+      include: { user: { select: userCard } },
+    });
+    if (!story || story.expiresAt <= new Date()) {
+      throw new NotFoundException('Story not found');
+    }
+    await this.assertCanInteractWithStory(userId, story);
+
+    const usernames = [
+      ...new Set(
+        (input.usernames ?? []).map((u) =>
+          u.trim().replace(/^@/, '').toLowerCase(),
+        ),
+      ),
+    ].filter(Boolean);
+    const conversationIds = [...new Set(input.conversationIds ?? [])];
+
+    if (usernames.length === 0 && conversationIds.length === 0) {
+      throw new BadRequestException('Select at least one recipient');
+    }
+
+    const results = [];
+    for (const username of usernames) {
+      const conv = await this.ensureDirectConversation(userId, username);
+      results.push(
+        await this.appendMessage(userId, conv.id, {
+          type: MessageType.STORY_SHARE,
+          text: input.text?.trim() || null,
+          mediaUrl: story.imageUrl,
+          sharedStoryId: story.id,
+        }),
+      );
+    }
+    for (const conversationId of conversationIds) {
+      await this.requireParticipant(userId, conversationId);
+      results.push(
+        await this.appendMessage(userId, conversationId, {
+          type: MessageType.STORY_SHARE,
+          text: input.text?.trim() || null,
+          mediaUrl: story.imageUrl,
+          sharedStoryId: story.id,
+        }),
+      );
+    }
+    return { shared: results.length, messages: results };
+  }
+
+  async replyToStory(userId: string, storyId: string, text: string) {
+    const trimmed = text.trim();
+    if (!trimmed) throw new BadRequestException('Reply cannot be empty');
+
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+      include: { user: { select: userCard } },
+    });
+    if (!story || story.expiresAt <= new Date()) {
+      throw new NotFoundException('Story not found');
+    }
+    if (story.userId === userId) {
+      throw new BadRequestException('You cannot reply to your own story');
+    }
+    await this.assertCanInteractWithStory(userId, story);
+    await this.assertCanReplyToStory(userId, story.userId);
+
+    const conv = await this.ensureDirectConversation(
+      userId,
+      story.user.username,
+    );
+    return this.appendMessage(userId, conv.id, {
+      type: MessageType.STORY_REPLY,
+      text: trimmed,
+      mediaUrl: story.imageUrl,
+      sharedStoryId: story.id,
+    });
+  }
+
   async sendToUsername(userId: string, username: string, text: string) {
     const conversation = await this.ensureDirectConversation(userId, username);
     return this.appendMessage(userId, conversation.id, {
@@ -752,6 +850,7 @@ export class MessagesService {
     const text = input.text?.trim() || null;
     const mediaUrl = input.mediaUrl?.trim() || null;
     const sharedPostId = input.sharedPostId || null;
+    const sharedStoryId = input.sharedStoryId || null;
     const durationMs =
       typeof input.durationMs === 'number' && input.durationMs > 0
         ? Math.round(input.durationMs)
@@ -762,6 +861,16 @@ export class MessagesService {
     }
     if (type === MessageType.POST_SHARE && !sharedPostId) {
       throw new BadRequestException('sharedPostId required');
+    }
+    if (
+      (type === MessageType.STORY_REPLY || type === MessageType.STORY_SHARE) &&
+      !sharedStoryId &&
+      !mediaUrl
+    ) {
+      throw new BadRequestException('sharedStoryId or mediaUrl required');
+    }
+    if (type === MessageType.STORY_REPLY && !text) {
+      throw new BadRequestException('Reply cannot be empty');
     }
     if (
       (type === MessageType.VOICE ||
@@ -782,6 +891,7 @@ export class MessagesService {
           mediaUrl,
           durationMs,
           sharedPostId,
+          sharedStoryId,
         },
         select: messageSelect,
       });
@@ -829,6 +939,8 @@ export class MessagesService {
         durationMs: dto.durationMs,
         sharedPostId: dto.sharedPostId,
         sharedPost: dto.sharedPost,
+        sharedStoryId: dto.sharedStoryId,
+        sharedStory: dto.sharedStory,
         createdAt: dto.createdAt,
         senderId: dto.senderId,
         sender: dto.sender!,
@@ -855,6 +967,7 @@ export class MessagesService {
       mediaUrl: string | null;
       durationMs: number | null;
       sharedPostId: string | null;
+      sharedStoryId?: string | null;
       createdAt: Date;
       senderId: string;
       sender: {
@@ -875,9 +988,44 @@ export class MessagesService {
           avatarUrl: string | null;
         };
       } | null;
+      sharedStory?: {
+        id: string;
+        imageUrl: string;
+        mediaType?: string;
+        caption: string | null;
+        expiresAt: Date;
+        user: {
+          id: string;
+          username: string;
+          fullName: string | null;
+          avatarUrl: string | null;
+        };
+      } | null;
     },
     viewerId: string,
   ) {
+    const storyPreview = m.sharedStory
+      ? {
+          id: m.sharedStory.id,
+          imageUrl: m.sharedStory.imageUrl,
+          mediaType: m.sharedStory.mediaType ?? 'IMAGE',
+          caption: m.sharedStory.caption,
+          expiresAt: m.sharedStory.expiresAt,
+          author: m.sharedStory.user,
+        }
+      : m.mediaUrl &&
+          (m.type === MessageType.STORY_REPLY ||
+            m.type === MessageType.STORY_SHARE)
+        ? {
+            id: m.sharedStoryId ?? 'expired',
+            imageUrl: m.mediaUrl,
+            mediaType: 'IMAGE' as const,
+            caption: null,
+            expiresAt: null,
+            author: m.sender,
+          }
+        : null;
+
     return {
       id: m.id,
       type: m.type,
@@ -894,6 +1042,8 @@ export class MessagesService {
             author: m.sharedPost.user,
           }
         : null,
+      sharedStoryId: m.sharedStoryId ?? null,
+      sharedStory: storyPreview,
       createdAt: m.createdAt,
       senderId: m.senderId,
       sender: m.sender,
@@ -910,6 +1060,10 @@ export class MessagesService {
     switch (m.type) {
       case MessageType.POST_SHARE:
         return 'Shared a post';
+      case MessageType.STORY_REPLY:
+        return 'Replied to your story';
+      case MessageType.STORY_SHARE:
+        return 'Shared a story';
       case MessageType.VOICE:
         return 'Voice message';
       case MessageType.GIF:
@@ -918,6 +1072,96 @@ export class MessagesService {
         return 'Photo';
       default:
         return '';
+    }
+  }
+
+  private async assertCanInteractWithStory(
+    viewerId: string,
+    story: {
+      userId: string;
+      closeFriendsOnly: boolean;
+    },
+  ) {
+    if (story.userId === viewerId) return;
+
+    const blocked = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: viewerId, blockedId: story.userId },
+          { blockerId: story.userId, blockedId: viewerId },
+        ],
+      },
+    });
+    if (blocked) throw new NotFoundException('Story not found');
+
+    if (story.closeFriendsOnly) {
+      const cf = await this.prisma.closeFriend.findUnique({
+        where: {
+          ownerId_friendId: {
+            ownerId: story.userId,
+            friendId: viewerId,
+          },
+        },
+      });
+      if (!cf) throw new ForbiddenException('This story is for Close Friends');
+    }
+
+    const author = await this.prisma.user.findUnique({
+      where: { id: story.userId },
+    });
+    if (!author || author.status !== UserStatus.ACTIVE) {
+      throw new NotFoundException('Story not found');
+    }
+    if (author.isPrivate) {
+      const follow = await this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: story.userId,
+          },
+        },
+      });
+      if (!follow) throw new ForbiddenException('This account is private');
+    }
+  }
+
+  private async assertCanReplyToStory(viewerId: string, authorId: string) {
+    const settings = await this.prisma.userSettings.findUnique({
+      where: { userId: authorId },
+    });
+    const allowFrom =
+      settings?.allowStoryRepliesFrom ?? AudienceOption.EVERYONE;
+
+    if (allowFrom === AudienceOption.OFF) {
+      throw new ForbiddenException('Story replies are turned off');
+    }
+
+    const [viewerFollowsAuthor, authorFollowsViewer] = await Promise.all([
+      this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: authorId,
+          },
+        },
+      }),
+      this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: authorId,
+            followingId: viewerId,
+          },
+        },
+      }),
+    ]);
+
+    if (allowFrom === AudienceOption.FOLLOWERS && !viewerFollowsAuthor) {
+      throw new ForbiddenException('Only followers can reply to this story');
+    }
+    if (allowFrom === AudienceOption.FOLLOWING && !authorFollowsViewer) {
+      throw new ForbiddenException(
+        'Only people this account follows can reply',
+      );
     }
   }
 

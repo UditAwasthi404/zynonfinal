@@ -204,14 +204,35 @@ export default function ConversationScreen() {
                     contentFit="cover"
                   />
                 ) : null}
+                {(item.type === "STORY_REPLY" || item.type === "STORY_SHARE") &&
+                (item.sharedStory?.imageUrl || item.mediaUrl) ? (
+                  <View style={styles.storyCard}>
+                    <Image
+                      source={{
+                        uri: mediaUrl(
+                          item.sharedStory?.imageUrl ?? item.mediaUrl!,
+                        ),
+                      }}
+                      style={styles.storyThumb}
+                      contentFit="cover"
+                    />
+                    <Text style={styles.storyBadge}>
+                      {item.type === "STORY_REPLY" ? "Story reply" : "Story"}
+                    </Text>
+                  </View>
+                ) : null}
                 {item.text || (!media && item.type) ? (
                   <Text style={[styles.bubbleText, own && { color: "#fff" }]}>
                     {item.text ||
                       (item.type === "POST_SHARE"
                         ? "Shared a post"
-                        : item.type === "VOICE"
-                          ? "Voice message"
-                          : "")}
+                        : item.type === "STORY_REPLY"
+                          ? "Replied to your story"
+                          : item.type === "STORY_SHARE"
+                            ? "Shared a story"
+                            : item.type === "VOICE"
+                              ? "Voice message"
+                              : "")}
                   </Text>
                 ) : null}
               </View>
@@ -258,6 +279,29 @@ const styles = StyleSheet.create({
   bubblePeer: { backgroundColor: colors.soft, borderBottomLeftRadius: 4 },
   bubbleMedia: { padding: 4, overflow: "hidden" },
   media: { width: 220, height: 220, borderRadius: 14 },
+  storyCard: {
+    width: 160,
+    height: 220,
+    borderRadius: 12,
+    overflow: "hidden",
+    marginBottom: 6,
+    backgroundColor: "#111",
+  },
+  storyThumb: { width: "100%", height: "100%" },
+  storyBadge: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "700",
+    backgroundColor: "rgba(0,0,0,0.55)",
+    overflow: "hidden",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    textTransform: "uppercase",
+  },
   bubbleText: { fontSize: 15, color: colors.text, lineHeight: 20 },
   composer: {
     flexDirection: "row",

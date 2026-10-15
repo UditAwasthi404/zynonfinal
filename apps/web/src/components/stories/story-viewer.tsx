@@ -1,12 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
+import { cacheInvalidate } from "@/lib/query-cache";
 import type { StoryItem, StoryTrayGroup } from "@/lib/types";
 import { LikersModal } from "@/components/feed/likers-modal";
 import { HeartIcon } from "@/components/feed/post-icons";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Portal } from "@/components/ui/portal";
+import { ShareStoryModal } from "./share-story-modal";
+
+type Sheet = "viewers" | "likes" | "more" | "share" | null;
 
 export function StoryViewer({
   groups,
@@ -20,8 +24,15 @@ export function StoryViewer({
   const [groupIdx, setGroupIdx] = useState(startGroupIndex);
   const [itemIdx, setItemIdx] = useState(0);
   const [localItems, setLocalItems] = useState<Record<string, StoryItem>>({});
-  const [sheet, setSheet] = useState<"viewers" | "likes" | null>(null);
+  const [sheet, setSheet] = useState<Sheet>(null);
   const [likeBusy, setLikeBusy] = useState(false);
+  const [reply, setReply] = useState("");
+  const [replyBusy, setReplyBusy] = useState(false);
+  const [replySent, setReplySent] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [holding, setHolding] = useState(false);
+  const [replyFocused, setReplyFocused] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -31,7 +42,8 @@ export function StoryViewer({
     ? (localItems[baseItem.id] ?? baseItem)
     : undefined;
   const isVideo = item?.mediaType === "VIDEO";
-  const paused = sheet !== null;
+  const paused =
+    sheet !== null || holding || replyFocused || reply.trim().length > 0;
 
   const patchItem = useCallback((id: string, patch: Partial<StoryItem>) => {
     setLocalItems((prev) => {
@@ -42,6 +54,11 @@ export function StoryViewer({
       return { ...prev, [id]: { ...cur, ...patch } };
     });
   }, [groups]);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2200);
+  }, []);
 
   const goNext = useCallback(() => {
     if (paused) return;
@@ -77,6 +94,11 @@ export function StoryViewer({
   }, [groups, groupIdx, itemIdx, paused]);
 
   useEffect(() => {
+    setReply("");
+    setReplySent(false);
+  }, [item?.id]);
+
+  useEffect(() => {
     if (!item || paused) return;
     void api.viewStory(item.id).catch(() => undefined);
   }, [item?.id, paused]);
@@ -96,6 +118,7 @@ export function StoryViewer({
         }
         onCloseRef.current();
       }
+      if (replyFocused) return;
       if (e.key === "ArrowRight") goNext();
       if (e.key === "ArrowLeft") goPrev();
     };
@@ -105,7 +128,7 @@ export function StoryViewer({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [goNext, goPrev, sheet]);
+  }, [goNext, goPrev, sheet, replyFocused]);
 
   async function toggleLike() {
     if (!item || item.isOwn || likeBusy) return;
@@ -134,6 +157,67 @@ export function StoryViewer({
     } finally {
       setLikeBusy(false);
     }
+  }
+
+  async function sendReply() {
+    if (!item || item.isOwn || replyBusy) return;
+    const text = reply.trim();
+    if (!text) return;
+    setReplyBusy(true);
+    try {
+      await api.replyToStory(item.id, text);
+      setReply("");
+      setReplySent(true);
+      setReplyFocused(false);
+      showToast("Reply sent");
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : "Could not send reply");
+    } finally {
+      setReplyBusy(false);
+    }
+  }
+
+  async function muteStories() {
+    if (!group || actionBusy) return;
+    setActionBusy(true);
+    try {
+      await api.muteUser(group.user.username, { muteStories: true });
+      cacheInvalidate("stories:tray");
+      setSheet(null);
+      showToast(`Muted @${group.user.username}'s stories`);
+      onClose();
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : "Could not mute");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function shareToStory() {
+    if (!item || item.isOwn || actionBusy) return;
+    setActionBusy(true);
+    try {
+      await api.reshareStory(item.id);
+      cacheInvalidate("stories:tray");
+      setSheet(null);
+      showToast("Added to your story");
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : "Could not share");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function copyLink() {
+    if (!item || !group) return;
+    const url = `${window.location.origin}/story/${group.user.id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("Link copied");
+    } catch {
+      showToast("Could not copy link");
+    }
+    setSheet(null);
   }
 
   if (!group || !item) return null;
@@ -172,11 +256,26 @@ export function StoryViewer({
               </div>
             ))}
           </div>
-          <div className="mb-2 flex items-center justify-between text-sm text-white">
-            <p className="font-medium">@{group.user.username}</p>
-            <button type="button" onClick={onClose} className="px-2 text-lg">
-              ×
-            </button>
+          <div className="mb-2 flex items-center justify-between gap-2 text-sm text-white">
+            <p className="min-w-0 truncate font-medium">@{group.user.username}</p>
+            <div className="flex items-center gap-1">
+              {!item.isOwn ? (
+                <button
+                  type="button"
+                  aria-label="More options"
+                  className="px-2 text-lg leading-none"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSheet("more");
+                  }}
+                >
+                  ⋯
+                </button>
+              ) : null}
+              <button type="button" onClick={onClose} className="px-2 text-lg">
+                ×
+              </button>
+            </div>
           </div>
           <div className="relative min-h-0 flex-1 overflow-hidden rounded-[var(--z-radius)] bg-black">
             <MediaFrame
@@ -196,6 +295,9 @@ export function StoryViewer({
               type="button"
               className="absolute inset-y-0 left-0 w-1/3"
               aria-label="Previous"
+              onPointerDown={() => setHolding(true)}
+              onPointerUp={() => setHolding(false)}
+              onPointerLeave={() => setHolding(false)}
               onClick={(e) => {
                 e.stopPropagation();
                 goPrev();
@@ -205,81 +307,208 @@ export function StoryViewer({
               type="button"
               className="absolute inset-y-0 right-0 w-1/3"
               aria-label="Next"
+              onPointerDown={() => setHolding(true)}
+              onPointerUp={() => setHolding(false)}
+              onPointerLeave={() => setHolding(false)}
               onClick={(e) => {
                 e.stopPropagation();
                 goNext();
               }}
             />
             {item.caption ? (
-              <p className="absolute inset-x-0 bottom-14 bg-gradient-to-t from-black/70 to-transparent px-4 pb-2 pt-8 text-sm text-white">
+              <p className="pointer-events-none absolute inset-x-0 bottom-24 bg-gradient-to-t from-black/70 to-transparent px-4 pb-2 pt-8 text-sm text-white">
                 {item.caption}
               </p>
             ) : null}
 
-            <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-gradient-to-t from-black/80 to-transparent px-4 pb-4 pt-10">
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-3 pt-10">
               {item.isOwn ? (
-                <div className="flex flex-wrap items-center gap-3 text-sm text-white">
-                  {viewsLabel ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-white">
+                    {viewsLabel ? (
+                      <button
+                        type="button"
+                        className="font-semibold hover:underline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSheet("viewers");
+                        }}
+                      >
+                        {viewsLabel}
+                      </button>
+                    ) : (
+                      <span className="text-white/70">No views yet</span>
+                    )}
+                    {likesLabel ? (
+                      <button
+                        type="button"
+                        className="font-semibold hover:underline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSheet("likes");
+                        }}
+                      >
+                        {likesLabel}
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="font-semibold hover:underline"
+                      className="rounded-full border border-white/40 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setSheet("viewers");
+                        setSheet("share");
                       }}
                     >
-                      {viewsLabel}
+                      Send
                     </button>
-                  ) : (
-                    <span className="text-white/70">No views yet</span>
-                  )}
-                  {likesLabel ? (
                     <button
                       type="button"
-                      className="font-semibold hover:underline"
+                      className="text-sm text-white/80 hover:text-white"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setSheet("likes");
+                        void api.deleteStory(item.id).then(() => {
+                          cacheInvalidate("stories:tray");
+                          onClose();
+                        });
                       }}
                     >
-                      {likesLabel}
+                      Delete
                     </button>
-                  ) : null}
+                  </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  aria-label={item.likedByViewer ? "Unlike" : "Like"}
-                  disabled={likeBusy}
-                  className={[
-                    "inline-flex h-11 w-11 items-center justify-center rounded-full transition-transform active:scale-90",
-                    item.likedByViewer ? "text-[#ff3040]" : "text-white",
-                  ].join(" ")}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void toggleLike();
-                  }}
-                >
-                  <HeartIcon filled={Boolean(item.likedByViewer)} size={28} />
-                </button>
+                <div className="flex items-center gap-2">
+                  <form
+                    className="flex min-w-0 flex-1 items-center gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void sendReply();
+                    }}
+                  >
+                    <input
+                      type="text"
+                      value={reply}
+                      maxLength={2200}
+                      placeholder={
+                        replySent
+                          ? "Reply sent"
+                          : `Reply to @${group.user.username}…`
+                      }
+                      className="h-10 min-w-0 flex-1 rounded-full border border-white/35 bg-transparent px-4 text-sm text-white placeholder:text-white/50 outline-none focus:border-white"
+                      onFocus={() => setReplyFocused(true)}
+                      onBlur={() => setReplyFocused(false)}
+                      onChange={(e) => setReply(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                    {reply.trim() ? (
+                      <button
+                        type="submit"
+                        disabled={replyBusy}
+                        className="shrink-0 text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        {replyBusy ? "…" : "Send"}
+                      </button>
+                    ) : null}
+                  </form>
+                  <button
+                    type="button"
+                    aria-label={item.likedByViewer ? "Unlike" : "Like"}
+                    disabled={likeBusy}
+                    className={[
+                      "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90",
+                      item.likedByViewer ? "text-[#ff3040]" : "text-white",
+                    ].join(" ")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void toggleLike();
+                    }}
+                  >
+                    <HeartIcon filled={Boolean(item.likedByViewer)} size={26} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Send story"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSheet("share");
+                    }}
+                  >
+                    <SendIcon />
+                  </button>
+                </div>
               )}
-              {item.isOwn ? (
-                <button
-                  type="button"
-                  className="text-sm text-white/80 hover:text-white"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void api.deleteStory(item.id).then(onClose);
-                  }}
-                >
-                  Delete
-                </button>
-              ) : null}
             </div>
           </div>
         </div>
+
+        {toast ? (
+          <div className="pointer-events-none absolute bottom-8 left-1/2 z-20 -translate-x-1/2 rounded-full bg-white/95 px-4 py-2 text-sm font-medium text-black shadow-lg">
+            {toast}
+          </div>
+        ) : null}
       </div>
 
+      {sheet === "more" ? (
+        <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/50 p-3 sm:items-center">
+          <button
+            type="button"
+            className="absolute inset-0"
+            aria-label="Close menu"
+            onClick={() => setSheet(null)}
+          />
+          <div className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl bg-[var(--z-surface)] text-[var(--z-text)] shadow-xl">
+            <p className="border-b border-[var(--z-border)] px-4 py-3 text-center text-sm font-semibold">
+              Story options
+            </p>
+            <button
+              type="button"
+              disabled={actionBusy}
+              className="block w-full border-b border-[var(--z-border)] px-4 py-3.5 text-sm font-medium hover:bg-[var(--z-surface-soft)] disabled:opacity-50"
+              onClick={() => void shareToStory()}
+            >
+              Share to your story
+            </button>
+            <button
+              type="button"
+              className="block w-full border-b border-[var(--z-border)] px-4 py-3.5 text-sm font-medium hover:bg-[var(--z-surface-soft)]"
+              onClick={() => setSheet("share")}
+            >
+              Send to…
+            </button>
+            <button
+              type="button"
+              className="block w-full border-b border-[var(--z-border)] px-4 py-3.5 text-sm font-medium hover:bg-[var(--z-surface-soft)]"
+              onClick={() => void copyLink()}
+            >
+              Copy link
+            </button>
+            <button
+              type="button"
+              disabled={actionBusy}
+              className="block w-full border-b border-[var(--z-border)] px-4 py-3.5 text-sm font-medium text-[var(--z-danger)] hover:bg-[var(--z-surface-soft)] disabled:opacity-50"
+              onClick={() => void muteStories()}
+            >
+              Mute stories from @{group.user.username}
+            </button>
+            <button
+              type="button"
+              className="block w-full px-4 py-3.5 text-sm text-[var(--z-muted)] hover:bg-[var(--z-surface-soft)]"
+              onClick={() => setSheet(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <ShareStoryModal
+        open={sheet === "share"}
+        storyId={item.id}
+        onClose={() => setSheet(null)}
+      />
       <LikersModal
         open={sheet === "viewers"}
         title="Views"
@@ -295,5 +524,23 @@ export function StoryViewer({
         load={() => api.storyLikers(item.id)}
       />
     </Portal>
+  );
+}
+
+function SendIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="h-6 w-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M22 2L11 13" />
+      <path d="M22 2L15 22l-4-9-9-4 20-7z" />
+    </svg>
   );
 }

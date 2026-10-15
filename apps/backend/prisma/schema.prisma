@@ -92,6 +92,8 @@ enum MediaKind {
 enum MessageType {
   TEXT
   POST_SHARE
+  STORY_REPLY
+  STORY_SHARE
   VOICE
   GIF
   IMAGE
@@ -413,11 +415,14 @@ model Message {
   durationMs     Int?
   sharedPostId   String?
   sharedPost     Post?        @relation("SharedPost", fields: [sharedPostId], references: [id], onDelete: SetNull)
+  sharedStoryId  String?
+  sharedStory    Story?       @relation("SharedStory", fields: [sharedStoryId], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt])
   @@index([senderId])
   @@index([sharedPostId])
+  @@index([sharedStoryId])
 }
 
 model Notification {
@@ -533,6 +538,7 @@ model Story {
   createdAt        DateTime    @default(now())
   views            StoryView[]
   likes            StoryLike[]
+  shares           Message[]   @relation("SharedStory")
 
   @@index([userId, expiresAt])
   @@index([expiresAt, createdAt])

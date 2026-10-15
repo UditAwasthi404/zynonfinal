@@ -31,6 +31,7 @@ type SendPayload = {
   mediaUrl?: string;
   durationMs?: number;
   sharedPostId?: string;
+  sharedStoryId?: string;
   clientId?: string;
 };
 
@@ -179,6 +180,7 @@ export class MessagesGateway
           mediaUrl: body.mediaUrl,
           durationMs: body.durationMs,
           sharedPostId: body.sharedPostId,
+          sharedStoryId: body.sharedStoryId,
         },
       );
       return {

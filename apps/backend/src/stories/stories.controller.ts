@@ -17,6 +17,7 @@ import {
 } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateStoryDto } from './dto/create-story.dto';
+import { ReplyStoryDto, ReshareStoryDto } from './dto/reply-story.dto';
 import { StoriesService } from './stories.service';
 
 @Controller('stories')
@@ -54,6 +55,27 @@ export class StoriesController {
   @Post(':id/view')
   view(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.stories.markViewed(user.id, id);
+  }
+
+  @Post(':id/reply')
+  reply(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body: ReplyStoryDto,
+  ) {
+    return this.stories.reply(user.id, id, body.text);
+  }
+
+  @Post(':id/reshare')
+  reshare(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body: ReshareStoryDto,
+  ) {
+    return this.stories.reshare(user.id, id, {
+      caption: body.caption,
+      closeFriendsOnly: body.closeFriendsOnly,
+    });
   }
 
   @Get(':id/viewers')

@@ -65,3 +65,16 @@ export class UsernameBodyDto {
   @IsString()
   username!: string;
 }
+
+export class MuteUserDto {
+  @IsString()
+  username!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  mutePosts?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  muteStories?: boolean;
+}

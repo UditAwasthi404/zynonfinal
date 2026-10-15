@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActionSheetIOS,
+  Alert,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
 import type { StoryItem, StoryTrayGroup } from "@/lib/types";
 import { PeopleSheet } from "@/components/people-sheet";
@@ -19,6 +28,14 @@ export default function StoryViewerScreen() {
   const [local, setLocal] = useState<Record<string, StoryItem>>({});
   const [sheet, setSheet] = useState<"viewers" | "likes" | null>(null);
   const [likeBusy, setLikeBusy] = useState(false);
+  const [reply, setReply] = useState("");
+  const [replyBusy, setReplyBusy] = useState(false);
+  const [replyFocused, setReplyFocused] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareUsername, setShareUsername] = useState("");
+  const [shareBusy, setShareBusy] = useState(false);
 
   useEffect(() => {
     void api
@@ -35,7 +52,11 @@ export default function StoryViewerScreen() {
   const item = baseItem ? (local[baseItem.id] ?? baseItem) : undefined;
   const isVideo = item?.mediaType === "VIDEO";
   const media = item ? mediaUrl(item.imageUrl) : null;
-  const paused = sheet !== null;
+  const paused =
+    sheet !== null ||
+    replyFocused ||
+    reply.trim().length > 0 ||
+    shareOpen;
 
   const patchItem = useCallback(
     (id: string, patch: Partial<StoryItem>) => {
@@ -50,11 +71,20 @@ export default function StoryViewerScreen() {
     [groups],
   );
 
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2200);
+  }, []);
+
   const player = useVideoPlayer(isVideo && media ? media : null, (p) => {
     p.loop = false;
     p.muted = true;
     p.play();
   });
+
+  useEffect(() => {
+    setReply("");
+  }, [item?.id]);
 
   useEffect(() => {
     if (!item || paused) return;
@@ -112,6 +142,106 @@ export default function StoryViewerScreen() {
     }
   }
 
+  async function sendReply() {
+    if (!item || item.isOwn || replyBusy) return;
+    const text = reply.trim();
+    if (!text) return;
+    setReplyBusy(true);
+    try {
+      await api.replyToStory(item.id, text);
+      setReply("");
+      setReplyFocused(false);
+      showToast("Reply sent");
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : "Could not send reply");
+    } finally {
+      setReplyBusy(false);
+    }
+  }
+
+  async function muteStories() {
+    if (!group || actionBusy) return;
+    setActionBusy(true);
+    try {
+      await api.muteUser(group.user.username, { muteStories: true });
+      showToast(`Muted @${group.user.username}'s stories`);
+      router.back();
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : "Could not mute");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function shareToStory() {
+    if (!item || item.isOwn || actionBusy) return;
+    setActionBusy(true);
+    try {
+      await api.reshareStory(item.id);
+      showToast("Added to your story");
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : "Could not share");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  function openSendSheet() {
+    setShareUsername("");
+    setShareOpen(true);
+  }
+
+  async function confirmSendStory() {
+    if (!item || shareBusy) return;
+    const u = shareUsername.trim().replace(/^@/, "").toLowerCase();
+    if (!u) return;
+    setShareBusy(true);
+    try {
+      await api.shareStory({ storyId: item.id, usernames: [u] });
+      setShareOpen(false);
+      showToast("Sent");
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : "Could not send");
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  function openMore() {
+    if (!group || !item || item.isOwn) return;
+    const options = [
+      "Share to your story",
+      "Send to…",
+      `Mute @${group.user.username}'s stories`,
+      "Cancel",
+    ];
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options,
+          destructiveButtonIndex: 2,
+          cancelButtonIndex: 3,
+        },
+        (idx) => {
+          if (idx === 0) void shareToStory();
+          else if (idx === 1) openSendSheet();
+          else if (idx === 2) void muteStories();
+        },
+      );
+      return;
+    }
+    Alert.alert("Story options", undefined, [
+      { text: "Share to your story", onPress: () => void shareToStory() },
+      { text: "Send to…", onPress: openSendSheet },
+      {
+        text: `Mute @${group.user.username}'s stories`,
+        style: "destructive",
+        onPress: () => void muteStories(),
+      },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  }
+
   if (loading) return <Loading />;
   if (!group || !item || !media) {
     return (
@@ -150,9 +280,16 @@ export default function StoryViewerScreen() {
         </View>
         <View style={styles.meta}>
           <Text style={styles.user}>@{group.user.username}</Text>
-          <Pressable onPress={() => router.back()}>
-            <Text style={styles.closeText}>✕</Text>
-          </Pressable>
+          <View style={styles.metaActions}>
+            {!item.isOwn ? (
+              <Pressable onPress={openMore} hitSlop={10}>
+                <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
+              </Pressable>
+            ) : null}
+            <Pressable onPress={() => router.back()} hitSlop={10}>
+              <Text style={styles.closeText}>✕</Text>
+            </Pressable>
+          </View>
         </View>
       </SafeAreaView>
       <Pressable
@@ -199,22 +336,101 @@ export default function StoryViewerScreen() {
                 <Text style={styles.stat}>{likesLabel}</Text>
               </Pressable>
             ) : null}
+            <Pressable onPress={openSendSheet} style={styles.sendOwn}>
+              <Ionicons name="paper-plane-outline" size={22} color="#fff" />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                void api.deleteStory(item.id).then(() => router.back());
+              }}
+            >
+              <Text style={styles.delete}>Delete</Text>
+            </Pressable>
           </View>
         ) : (
-          <Pressable
-            onPress={() => void toggleLike()}
-            disabled={likeBusy}
-            hitSlop={12}
-            style={styles.likeBtn}
-          >
-            <Ionicons
-              name={item.likedByViewer ? "heart" : "heart-outline"}
-              size={32}
-              color={item.likedByViewer ? "#ff3040" : "#fff"}
+          <View style={styles.replyRow}>
+            <TextInput
+              value={reply}
+              onChangeText={setReply}
+              onFocus={() => setReplyFocused(true)}
+              onBlur={() => setReplyFocused(false)}
+              placeholder={`Reply to @${group.user.username}…`}
+              placeholderTextColor="rgba(255,255,255,0.5)"
+              style={styles.replyInput}
+              maxLength={2200}
+              returnKeyType="send"
+              onSubmitEditing={() => void sendReply()}
             />
-          </Pressable>
+            {reply.trim() ? (
+              <Pressable
+                onPress={() => void sendReply()}
+                disabled={replyBusy}
+                style={styles.sendReply}
+              >
+                <Text style={styles.sendReplyText}>
+                  {replyBusy ? "…" : "Send"}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => void toggleLike()}
+              disabled={likeBusy}
+              hitSlop={12}
+              style={styles.iconBtn}
+            >
+              <Ionicons
+                name={item.likedByViewer ? "heart" : "heart-outline"}
+                size={28}
+                color={item.likedByViewer ? "#ff3040" : "#fff"}
+              />
+            </Pressable>
+            <Pressable onPress={openSendSheet} hitSlop={12} style={styles.iconBtn}>
+              <Ionicons name="paper-plane-outline" size={26} color="#fff" />
+            </Pressable>
+          </View>
         )}
       </SafeAreaView>
+
+      {toast ? (
+        <View style={styles.toast}>
+          <Text style={styles.toastText}>{toast}</Text>
+        </View>
+      ) : null}
+
+      {shareOpen ? (
+        <View style={styles.shareOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShareOpen(false)}
+          />
+          <View style={styles.shareCard}>
+            <Text style={styles.shareTitle}>Send story</Text>
+            <TextInput
+              value={shareUsername}
+              onChangeText={setShareUsername}
+              placeholder="Username"
+              placeholderTextColor="#888"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.shareInput}
+              onSubmitEditing={() => void confirmSendStory()}
+            />
+            <View style={styles.shareActions}>
+              <Pressable onPress={() => setShareOpen(false)}>
+                <Text style={styles.shareCancel}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void confirmSendStory()}
+                disabled={shareBusy || !shareUsername.trim()}
+              >
+                <Text style={styles.shareSend}>
+                  {shareBusy ? "Sending…" : "Send"}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
 
       <PeopleSheet
         visible={sheet === "viewers"}
@@ -251,13 +467,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
+  metaActions: { flexDirection: "row", alignItems: "center", gap: 14 },
   user: { color: "#fff", fontWeight: "600" },
   close: { padding: 16 },
   closeText: { color: "#fff", fontSize: 18 },
   image: { width: "100%", height: "100%" },
   caption: {
     position: "absolute",
-    bottom: 88,
+    bottom: 108,
     left: 16,
     right: 16,
     color: "#fff",
@@ -269,11 +486,75 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 2,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingBottom: 8,
   },
-  ownerRow: { flexDirection: "row", gap: 20, alignItems: "center" },
+  ownerRow: {
+    flexDirection: "row",
+    gap: 16,
+    alignItems: "center",
+  },
   stat: { color: "#fff", fontWeight: "700", fontSize: 15 },
-  likeBtn: { alignSelf: "flex-start", padding: 4 },
+  sendOwn: { marginLeft: "auto" },
+  delete: { color: "rgba(255,255,255,0.8)", fontSize: 14 },
+  replyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  replyInput: {
+    flex: 1,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+    paddingHorizontal: 16,
+    color: "#fff",
+    fontSize: 15,
+  },
+  sendReply: { paddingHorizontal: 4 },
+  sendReplyText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  iconBtn: { padding: 4 },
   empty: { color: "#fff", textAlign: "center", marginTop: 80 },
+  toast: {
+    position: "absolute",
+    bottom: 100,
+    alignSelf: "center",
+    backgroundColor: "rgba(255,255,255,0.95)",
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    zIndex: 5,
+  },
+  toastText: { color: "#000", fontWeight: "600", fontSize: 13 },
+  shareOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 10,
+    justifyContent: "center",
+    padding: 24,
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
+  shareCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+  },
+  shareTitle: { fontSize: 16, fontWeight: "700", color: "#111" },
+  shareInput: {
+    borderWidth: 1,
+    borderColor: "#ddd",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: "#111",
+  },
+  shareActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 20,
+  },
+  shareCancel: { color: "#666", fontWeight: "600", fontSize: 15 },
+  shareSend: { color: "#0095f6", fontWeight: "700", fontSize: 15 },
 });

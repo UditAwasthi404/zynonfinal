@@ -87,7 +87,14 @@ export type PublicProfile = {
 
 export type ConversationStatus = "ACCEPTED" | "REQUESTED" | "DECLINED";
 export type ConversationKind = "DIRECT" | "GROUP";
-export type MessageType = "TEXT" | "POST_SHARE" | "VOICE" | "GIF" | "IMAGE";
+export type MessageType =
+  | "TEXT"
+  | "POST_SHARE"
+  | "STORY_REPLY"
+  | "STORY_SHARE"
+  | "VOICE"
+  | "GIF"
+  | "IMAGE";
 
 export type ChatUser = {
   id: string;

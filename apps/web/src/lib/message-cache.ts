@@ -31,7 +31,11 @@ function previewText(m: {
           ? "Voice message"
           : m.type === "POST_SHARE"
             ? "Shared a post"
-            : "Message")
+            : m.type === "STORY_REPLY"
+              ? "Replied to your story"
+              : m.type === "STORY_SHARE"
+                ? "Shared a story"
+                : "Message")
   );
 }
 

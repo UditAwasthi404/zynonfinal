@@ -656,10 +656,17 @@ export const api = {
     return request<ListedUser[]>("/settings/muted");
   },
 
-  muteUser(username: string) {
-    return request<{ muted: true }>("/settings/muted", {
+  muteUser(
+    username: string,
+    opts?: { mutePosts?: boolean; muteStories?: boolean },
+  ) {
+    return request<{
+      muted: boolean;
+      mutePosts?: boolean;
+      muteStories?: boolean;
+    }>("/settings/muted", {
       method: "POST",
-      body: { username },
+      body: { username, ...opts },
     });
   },
 
@@ -747,6 +754,18 @@ export const api = {
     text?: string;
   }) {
     return request<{ shared: number }>("/messages/share-post", {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  shareStory(input: {
+    storyId: string;
+    usernames?: string[];
+    conversationIds?: string[];
+    text?: string;
+  }) {
+    return request<{ shared: number }>("/messages/share-story", {
       method: "POST",
       body: input,
     });
@@ -880,6 +899,23 @@ export const api = {
       `/stories/${encodeURIComponent(id)}`,
       { method: "DELETE" },
     );
+  },
+
+  replyToStory(id: string, text: string) {
+    return request<ChatMessage>(`/stories/${encodeURIComponent(id)}/reply`, {
+      method: "POST",
+      body: { text },
+    });
+  },
+
+  reshareStory(
+    id: string,
+    opts?: { caption?: string; closeFriendsOnly?: boolean },
+  ) {
+    return request<StoryItem>(`/stories/${encodeURIComponent(id)}/reshare`, {
+      method: "POST",
+      body: opts ?? {},
+    });
   },
 
   listPostLikers(postId: string) {

@@ -1,9 +1,11 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { MediaKind, UserStatus } from '@prisma/client';
+import { MessagesService } from '../messages/messages.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MediaUploadService } from '../storage/media-upload.service';
 
@@ -23,6 +25,7 @@ export class StoriesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mediaUpload: MediaUploadService,
+    private readonly messages: MessagesService,
   ) {}
 
   async create(
@@ -269,6 +272,59 @@ export class StoriesService {
     if (!story) throw new NotFoundException('Story not found');
     await this.prisma.story.delete({ where: { id: storyId } });
     return { success: true as const };
+  }
+
+  async reply(userId: string, storyId: string, text: string) {
+    return this.messages.replyToStory(userId, storyId, text);
+  }
+
+  /** Add someone's story media to your own story (Instagram "Share to story") */
+  async reshare(
+    userId: string,
+    storyId: string,
+    opts?: { caption?: string; closeFriendsOnly?: boolean },
+  ) {
+    const source = await this.prisma.story.findUnique({
+      where: { id: storyId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+    if (!source || source.expiresAt <= new Date()) {
+      throw new NotFoundException('Story not found');
+    }
+    if (source.userId === userId) {
+      throw new BadRequestException('This is already your story');
+    }
+    await this.assertCanView(userId, source);
+
+    const caption =
+      opts?.caption?.trim() ||
+      `Shared from @${source.user.username}`;
+
+    const story = await this.prisma.story.create({
+      data: {
+        userId,
+        imageUrl: source.imageUrl,
+        mediaType: source.mediaType,
+        caption,
+        closeFriendsOnly: Boolean(opts?.closeFriendsOnly),
+        expiresAt: new Date(Date.now() + STORY_TTL_MS),
+      },
+      include: {
+        user: { select: authorSelect },
+        likes: { where: { userId }, select: { id: true } },
+        _count: { select: { views: true, likes: true } },
+      },
+    });
+    return this.toStoryDto(story, userId, false);
   }
 
   private async assertCanView(

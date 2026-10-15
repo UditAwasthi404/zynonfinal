@@ -15,6 +15,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import {
   UpdateSettingsDto,
+  MuteUserDto,
   UsernameBodyDto,
 } from './dto/update-settings.dto';
 import { SettingsService } from './settings.service';
@@ -97,8 +98,11 @@ export class SettingsController {
   }
 
   @Post('muted')
-  mute(@CurrentUser() user: AuthUser, @Body() body: UsernameBodyDto) {
-    return this.settingsService.muteUser(user.id, body.username);
+  mute(@CurrentUser() user: AuthUser, @Body() body: MuteUserDto) {
+    return this.settingsService.muteUser(user.id, body.username, {
+      mutePosts: body.mutePosts,
+      muteStories: body.muteStories,
+    });
   }
 
   @Delete('muted/:username')

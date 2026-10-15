@@ -56,12 +56,39 @@ export class SendInConversationDto {
   @IsOptional()
   @IsString()
   sharedPostId?: string;
+
+  @IsOptional()
+  @IsString()
+  sharedStoryId?: string;
 }
 
 export class SharePostDto {
   @IsString()
   @MinLength(1)
   postId!: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  usernames?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  conversationIds?: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2200)
+  text?: string;
+}
+
+export class ShareStoryDto {
+  @IsString()
+  @MinLength(1)
+  storyId!: string;
 
   @IsOptional()
   @IsArray()
