@@ -79,6 +79,14 @@ export function LoginForm() {
               minLength={8}
             />
           </Field>
+          <p className="text-right text-sm">
+            <Link
+              href="/forgot-password"
+              className="font-semibold text-[var(--z-accent)]"
+            >
+              Forgot password?
+            </Link>
+          </p>
         </>
       ) : (
         <>

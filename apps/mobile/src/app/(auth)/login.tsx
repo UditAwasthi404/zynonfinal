@@ -91,6 +91,9 @@ export default function LoginScreen() {
                 placeholder="Password"
                 secureTextEntry
               />
+              <Link href="/(auth)/forgot-password" style={styles.forgot}>
+                Forgot password?
+              </Link>
             </>
           )}
           {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -141,6 +144,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   error: { color: colors.danger, fontSize: 13 },
+  forgot: {
+    alignSelf: "flex-end",
+    color: colors.accent,
+    fontWeight: "600",
+    fontSize: 13,
+  },
   footerText: {
     marginTop: 20,
     textAlign: "center",

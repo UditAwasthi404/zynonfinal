@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ThrottleGuard } from './common/throttle';
+import { MailModule } from './mail/mail.module';
 import { MessagesModule } from './messages/messages.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PostsModule } from './posts/posts.module';
@@ -23,6 +24,7 @@ import { UsersModule } from './users/users.module';
       envFilePath: '.env',
     }),
     ScheduleModule.forRoot(),
+    MailModule,
     ObjectStorageModule,
     PrismaModule,
     UsersModule,

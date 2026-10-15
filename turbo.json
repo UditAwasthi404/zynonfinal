@@ -32,7 +32,11 @@
     "CLOUDINARY_CLOUD_NAME",
     "CLOUDINARY_API_KEY",
     "CLOUDINARY_API_SECRET",
-    "CLOUDINARY_FOLDER"
+    "CLOUDINARY_FOLDER",
+    "RESEND_API_KEY",
+    "MAIL_FROM",
+    "PUBLIC_APP_URL",
+    "APP_URL"
   ],
   "tasks": {
     "build": {

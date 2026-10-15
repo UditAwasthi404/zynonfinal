@@ -1,7 +1,9 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -16,6 +18,7 @@ import {
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
 import { addDuration } from '../common/utils/duration';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService, type SafeUser } from '../users/users.service';
 import type {
@@ -24,12 +27,18 @@ import type {
 } from './dto/account.dto';
 import type { ChangePasswordDto } from './dto/change-password.dto';
 import type { DeviceDto } from './dto/device.dto';
+import type { ForgotPasswordDto } from './dto/forgot-password.dto';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+import type { ResetPasswordDto } from './dto/reset-password.dto';
 import type { TwoFactorVerifyLoginDto } from './dto/two-factor.dto';
 import { SessionsService } from './sessions.service';
 import { TwoFactorService } from './two-factor.service';
 import type { RequestContext } from './types/request-context';
+
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+const GENERIC_RESET_MESSAGE =
+  'If an account exists for that email, we sent a password reset link.';
 
 export type AuthTokens = {
   accessToken: string;
@@ -51,10 +60,13 @@ export type LoginResult = AuthResponse | LoginChallenge;
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly usersService: UsersService,
     private readonly sessionsService: SessionsService,
     private readonly twoFactorService: TwoFactorService,
+    private readonly mail: MailService,
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
@@ -601,6 +613,143 @@ export class AuthService {
     });
 
     return { success: true, revokedOtherSessions: revoked };
+  }
+
+  /**
+   * Always returns a generic success payload (no email enumeration).
+   * When Resend is unset, the reset URL is logged and returned as `devResetUrl`
+   * outside production so local/dev testing still works.
+   */
+  async requestPasswordReset(
+    dto: ForgotPasswordDto,
+    ctx: RequestContext,
+  ): Promise<{ success: true; message: string; devResetUrl?: string }> {
+    const email = dto.email.toLowerCase().trim();
+    const user = await this.usersService.findByEmail(email);
+
+    if (
+      !user ||
+      user.status === UserStatus.DELETED ||
+      user.status === UserStatus.SUSPENDED
+    ) {
+      return { success: true, message: GENERIC_RESET_MESSAGE };
+    }
+
+    await this.prisma.passwordResetToken.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    const rawToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+    await this.prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: this.hashToken(rawToken),
+        expiresAt,
+      },
+    });
+
+    const resetUrl = `${this.appOrigin()}/reset-password?token=${encodeURIComponent(rawToken)}`;
+    const { delivered } = await this.mail.sendPasswordReset({
+      to: user.email,
+      resetUrl,
+    });
+
+    await this.recordEvent({
+      userId: user.id,
+      type: AuthEventType.PASSWORD_RESET_REQUESTED,
+      ctx,
+      metadata: { delivered },
+    });
+
+    const exposeDevLink =
+      !delivered &&
+      this.config.get<string>('NODE_ENV') !== 'production';
+
+    if (exposeDevLink) {
+      this.logger.log(`Dev password reset link for ${user.email}: ${resetUrl}`);
+    }
+
+    return {
+      success: true,
+      message: GENERIC_RESET_MESSAGE,
+      ...(exposeDevLink ? { devResetUrl: resetUrl } : {}),
+    };
+  }
+
+  async resetPassword(
+    dto: ResetPasswordDto,
+    ctx: RequestContext,
+  ): Promise<{ success: true }> {
+    const tokenHash = this.hashToken(dto.token.trim());
+    const record = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+      include: { user: true },
+    });
+
+    if (
+      !record ||
+      record.usedAt ||
+      record.expiresAt.getTime() < Date.now() ||
+      record.user.status === UserStatus.DELETED ||
+      record.user.status === UserStatus.SUSPENDED
+    ) {
+      throw new BadRequestException(
+        'This reset link is invalid or has expired. Request a new one.',
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 12);
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: record.userId },
+        data: {
+          passwordHash,
+          passwordChangedAt: new Date(),
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      }),
+      this.prisma.passwordResetToken.update({
+        where: { id: record.id },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId: record.userId, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+    ]);
+
+    await this.revokeAllSessions(record.userId, 'password_reset');
+
+    await this.recordEvent({
+      userId: record.userId,
+      type: AuthEventType.PASSWORD_RESET_COMPLETED,
+      ctx,
+    });
+
+    return { success: true };
+  }
+
+  private appOrigin(): string {
+    const fromEnv =
+      this.config.get<string>('PUBLIC_APP_URL')?.trim() ||
+      this.config.get<string>('APP_URL')?.trim();
+    if (fromEnv) return fromEnv.replace(/\/$/, '');
+
+    const cors = this.config.get<string>('CORS_ORIGINS')?.split(',') ?? [];
+    const first = cors
+      .map((o) => o.trim())
+      .find((o) => o && !o.includes('localhost'));
+    if (first) return first.replace(/\/$/, '');
+
+    if (this.config.get<string>('NODE_ENV') === 'production') {
+      return 'https://zynon.in';
+    }
+
+    return 'http://localhost:3000';
   }
 
   private async createSession(

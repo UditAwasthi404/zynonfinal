@@ -40,6 +40,8 @@ function corsOriginDelegate(
   const allow =
     origin === 'http://localhost:3000' ||
     origin === 'http://127.0.0.1:3000' ||
+    origin === 'https://zynon.in' ||
+    origin === 'https://www.zynon.in' ||
     origin.endsWith('.vercel.app') ||
     extra.includes(origin);
 

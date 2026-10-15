@@ -23,9 +23,11 @@ import {
   DisableAccountDto,
 } from './dto/account.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import {
   TwoFactorCodeDto,
   TwoFactorDisableDto,
@@ -56,6 +58,26 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() dto: LoginDto, @ReqContext() ctx: RequestContext) {
     return this.authService.login(dto, ctx);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('forgot-password')
+  @HttpCode(200)
+  forgotPassword(
+    @Body() dto: ForgotPasswordDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.authService.requestPasswordReset(dto, ctx);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('reset-password')
+  @HttpCode(200)
+  resetPassword(
+    @Body() dto: ResetPasswordDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.authService.resetPassword(dto, ctx);
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })

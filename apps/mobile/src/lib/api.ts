@@ -213,6 +213,26 @@ export const api = {
     );
   },
 
+  forgotPassword(email: string) {
+    return request<{
+      success: true;
+      message: string;
+      devResetUrl?: string;
+    }>("/auth/forgot-password", {
+      method: "POST",
+      auth: false,
+      body: { email },
+    });
+  },
+
+  resetPassword(input: { token: string; newPassword: string }) {
+    return request<{ success: true }>("/auth/reset-password", {
+      method: "POST",
+      auth: false,
+      body: input,
+    });
+  },
+
   verifyTwoFactorLogin(input: { preAuthToken: string; code: string }) {
     return getDevicePayload().then((device) =>
       request<AuthResponse>("/auth/2fa/verify-login", {

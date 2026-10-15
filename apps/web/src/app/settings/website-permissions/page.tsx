@@ -4,7 +4,7 @@ export default function Page() {
   return (
     <ComingSoonPage
       title="Website permissions"
-      description="Manage cookies and other permissions for zynon.com in your browser."
+      description="Manage cookies and other permissions for zynon.in in your browser."
       points={[
         "Cookie preferences and third-party embeds.",
         "Browser notification prompts when enabled.",

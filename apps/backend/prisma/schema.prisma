@@ -47,6 +47,8 @@ enum AuthEventType {
   ACCOUNT_REACTIVATED
   ACCOUNT_DELETION_SCHEDULED
   ACCOUNT_DELETED
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
 }
 
 /// Who can perform an interaction (tags, mentions, comments, DMs, story replies)
@@ -166,9 +168,24 @@ model User {
   notificationsActed   Notification[]  @relation("NotificationActor")
   stories              Story[]
   storyViews           StoryView[]
+  passwordResetTokens  PasswordResetToken[]
 
   @@index([deletionScheduledAt])
   @@index([status, deletionScheduledAt])
+}
+
+/// One-time password reset link (raw token emailed; only the hash is stored)
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, usedAt])
+  @@index([expiresAt])
 }
 
 model UserSettings {
