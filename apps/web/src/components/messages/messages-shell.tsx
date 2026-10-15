@@ -50,21 +50,31 @@ function previewForMessage(m: {
   text: string | null;
   isOwn?: boolean;
 }) {
-  const body =
-    m.text?.trim() ||
-    (m.type === "IMAGE"
-      ? "Photo"
-      : m.type === "GIF"
-        ? "GIF"
-        : m.type === "VOICE"
-          ? "Voice message"
-          : m.type === "POST_SHARE"
-            ? "Shared a post"
-            : m.type === "STORY_REPLY"
-              ? "Replied to your story"
-              : m.type === "STORY_SHARE"
-                ? "Shared a story"
-                : "Message");
+  let body: string;
+  if (m.type === "STORY_REPLY") {
+    const reply = m.text?.trim();
+    body = m.isOwn
+      ? reply
+        ? `Replied to their story: ${reply}`
+        : "Replied to their story"
+      : reply
+        ? `Replied to your story: ${reply}`
+        : "Replied to your story";
+  } else if (m.type === "STORY_SHARE") {
+    body = m.text?.trim() || "Shared a story";
+  } else {
+    body =
+      m.text?.trim() ||
+      (m.type === "IMAGE"
+        ? "Photo"
+        : m.type === "GIF"
+          ? "GIF"
+          : m.type === "VOICE"
+            ? "Voice message"
+            : m.type === "POST_SHARE"
+              ? "Shared a post"
+              : "Message");
+  }
   return `${m.isOwn ? "You: " : ""}${body}`;
 }
 

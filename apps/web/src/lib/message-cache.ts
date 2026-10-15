@@ -21,6 +21,15 @@ function previewText(m: {
   type?: string;
   text: string | null;
 }): string {
+  if (m.type === "STORY_REPLY") {
+    const reply = m.text?.trim();
+    return reply
+      ? `Replied to your story: ${reply}`
+      : "Replied to your story";
+  }
+  if (m.type === "STORY_SHARE") {
+    return m.text?.trim() || "Shared a story";
+  }
   return (
     m.text?.trim() ||
     (m.type === "IMAGE"
@@ -31,11 +40,7 @@ function previewText(m: {
           ? "Voice message"
           : m.type === "POST_SHARE"
             ? "Shared a post"
-            : m.type === "STORY_REPLY"
-              ? "Replied to your story"
-              : m.type === "STORY_SHARE"
-                ? "Shared a story"
-                : "Message")
+            : "Message")
   );
 }
 
@@ -63,6 +68,8 @@ function stripLocalFlags(messages: ChatMessage[]): ChatMessage[] {
         durationMs: local.durationMs,
         sharedPostId: local.sharedPostId,
         sharedPost: local.sharedPost,
+        sharedStoryId: local.sharedStoryId,
+        sharedStory: local.sharedStory,
         createdAt: local.createdAt,
         senderId: local.senderId,
         sender: local.sender,

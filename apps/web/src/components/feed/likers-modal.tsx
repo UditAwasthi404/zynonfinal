@@ -15,6 +15,7 @@ export function LikersModal({
   sourceKey,
   onClose,
   load,
+  layer = "default",
 }: {
   open: boolean;
   title: string;
@@ -22,6 +23,7 @@ export function LikersModal({
   sourceKey: string;
   onClose: () => void;
   load: () => Promise<{ count: number; items: LikerRow[] }>;
+  layer?: "default" | "story";
 }) {
   const [items, setItems] = useState<LikerRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function LikersModal({
   }, [open, sourceKey]);
 
   return (
-    <Modal open={open} title={title} onClose={onClose}>
+    <Modal open={open} title={title} onClose={onClose} layer={layer}>
       {error ? (
         <p className="px-1 py-4 text-sm text-[var(--z-accent)]">{error}</p>
       ) : items === null ? (

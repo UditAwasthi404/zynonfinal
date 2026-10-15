@@ -515,6 +515,7 @@ export function StoryViewer({
         sourceKey={`viewers:${item.id}`}
         onClose={() => setSheet(null)}
         load={() => api.storyViewers(item.id)}
+        layer="story"
       />
       <LikersModal
         open={sheet === "likes"}
@@ -522,6 +523,7 @@ export function StoryViewer({
         sourceKey={`likes:${item.id}`}
         onClose={() => setSheet(null)}
         load={() => api.storyLikers(item.id)}
+        layer="story"
       />
     </Portal>
   );

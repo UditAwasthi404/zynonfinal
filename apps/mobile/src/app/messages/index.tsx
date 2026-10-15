@@ -40,20 +40,22 @@ function patchFromMessage(
     lastMessage: {
       id: message.id,
       text:
-        message.text?.trim() ||
-        (message.type === "GIF"
-          ? "GIF"
-          : message.type === "IMAGE"
-            ? "Photo"
-            : message.type === "VOICE"
-              ? "Voice message"
-              : message.type === "STORY_REPLY"
-                ? "Replied to your story"
-                : message.type === "STORY_SHARE"
-                  ? "Shared a story"
-                  : message.type === "POST_SHARE"
-                    ? "Shared a post"
-                    : "Message"),
+        message.type === "STORY_REPLY"
+          ? message.text?.trim()
+            ? `Replied to your story: ${message.text.trim()}`
+            : "Replied to your story"
+          : message.type === "STORY_SHARE"
+            ? message.text?.trim() || "Shared a story"
+            : message.text?.trim() ||
+              (message.type === "GIF"
+                ? "GIF"
+                : message.type === "IMAGE"
+                  ? "Photo"
+                  : message.type === "VOICE"
+                    ? "Voice message"
+                    : message.type === "POST_SHARE"
+                      ? "Shared a post"
+                      : "Message"),
       createdAt:
         typeof message.createdAt === "string"
           ? message.createdAt

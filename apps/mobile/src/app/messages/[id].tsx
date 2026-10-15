@@ -216,23 +216,44 @@ export default function ConversationScreen() {
                       style={styles.storyThumb}
                       contentFit="cover"
                     />
-                    <Text style={styles.storyBadge}>
-                      {item.type === "STORY_REPLY" ? "Story reply" : "Story"}
-                    </Text>
+                    <Text style={styles.storyBadge}>Story</Text>
+                    <View style={styles.storyMeta}>
+                      <Text style={styles.storyLabel}>
+                        {item.type === "STORY_REPLY"
+                          ? own
+                            ? "You replied to their story"
+                            : "Replied to your story"
+                          : "Shared a story"}
+                      </Text>
+                    </View>
                   </View>
                 ) : null}
-                {item.text || (!media && item.type) ? (
+                {item.text ? (
+                  <Text
+                    style={[
+                      styles.bubbleText,
+                      own &&
+                        item.type !== "STORY_REPLY" &&
+                        item.type !== "STORY_SHARE"
+                        ? { color: "#fff" }
+                        : null,
+                    ]}
+                  >
+                    {item.text}
+                  </Text>
+                ) : !media && item.type ? (
                   <Text style={[styles.bubbleText, own && { color: "#fff" }]}>
-                    {item.text ||
-                      (item.type === "POST_SHARE"
-                        ? "Shared a post"
+                    {item.type === "POST_SHARE"
+                      ? "Shared a post"
+                      : item.type === "STORY_SHARE"
+                        ? "Shared a story"
                         : item.type === "STORY_REPLY"
-                          ? "Replied to your story"
-                          : item.type === "STORY_SHARE"
-                            ? "Shared a story"
-                            : item.type === "VOICE"
-                              ? "Voice message"
-                              : "")}
+                          ? own
+                            ? "You replied to their story"
+                            : "Replied to your story"
+                          : item.type === "VOICE"
+                            ? "Voice message"
+                            : ""}
                   </Text>
                 ) : null}
               </View>
@@ -280,14 +301,13 @@ const styles = StyleSheet.create({
   bubbleMedia: { padding: 4, overflow: "hidden" },
   media: { width: 220, height: 220, borderRadius: 14 },
   storyCard: {
-    width: 160,
-    height: 220,
+    width: 180,
     borderRadius: 12,
     overflow: "hidden",
     marginBottom: 6,
-    backgroundColor: "#111",
+    backgroundColor: colors.soft,
   },
-  storyThumb: { width: "100%", height: "100%" },
+  storyThumb: { width: "100%", height: 200 },
   storyBadge: {
     position: "absolute",
     top: 8,
@@ -301,6 +321,12 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 10,
     textTransform: "uppercase",
+  },
+  storyMeta: { paddingHorizontal: 10, paddingVertical: 8 },
+  storyLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
   },
   bubbleText: { fontSize: 15, color: colors.text, lineHeight: 20 },
   composer: {

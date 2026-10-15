@@ -11,6 +11,8 @@ export function Modal({
   wide,
   size = "md",
   bodyClassName,
+  /** Stack above story viewer (z-190) and other overlays when needed */
+  layer = "default",
 }: {
   open: boolean;
   title: string;
@@ -21,6 +23,7 @@ export function Modal({
   size?: "md" | "lg" | "xl";
   /** Override scrollable body styles (e.g. flush layouts) */
   bodyClassName?: string;
+  layer?: "default" | "story";
 }) {
   useEffect(() => {
     if (!open) return;
@@ -45,9 +48,13 @@ export function Modal({
         ? "sm:max-w-xl"
         : "sm:max-w-md";
 
+  const zClass = layer === "story" ? "z-[220]" : "z-[180]";
+
   return (
     <Portal>
-      <div className="fixed inset-0 z-[180] flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <div
+        className={`fixed inset-0 ${zClass} flex items-end justify-center p-0 sm:items-center sm:p-4`}
+      >
         <button
           type="button"
           className="absolute inset-0 bg-[rgba(32,33,36,0.55)] z-fade backdrop-blur-[2px]"

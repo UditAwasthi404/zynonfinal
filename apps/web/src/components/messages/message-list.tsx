@@ -349,18 +349,20 @@ function MessageBubble({
                 className="h-full w-full object-cover"
               />
               <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                {type === "STORY_REPLY" ? "Reply" : "Story"}
+                Story
               </span>
             </div>
             <div className="px-3 py-2">
-              <p className="text-xs font-medium">
+              <p className="text-xs font-semibold text-[var(--z-muted)]">
+                {type === "STORY_REPLY"
+                  ? own
+                    ? "You replied to their story"
+                    : "Replied to your story"
+                  : "Shared a story"}
+              </p>
+              <p className="mt-0.5 text-xs font-medium">
                 @{storyPreview.author.username}
               </p>
-              {type === "STORY_SHARE" && !displayText ? (
-                <p className="mt-0.5 text-xs text-[var(--z-muted)]">
-                  Shared a story
-                </p>
-              ) : null}
             </div>
           </div>
         ) : null}
@@ -368,8 +370,11 @@ function MessageBubble({
         {displayText ? (
           <p
             className={[
-              "whitespace-pre-wrap break-words",
+              "whitespace-pre-wrap break-words text-[var(--z-text)]",
               isMedia ? "px-3 py-2 text-sm" : "",
+              type === "STORY_REPLY" || type === "STORY_SHARE"
+                ? "rounded-b-[14px] bg-[var(--z-surface)]"
+                : "",
             ].join(" ")}
           >
             {displayText}

@@ -1056,22 +1056,25 @@ export class MessagesService {
     text: string | null;
     mediaUrl: string | null;
   }) {
-    if (m.text?.trim()) return m.text;
     switch (m.type) {
-      case MessageType.POST_SHARE:
-        return 'Shared a post';
-      case MessageType.STORY_REPLY:
-        return 'Replied to your story';
+      case MessageType.STORY_REPLY: {
+        const reply = m.text?.trim();
+        return reply
+          ? `Replied to your story: ${reply}`
+          : 'Replied to your story';
+      }
       case MessageType.STORY_SHARE:
-        return 'Shared a story';
+        return m.text?.trim() || 'Shared a story';
+      case MessageType.POST_SHARE:
+        return m.text?.trim() || 'Shared a post';
       case MessageType.VOICE:
-        return 'Voice message';
+        return m.text?.trim() || 'Voice message';
       case MessageType.GIF:
-        return 'GIF';
+        return m.text?.trim() || 'GIF';
       case MessageType.IMAGE:
-        return 'Photo';
+        return m.text?.trim() || 'Photo';
       default:
-        return '';
+        return m.text?.trim() || '';
     }
   }
 

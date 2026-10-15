@@ -137,7 +137,7 @@ export function ShareStoryModal({
   }
 
   return (
-    <Modal open={open} title="Send story" onClose={onClose}>
+    <Modal open={open} title="Send story" onClose={onClose} layer="story">
       <div className="space-y-3 p-4">
         {loading ? (
           <p className="py-8 text-center text-sm text-[var(--z-muted)]">
