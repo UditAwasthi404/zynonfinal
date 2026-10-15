@@ -1,6 +1,6 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
-import type { RequestContext } from '../types/request-context.js';
+import type { RequestContext } from '../types/request-context';
 
 function firstForwardedIp(value: string | string[] | undefined): string | undefined {
   if (!value) return undefined;

@@ -3,9 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { UserStatus } from '@prisma/client';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { UsersService } from '../../users/users.service.js';
-import type { AuthUser } from '../decorators/current-user.decorator.js';
-import { SessionsService } from '../sessions.service.js';
+import { UsersService } from '../../users/users.service';
+import type { AuthUser } from '../decorators/current-user.decorator';
+import { SessionsService } from '../sessions.service';
 
 type JwtPayload = {
   sub: string;

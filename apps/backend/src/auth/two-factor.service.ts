@@ -13,9 +13,9 @@ import QRCode from 'qrcode';
 import {
   decryptSecret,
   encryptSecret,
-} from '../common/utils/secret-crypto.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { RequestContext } from './types/request-context.js';
+} from '../common/utils/secret-crypto';
+import { PrismaService } from '../prisma/prisma.service';
+import type { RequestContext } from './types/request-context';
 
 const ISSUER = 'Zynon';
 const BACKUP_CODE_COUNT = 10;

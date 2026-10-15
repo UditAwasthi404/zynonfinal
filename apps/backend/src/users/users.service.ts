@@ -4,8 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { User } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { UpdateProfileDto } from './dto/update-profile.dto.js';
+import { PrismaService } from '../prisma/prisma.service';
+import type { UpdateProfileDto } from './dto/update-profile.dto';
 
 export type SafeUser = {
   id: string;

@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { NotificationsModule } from '../notifications/notifications.module.js';
-import { PostsController } from './posts.controller.js';
-import { PostsService } from './posts.service.js';
-import { PostsUploadService } from './posts-upload.service.js';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { PostsController } from './posts.controller';
+import { PostsService } from './posts.service';
+import { PostsUploadService } from './posts-upload.service';
 
 @Module({
   imports: [NotificationsModule],

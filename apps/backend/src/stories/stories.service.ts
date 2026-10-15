@@ -4,8 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { MediaKind, UserStatus } from '@prisma/client';
-import { saveUserMedia } from '../common/media-upload.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { saveUserMedia } from '../common/media-upload';
+import { PrismaService } from '../prisma/prisma.service';
 
 const authorSelect = {
   id: true,

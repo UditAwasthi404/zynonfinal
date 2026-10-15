@@ -2,18 +2,18 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
-import { AuthModule } from './auth/auth.module.js';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
-import { ThrottleGuard } from './common/throttle.js';
-import { MessagesModule } from './messages/messages.module.js';
-import { NotificationsModule } from './notifications/notifications.module.js';
-import { PostsModule } from './posts/posts.module.js';
-import { PrismaModule } from './prisma/prisma.module.js';
-import { ProfilesModule } from './profiles/profiles.module.js';
-import { SettingsModule } from './settings/settings.module.js';
-import { StoriesModule } from './stories/stories.module.js';
-import { UsersModule } from './users/users.module.js';
+import { AuthModule } from './auth/auth.module';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { ThrottleGuard } from './common/throttle';
+import { MessagesModule } from './messages/messages.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { PostsModule } from './posts/posts.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { ProfilesModule } from './profiles/profiles.module';
+import { SettingsModule } from './settings/settings.module';
+import { StoriesModule } from './stories/stories.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [

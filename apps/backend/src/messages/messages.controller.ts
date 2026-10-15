@@ -10,21 +10,21 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { SkipThrottle } from '../common/throttle.js';
+import { SkipThrottle } from '../common/throttle';
 import { memoryStorage } from 'multer';
 import {
   CurrentUser,
   type AuthUser,
-} from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+} from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import {
   CreateGroupDto,
   MessagesQueryDto,
   SendInConversationDto,
   SendMessageDto,
   SharePostDto,
-} from './dto/send-message.dto.js';
-import { MessagesService } from './messages.service.js';
+} from './dto/send-message.dto';
+import { MessagesService } from './messages.service';
 
 @Controller('messages')
 @UseGuards(JwtAuthGuard)

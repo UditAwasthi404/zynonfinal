@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { NotificationsModule } from '../notifications/notifications.module.js';
-import { SettingsController } from './settings.controller.js';
-import { SettingsService } from './settings.service.js';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { SettingsController } from './settings.controller';
+import { SettingsService } from './settings.service';
 
 @Module({
   imports: [NotificationsModule],

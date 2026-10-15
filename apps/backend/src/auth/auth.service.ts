@@ -15,21 +15,21 @@ import {
 } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
-import { addDuration } from '../common/utils/duration.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { UsersService, type SafeUser } from '../users/users.service.js';
+import { addDuration } from '../common/utils/duration';
+import { PrismaService } from '../prisma/prisma.service';
+import { UsersService, type SafeUser } from '../users/users.service';
 import type {
   DeleteAccountDto,
   DisableAccountDto,
-} from './dto/account.dto.js';
-import type { ChangePasswordDto } from './dto/change-password.dto.js';
-import type { DeviceDto } from './dto/device.dto.js';
-import type { LoginDto } from './dto/login.dto.js';
-import type { RegisterDto } from './dto/register.dto.js';
-import type { TwoFactorVerifyLoginDto } from './dto/two-factor.dto.js';
-import { SessionsService } from './sessions.service.js';
-import { TwoFactorService } from './two-factor.service.js';
-import type { RequestContext } from './types/request-context.js';
+} from './dto/account.dto';
+import type { ChangePasswordDto } from './dto/change-password.dto';
+import type { DeviceDto } from './dto/device.dto';
+import type { LoginDto } from './dto/login.dto';
+import type { RegisterDto } from './dto/register.dto';
+import type { TwoFactorVerifyLoginDto } from './dto/two-factor.dto';
+import { SessionsService } from './sessions.service';
+import { TwoFactorService } from './two-factor.service';
+import type { RequestContext } from './types/request-context';
 
 export type AuthTokens = {
   accessToken: string;

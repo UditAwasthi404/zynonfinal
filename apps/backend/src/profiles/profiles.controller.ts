@@ -10,9 +10,9 @@ import {
 import {
   CurrentUser,
   type AuthUser,
-} from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { ProfilesService } from './profiles.service.js';
+} from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ProfilesService } from './profiles.service';
 
 @Controller('profiles')
 @UseGuards(JwtAuthGuard)

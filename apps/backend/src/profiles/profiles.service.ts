@@ -10,8 +10,8 @@ import {
   NotificationType,
   UserStatus,
 } from '@prisma/client';
-import { NotificationsService } from '../notifications/notifications.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 export type PublicProfile = {
   id: string;

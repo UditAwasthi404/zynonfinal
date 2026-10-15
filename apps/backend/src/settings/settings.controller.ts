@@ -11,13 +11,13 @@ import {
 import {
   CurrentUser,
   type AuthUser,
-} from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+} from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import {
   UpdateSettingsDto,
   UsernameBodyDto,
-} from './dto/update-settings.dto.js';
-import { SettingsService } from './settings.service.js';
+} from './dto/update-settings.dto';
+import { SettingsService } from './settings.service';
 
 @Controller('settings')
 @UseGuards(JwtAuthGuard)

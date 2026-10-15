@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../auth/auth.module.js';
-import { MessagesController } from './messages.controller.js';
-import { MessagesGateway } from './messages.gateway.js';
-import { MessagesRealtimeService } from './messages-realtime.service.js';
-import { MessagesService } from './messages.service.js';
-import { MESSAGES_SERVICE } from './messages.tokens.js';
+import { AuthModule } from '../auth/auth.module';
+import { MessagesController } from './messages.controller';
+import { MessagesGateway } from './messages.gateway';
+import { MessagesRealtimeService } from './messages-realtime.service';
+import { MessagesService } from './messages.service';
+import { MESSAGES_SERVICE } from './messages.tokens';
 
 @Module({
   imports: [AuthModule],

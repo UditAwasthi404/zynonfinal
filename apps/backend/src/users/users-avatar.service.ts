@@ -2,8 +2,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { UsersService, type SafeUser } from './users.service.js';
+import { PrismaService } from '../prisma/prisma.service';
+import { UsersService, type SafeUser } from './users.service';
 
 const ALLOWED = new Set([
   'image/jpeg',

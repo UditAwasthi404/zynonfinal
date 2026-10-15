@@ -13,10 +13,10 @@ import {
 } from '@nestjs/websockets';
 import { MessageType, UserStatus } from '@prisma/client';
 import type { Server, Socket } from 'socket.io';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { MessagesRealtimeService } from './messages-realtime.service.js';
-import type { MessagesService } from './messages.service.js';
-import { MESSAGES_SERVICE } from './messages.tokens.js';
+import { PrismaService } from '../prisma/prisma.service';
+import { MessagesRealtimeService } from './messages-realtime.service';
+import type { MessagesService } from './messages.service';
+import { MESSAGES_SERVICE } from './messages.tokens';
 
 type AccessPayload = {
   sub: string;

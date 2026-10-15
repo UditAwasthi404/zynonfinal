@@ -5,7 +5,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { DeviceDto } from './device.dto.js';
+import { DeviceDto } from './device.dto';
 
 export class RefreshDto {
   @IsString()

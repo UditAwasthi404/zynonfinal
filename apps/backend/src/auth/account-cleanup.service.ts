@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { AuthService } from './auth.service.js';
+import { AuthService } from './auth.service';
 
 @Injectable()
 export class AccountCleanupService {

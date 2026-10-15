@@ -2,8 +2,8 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'node:path';
-import { SocketIoAdapter } from './common/socket-io.adapter.js';
-import { AppModule } from './app.module.js';
+import { SocketIoAdapter } from './common/socket-io.adapter';
+import { AppModule } from './app.module';
 
 const logger = new Logger('Bootstrap');
 const isVercel = Boolean(process.env.VERCEL);

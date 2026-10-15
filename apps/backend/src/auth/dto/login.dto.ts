@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsString, MinLength, ValidateNested } from 'class-validator';
-import { DeviceDto } from './device.dto.js';
+import { DeviceDto } from './device.dto';
 
 export class LoginDto {
   /** Email or username */

@@ -2,13 +2,13 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { UsersModule } from '../users/users.module.js';
-import { AccountCleanupService } from './account-cleanup.service.js';
-import { AuthController } from './auth.controller.js';
-import { AuthService } from './auth.service.js';
-import { SessionsService } from './sessions.service.js';
-import { JwtStrategy } from './strategies/jwt.strategy.js';
-import { TwoFactorService } from './two-factor.service.js';
+import { UsersModule } from '../users/users.module';
+import { AccountCleanupService } from './account-cleanup.service';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { SessionsService } from './sessions.service';
+import { JwtStrategy } from './strategies/jwt.strategy';
+import { TwoFactorService } from './two-factor.service';
 
 @Module({
   imports: [

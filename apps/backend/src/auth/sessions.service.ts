@@ -4,8 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuthEventType, type Session } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { RequestContext } from './types/request-context.js';
+import { PrismaService } from '../prisma/prisma.service';
+import type { RequestContext } from './types/request-context';
 
 export type SessionDeviceView = {
   id: string;

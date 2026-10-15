@@ -15,13 +15,13 @@ import { memoryStorage } from 'multer';
 import {
   CurrentUser,
   type AuthUser,
-} from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { CreateCommentDto } from './dto/create-comment.dto.js';
-import { CreatePostDto } from './dto/create-post.dto.js';
-import { FeedQueryDto } from './dto/feed-query.dto.js';
-import { PostsService } from './posts.service.js';
-import { PostsUploadService } from './posts-upload.service.js';
+} from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CreateCommentDto } from './dto/create-comment.dto';
+import { CreatePostDto } from './dto/create-post.dto';
+import { FeedQueryDto } from './dto/feed-query.dto';
+import { PostsService } from './posts.service';
+import { PostsUploadService } from './posts-upload.service';
 
 @Controller()
 @UseGuards(JwtAuthGuard)

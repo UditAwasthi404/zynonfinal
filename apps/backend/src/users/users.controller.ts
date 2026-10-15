@@ -14,11 +14,11 @@ import { memoryStorage } from 'multer';
 import {
   CurrentUser,
   type AuthUser,
-} from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { UpdateProfileDto } from './dto/update-profile.dto.js';
-import { UsersAvatarService } from './users-avatar.service.js';
-import { UsersService } from './users.service.js';
+} from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UsersAvatarService } from './users-avatar.service';
+import { UsersService } from './users.service';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard)

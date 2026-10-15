@@ -10,10 +10,10 @@ import {
   NotificationType,
   UserStatus,
 } from '@prisma/client';
-import { NotificationsService } from '../notifications/notifications.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateCommentDto } from './dto/create-comment.dto.js';
-import type { CreatePostDto } from './dto/create-post.dto.js';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PrismaService } from '../prisma/prisma.service';
+import type { CreateCommentDto } from './dto/create-comment.dto';
+import type { CreatePostDto } from './dto/create-post.dto';
 
 const authorSelect = {
   id: true,

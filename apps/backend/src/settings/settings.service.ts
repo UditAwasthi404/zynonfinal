@@ -10,9 +10,9 @@ import {
   UserStatus,
   type Prisma,
 } from '@prisma/client';
-import { NotificationsService } from '../notifications/notifications.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { UpdateSettingsDto } from './dto/update-settings.dto.js';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PrismaService } from '../prisma/prisma.service';
+import type { UpdateSettingsDto } from './dto/update-settings.dto';
 
 const audienceDefaults = {
   allowTagsFrom: AudienceOption.EVERYONE,

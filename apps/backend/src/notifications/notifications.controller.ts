@@ -2,11 +2,11 @@ import { Body, Controller, Get, Patch, Query, UseGuards } from '@nestjs/common';
 import {
   CurrentUser,
   type AuthUser,
-} from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { ListNotificationsDto } from './dto/list-notifications.dto.js';
-import { MarkReadDto } from './dto/mark-read.dto.js';
-import { NotificationsService } from './notifications.service.js';
+} from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ListNotificationsDto } from './dto/list-notifications.dto';
+import { MarkReadDto } from './dto/mark-read.dto';
+import { NotificationsService } from './notifications.service';
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)

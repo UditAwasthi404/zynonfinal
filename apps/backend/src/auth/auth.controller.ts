@@ -10,31 +10,31 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle } from '../common/throttle.js';
-import { UsersService } from '../users/users.service.js';
-import { AuthService } from './auth.service.js';
+import { Throttle } from '../common/throttle';
+import { UsersService } from '../users/users.service';
+import { AuthService } from './auth.service';
 import {
   CurrentUser,
   type AuthUser,
-} from './decorators/current-user.decorator.js';
-import { ReqContext } from './decorators/request-context.decorator.js';
+} from './decorators/current-user.decorator';
+import { ReqContext } from './decorators/request-context.decorator';
 import {
   DeleteAccountDto,
   DisableAccountDto,
-} from './dto/account.dto.js';
-import { ChangePasswordDto } from './dto/change-password.dto.js';
-import { LoginDto } from './dto/login.dto.js';
-import { RefreshDto } from './dto/refresh.dto.js';
-import { RegisterDto } from './dto/register.dto.js';
+} from './dto/account.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { LoginDto } from './dto/login.dto';
+import { RefreshDto } from './dto/refresh.dto';
+import { RegisterDto } from './dto/register.dto';
 import {
   TwoFactorCodeDto,
   TwoFactorDisableDto,
   TwoFactorVerifyLoginDto,
-} from './dto/two-factor.dto.js';
-import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
-import { SessionsService } from './sessions.service.js';
-import { TwoFactorService } from './two-factor.service.js';
-import type { RequestContext } from './types/request-context.js';
+} from './dto/two-factor.dto';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { SessionsService } from './sessions.service';
+import { TwoFactorService } from './two-factor.service';
+import type { RequestContext } from './types/request-context';
 
 @Controller('auth')
 export class AuthController {

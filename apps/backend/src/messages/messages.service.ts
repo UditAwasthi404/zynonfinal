@@ -17,8 +17,8 @@ import {
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { MessagesRealtimeService } from './messages-realtime.service.js';
+import { PrismaService } from '../prisma/prisma.service';
+import { MessagesRealtimeService } from './messages-realtime.service';
 
 const userCard = {
   id: true,

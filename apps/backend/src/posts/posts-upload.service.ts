@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { saveUserMedia } from '../common/media-upload.js';
+import { saveUserMedia } from '../common/media-upload';
 
 const MAX_IMAGE = 8 * 1024 * 1024;
 const MAX_VIDEO = 50 * 1024 * 1024;

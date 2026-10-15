@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { NotificationType, Prisma } from '@prisma/client';
-import { MessagesRealtimeService } from '../messages/messages-realtime.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { MessagesRealtimeService } from '../messages/messages-realtime.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 const actorSelect = {
   id: true,
