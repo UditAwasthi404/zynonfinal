@@ -15,7 +15,7 @@ import { Link } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
-import { mediaUrl } from "@/lib/config";
+import { isVideoMedia, mediaUrl } from "@/lib/config";
 import type { PostItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { Avatar, Button, Field } from "./ui";
@@ -35,24 +35,28 @@ function formatTime(iso: string) {
 
 function PostMedia({ post }: { post: PostItem }) {
   const uri = mediaUrl(post.imageUrl);
-  const isVideo = post.mediaType === "VIDEO";
+  const isVideo = isVideoMedia(post.mediaType, post.imageUrl);
   const player = useVideoPlayer(isVideo ? uri : null, (p) => {
     p.loop = true;
     p.muted = true;
   });
+
+  if (!uri) {
+    return <View style={[styles.image, { backgroundColor: colors.soft }]} />;
+  }
 
   if (isVideo) {
     return (
       <VideoView
         player={player}
         style={styles.image}
-        contentFit="cover"
+        contentFit="contain"
         nativeControls
       />
     );
   }
 
-  return <Image source={{ uri }} style={styles.image} contentFit="cover" />;
+  return <Image source={{ uri }} style={styles.image} contentFit="contain" />;
 }
 
 export function PostCard({

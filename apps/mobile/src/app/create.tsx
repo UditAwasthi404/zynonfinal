@@ -103,11 +103,11 @@ export default function CreatePostScreen() {
           <VideoView
             player={player}
             style={styles.preview}
-            contentFit="cover"
+            contentFit="contain"
             nativeControls
           />
         ) : (
-          <Image source={{ uri }} style={styles.preview} contentFit="cover" />
+          <Image source={{ uri }} style={styles.preview} contentFit="contain" />
         )
       ) : (
         <View style={styles.placeholder}>
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     width: "100%",
     aspectRatio: 1,
     borderRadius: 12,
-    backgroundColor: colors.soft,
+    backgroundColor: "#0a0a0a",
   },
   placeholder: {
     aspectRatio: 1,

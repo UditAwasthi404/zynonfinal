@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError, api } from "@/lib/api";
+import { inferMediaKind } from "@/lib/media-kind";
 import { prependCachedPost } from "@/lib/optimistic-cache";
 import { cacheInvalidate } from "@/lib/query-cache";
 import type { MediaKind, PostItem } from "@/lib/types";
@@ -87,8 +88,8 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             const uploaded = await api.uploadPostImage(next.file);
             imageUrl = uploaded.imageUrl;
             mediaType = uploaded.mediaType;
-          } else if (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(imageUrl)) {
-            mediaType = "VIDEO";
+          } else {
+            mediaType = inferMediaKind(imageUrl, next.mediaType);
           }
 
           updateJob(next.id, { status: "publishing", imageUrl, mediaType });
@@ -155,9 +156,11 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         mode: input.file ? "file" : "url",
         file: input.file,
         imageUrl: input.imageUrl,
-        mediaType: input.file?.type.startsWith("video/")
-          ? "VIDEO"
-          : "IMAGE",
+        mediaType: inferMediaKind(
+          input.imageUrl ?? input.previewUrl,
+          undefined,
+          input.file?.type,
+        ),
         createdAt: Date.now(),
       };
       setJobs((prev) => [...prev, job]);
@@ -225,12 +228,30 @@ function UploadStatusBar() {
           key={job.id}
           className="pointer-events-auto flex w-full items-center gap-3 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] p-3 shadow-[var(--z-shadow)]"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={job.previewUrl}
-            alt=""
-            className="h-12 w-12 shrink-0 rounded-[var(--z-radius-sm)] object-cover bg-[var(--z-surface-soft)]"
-          />
+          {job.mediaType === "VIDEO" ||
+          job.file?.type.startsWith("video/") ? (
+            <video
+              src={job.previewUrl}
+              muted
+              playsInline
+              preload="metadata"
+              className="h-12 w-12 shrink-0 rounded-[var(--z-radius-sm)] object-cover bg-[var(--z-surface-soft)]"
+              onLoadedData={(e) => {
+                try {
+                  e.currentTarget.currentTime = 0.05;
+                } catch {
+                  /* ignore */
+                }
+              }}
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={job.previewUrl}
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-[var(--z-radius-sm)] object-cover bg-[var(--z-surface-soft)]"
+            />
+          )}
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">
               {job.status === "error"

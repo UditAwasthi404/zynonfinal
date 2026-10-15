@@ -375,6 +375,10 @@ body {
   background: #0a0a0a;
   border-top: 1px solid var(--z-border);
   border-bottom: 1px solid var(--z-border);
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 @keyframes z-heart-pop {

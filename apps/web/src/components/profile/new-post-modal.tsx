@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
+import { isVideoMedia } from "@/lib/media-kind";
 import type { MediaKind } from "@/lib/types";
 import { useUploadQueue } from "@/providers/upload-queue-provider";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ export function NewPostModal({
 }) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const transferredBlobs = useRef(new Set<string>());
   const [mode, setMode] = useState<"upload" | "url">("upload");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -58,16 +60,15 @@ export function NewPostModal({
   }, [open]);
 
   useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
+    if (!file) return;
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
-    // Keep blob alive until upload queue owns it — don't revoke on change here
-    // if we're about to enqueue; revoke only when clearing without share.
     return () => {
-      /* revoked on clearMedia or after queue finishes */
+      if (transferredBlobs.current.has(url)) {
+        transferredBlobs.current.delete(url);
+        return;
+      }
+      URL.revokeObjectURL(url);
     };
   }, [file]);
 
@@ -76,7 +77,6 @@ export function NewPostModal({
     setShowUrl(false);
     setMode("upload");
     setImageUrl("");
-    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     if (!next) {
       setFile(null);
       setPreviewUrl(null);
@@ -118,7 +118,8 @@ export function NewPostModal({
         if (!file || !previewUrl) {
           throw new ApiError("Choose a photo or video to upload", 400);
         }
-        // Transfer blob ownership to the background queue
+        // Hand blob to the upload queue; effect cleanup must not revoke it
+        transferredBlobs.current.add(previewUrl);
         enqueuePost({
           file,
           previewUrl,
@@ -149,7 +150,7 @@ export function NewPostModal({
     mode === "upload" ? previewUrl : imageUrl.trim() || null;
   const previewIsVideo =
     (file && kindOf(file) === "VIDEO") ||
-    (!!preview && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(preview));
+    isVideoMedia(undefined, preview);
   const hasMedia = Boolean(preview);
   const pending = false;
 
@@ -263,9 +264,11 @@ export function NewPostModal({
                     src={preview!}
                     alt="Preview"
                     className="max-h-[min(58dvh,440px)] w-full object-contain"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = "none";
-                    }}
+                    onError={() =>
+                      setError(
+                        "Couldn’t load that image. Check the URL or try another file.",
+                      )
+                    }
                   />
                 )}
 

@@ -8,7 +8,9 @@ import {
   View,
 } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
+import { Image } from "expo-image";
 import { api } from "@/lib/api";
+import { mediaUrl } from "@/lib/config";
 import {
   CacheTTL,
   MsgKeys,
@@ -181,24 +183,37 @@ export default function ConversationScreen() {
         }
         renderItem={({ item }: { item: ChatMessage }) => {
           const own = item.isOwn || item.senderId === user?.id;
+          const media =
+            item.mediaUrl &&
+            (item.type === "IMAGE" || item.type === "GIF" || !item.type)
+              ? mediaUrl(item.mediaUrl)
+              : null;
           return (
             <View style={[styles.bubbleWrap, own && styles.bubbleWrapOwn]}>
               <View
                 style={[
                   styles.bubble,
                   own ? styles.bubbleOwn : styles.bubblePeer,
+                  media ? styles.bubbleMedia : null,
                 ]}
               >
-                <Text style={[styles.bubbleText, own && { color: "#fff" }]}>
-                  {item.text ||
-                    (item.type === "POST_SHARE"
-                      ? "Shared a post"
-                      : item.type === "GIF"
-                        ? "GIF"
+                {media ? (
+                  <Image
+                    source={{ uri: media }}
+                    style={styles.media}
+                    contentFit="cover"
+                  />
+                ) : null}
+                {item.text || (!media && item.type) ? (
+                  <Text style={[styles.bubbleText, own && { color: "#fff" }]}>
+                    {item.text ||
+                      (item.type === "POST_SHARE"
+                        ? "Shared a post"
                         : item.type === "VOICE"
                           ? "Voice message"
                           : "")}
-                </Text>
+                  </Text>
+                ) : null}
               </View>
             </View>
           );
@@ -241,6 +256,8 @@ const styles = StyleSheet.create({
   },
   bubbleOwn: { backgroundColor: colors.accent, borderBottomRightRadius: 4 },
   bubblePeer: { backgroundColor: colors.soft, borderBottomLeftRadius: 4 },
+  bubbleMedia: { padding: 4, overflow: "hidden" },
+  media: { width: 220, height: 220, borderRadius: 14 },
   bubbleText: { fontSize: 15, color: colors.text, lineHeight: 20 },
   composer: {
     flexDirection: "row",
