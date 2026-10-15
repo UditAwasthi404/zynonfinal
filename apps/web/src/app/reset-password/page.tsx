@@ -52,4 +52,6 @@ async function ResetPasswordContent({
   );
 }
 
-export default function ResetPasswordPage() {return (<Suspense fallback={null}><ResetPasswordContent /></Suspense>);}
+export default function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
+  return (<Suspense fallback={null}><ResetPasswordContent searchParams={searchParams} /></Suspense>);
+}
