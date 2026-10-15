@@ -20,11 +20,6 @@ const KEYS: { key: string; title: string; description: string }[] = [
     description: "New followers and accepted follow requests",
   },
   {
-    key: "messages",
-    title: "Messages",
-    description: "Message requests and other chat activity",
-  },
-  {
     key: "live",
     title: "Live and reels",
     description: "When people you follow go live or share reels",
@@ -42,7 +37,7 @@ export default function NotificationsSettingsPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Notifications">
-        <p className="text-sm text-[var(--ig-muted)]">Loading…</p>
+        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
       </SettingsPage>
     );
   }
@@ -78,7 +73,7 @@ export default function NotificationsSettingsPage() {
           );
         })}
       </SettingsCard>
-      {error ? <p className="mt-3 text-sm text-[#ed4956]">{error}</p> : null}
+      {error ? <p className="mt-3 text-sm text-[var(--z-danger)]">{error}</p> : null}
     </SettingsPage>
   );
 }

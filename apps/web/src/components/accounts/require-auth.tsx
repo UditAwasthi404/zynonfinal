@@ -16,7 +16,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (loading || !user) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[var(--ig-bg)] text-[var(--ig-muted)]">
+      <div className="flex min-h-dvh items-center justify-center bg-[var(--z-bg)] text-[var(--z-muted)]">
         Loading…
       </div>
     );

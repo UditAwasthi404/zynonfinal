@@ -1,10 +1,25 @@
-import { IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
+import { MediaKind } from '@prisma/client';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 export class CreatePostDto {
+  /** Absolute http(s) URL or uploaded path under /uploads/ */
   @IsString()
-  @IsUrl({ require_protocol: true }, { message: 'imageUrl must be a valid URL' })
   @MaxLength(2000)
+  @Matches(/^(https?:\/\/\S+|\/uploads\/\S+)$/i, {
+    message:
+      'imageUrl must be a valid http(s) URL or an uploaded /uploads/ path',
+  })
   imageUrl!: string;
+
+  @IsOptional()
+  @IsEnum(MediaKind)
+  mediaType?: MediaKind;
 
   @IsOptional()
   @IsString()

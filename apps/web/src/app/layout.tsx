@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans, Syne } from "next/font/google";
 import { AuthProvider } from "@/providers/auth-provider";
+import { ThemeProvider } from "@/providers/theme-provider";
 import "./globals.css";
 
 const body = Plus_Jakarta_Sans({
@@ -9,15 +10,21 @@ const body = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
-const display = Fraunces({
-  variable: "--font-display",
+const display = Syne({
+  variable: "--font-zynon-display",
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["600", "700", "800"],
+});
+
+const mono = JetBrains_Mono({
+  variable: "--font-mono",
+  subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
-  title: "Zynon Accounts Center",
-  description: "Manage your Zynon account, security, and logged-in devices.",
+  title: "Zynon",
+  description: "Posts, people, and messages.",
 };
 
 export default function RootLayout({
@@ -26,9 +33,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${body.variable} ${display.variable} h-full`}>
-      <body className="min-h-full antialiased">
-        <AuthProvider>{children}</AuthProvider>
+    <html
+      lang="en"
+      data-theme="light"
+      className={`${body.variable} ${display.variable} ${mono.variable} h-full`}
+      suppressHydrationWarning
+    >
+      <body className="z-atmosphere min-h-full antialiased">
+        <ThemeProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

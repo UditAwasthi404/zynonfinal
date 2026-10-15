@@ -5,10 +5,10 @@ export default function AccountPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-3xl tracking-tight">
+        <h1 className="font-display text-3xl tracking-tight">
           Account ownership and control
         </h1>
-        <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[var(--ig-muted)]">
+        <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[var(--z-muted)]">
           Manage how your Zynon account is owned and controlled across your
           experience.
         </p>

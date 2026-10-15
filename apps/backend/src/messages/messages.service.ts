@@ -1,0 +1,1138 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  AudienceOption,
+  ConversationKind,
+  ConversationRole,
+  ConversationStatus,
+  MessageType,
+  UserStatus,
+  type Conversation,
+} from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { MessagesRealtimeService } from './messages-realtime.service.js';
+
+const userCard = {
+  id: true,
+  username: true,
+  fullName: true,
+  avatarUrl: true,
+} as const;
+
+const sharedPostSelect = {
+  id: true,
+  imageUrl: true,
+  mediaType: true,
+  caption: true,
+  user: { select: userCard },
+} as const;
+
+const messageSelect = {
+  id: true,
+  type: true,
+  text: true,
+  mediaUrl: true,
+  durationMs: true,
+  sharedPostId: true,
+  createdAt: true,
+  senderId: true,
+  sender: { select: userCard },
+  sharedPost: { select: sharedPostSelect },
+} as const;
+
+export type AppendMessageInput = {
+  type?: MessageType;
+  text?: string | null;
+  mediaUrl?: string | null;
+  durationMs?: number | null;
+  sharedPostId?: string | null;
+};
+
+@Injectable()
+export class MessagesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: MessagesRealtimeService,
+    private readonly config: ConfigService,
+  ) {}
+
+  /** Number of conversations with unread messages (each peer/group counts as 1). */
+  async unreadConversationCount(userId: string) {
+    const memberOf = await this.prisma.conversationMember.findMany({
+      where: { userId },
+      select: { conversationId: true },
+    });
+    const ids = memberOf.map((m) => m.conversationId);
+    if (ids.length === 0) return { count: 0 };
+
+    const rows = await this.prisma.conversation.findMany({
+      where: {
+        id: { in: ids },
+        status: ConversationStatus.ACCEPTED,
+      },
+      select: {
+        id: true,
+        kind: true,
+        userLowId: true,
+        userHighId: true,
+        userLowLastReadAt: true,
+        userHighLastReadAt: true,
+        members: {
+          where: { userId },
+          select: { lastReadAt: true },
+        },
+      },
+    });
+
+    let count = 0;
+    await Promise.all(
+      rows.map(async (c) => {
+        const n = await this.countUnread(userId, c);
+        if (n > 0) count += 1;
+      }),
+    );
+    return { count };
+  }
+
+  async listInbox(userId: string) {
+    const rows = await this.prisma.conversation.findMany({
+      where: {
+        status: ConversationStatus.ACCEPTED,
+        members: { some: { userId } },
+      },
+      orderBy: [{ lastMessageAt: 'desc' }, { updatedAt: 'desc' }],
+      include: {
+        userLow: { select: userCard },
+        userHigh: { select: userCard },
+        members: {
+          include: { user: { select: userCard } },
+          take: 8,
+        },
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            id: true,
+            type: true,
+            text: true,
+            mediaUrl: true,
+            createdAt: true,
+            senderId: true,
+          },
+        },
+      },
+    });
+
+    return Promise.all(rows.map((c) => this.toThreadSummary(c, userId)));
+  }
+
+  async listRequests(userId: string) {
+    const rows = await this.prisma.conversation.findMany({
+      where: {
+        kind: ConversationKind.DIRECT,
+        status: ConversationStatus.REQUESTED,
+        members: { some: { userId } },
+        NOT: { requesterId: userId },
+      },
+      orderBy: [{ lastMessageAt: 'desc' }, { updatedAt: 'desc' }],
+      include: {
+        userLow: { select: userCard },
+        userHigh: { select: userCard },
+        members: {
+          include: { user: { select: userCard } },
+          take: 8,
+        },
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            id: true,
+            type: true,
+            text: true,
+            mediaUrl: true,
+            createdAt: true,
+            senderId: true,
+          },
+        },
+      },
+    });
+
+    return Promise.all(rows.map((c) => this.toThreadSummary(c, userId)));
+  }
+
+  async getThread(
+    userId: string,
+    conversationId: string,
+    opts?: { cursor?: string; limit?: number; markRead?: boolean },
+  ) {
+    const conversation = await this.requireParticipant(userId, conversationId);
+    if (conversation.status === ConversationStatus.DECLINED) {
+      throw new ForbiddenException('This conversation was declined');
+    }
+
+    const limit = opts?.limit ?? 40;
+    const markRead = opts?.markRead !== false;
+    const cursorMsg = opts?.cursor
+      ? await this.prisma.message.findUnique({
+          where: { id: opts.cursor },
+          select: { id: true, createdAt: true, conversationId: true },
+        })
+      : null;
+    if (cursorMsg && cursorMsg.conversationId !== conversationId) {
+      throw new BadRequestException('Invalid cursor');
+    }
+
+    const rows = await this.prisma.message.findMany({
+      where: {
+        conversationId,
+        ...(cursorMsg
+          ? {
+              OR: [
+                { createdAt: { lt: cursorMsg.createdAt } },
+                {
+                  createdAt: cursorMsg.createdAt,
+                  id: { lt: cursorMsg.id },
+                },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      select: messageSelect,
+    });
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const messages = page.reverse().map((m) => this.toMessageDto(m, userId));
+
+    if (markRead) {
+      await this.markRead(userId, conversation);
+      const unread = await this.unreadConversationCount(userId);
+      this.realtime.emitInboxPing([userId], conversationId, {
+        unreadConversationCount: unread.count,
+      });
+      const peers = await this.participantIds(conversationId, userId);
+      const readAt = new Date().toISOString();
+      for (const peerId of peers) {
+        this.realtime.emitRead(peerId, {
+          conversationId,
+          readerId: userId,
+          readAt,
+        });
+      }
+    }
+
+    const members = await this.prisma.conversationMember.findMany({
+      where: { conversationId },
+      include: { user: { select: userCard } },
+    });
+
+    let otherUser = null as (typeof userCard extends never ? never : {
+      id: string;
+      username: string;
+      fullName: string | null;
+      avatarUrl: string | null;
+    }) | null;
+    let peerLastReadAt: Date | null = null;
+
+    if (conversation.kind === ConversationKind.DIRECT) {
+      const otherId =
+        conversation.userLowId === userId
+          ? conversation.userHighId
+          : conversation.userLowId;
+      if (!otherId) throw new NotFoundException('Conversation not found');
+      otherUser = await this.prisma.user.findUniqueOrThrow({
+        where: { id: otherId },
+        select: userCard,
+      });
+      peerLastReadAt =
+        conversation.userLowId === userId
+          ? conversation.userHighLastReadAt
+          : conversation.userLowLastReadAt;
+    }
+
+    return {
+      id: conversation.id,
+      kind: conversation.kind,
+      title: conversation.title,
+      status: conversation.status,
+      isRequest: conversation.status === ConversationStatus.REQUESTED,
+      isRequester: conversation.requesterId === userId,
+      otherUser,
+      members: members.map((m) => ({
+        ...m.user,
+        role: m.role,
+      })),
+      peerLastReadAt,
+      messages,
+      nextCursor: hasMore ? (page[0]?.id ?? null) : null,
+    };
+  }
+
+  async createGroup(
+    userId: string,
+    title: string,
+    usernames: string[],
+  ) {
+    const cleaned = [
+      ...new Set(
+        usernames
+          .map((u) => u.trim().replace(/^@/, '').toLowerCase())
+          .filter(Boolean),
+      ),
+    ].filter((u) => u.length > 0);
+
+    if (cleaned.length < 2) {
+      throw new BadRequestException('Add at least two other people');
+    }
+    if (cleaned.length > 48) {
+      throw new BadRequestException('Too many members');
+    }
+
+    const users = await this.prisma.user.findMany({
+      where: {
+        username: { in: cleaned },
+        status: UserStatus.ACTIVE,
+      },
+      select: { id: true, username: true },
+    });
+    if (users.length !== cleaned.length) {
+      throw new NotFoundException('One or more users not found');
+    }
+
+    for (const u of users) {
+      await this.assertNotBlocked(userId, u.id);
+    }
+
+    const name = title.trim().slice(0, 80) || 'Group chat';
+    const conversation = await this.prisma.conversation.create({
+      data: {
+        kind: ConversationKind.GROUP,
+        title: name,
+        status: ConversationStatus.ACCEPTED,
+        members: {
+          create: [
+            { userId, role: ConversationRole.OWNER },
+            ...users.map((u) => ({
+              userId: u.id,
+              role: ConversationRole.MEMBER,
+            })),
+          ],
+        },
+      },
+    });
+
+    return this.getThread(userId, conversation.id, { markRead: false });
+  }
+
+  async sharePost(
+    userId: string,
+    input: {
+      postId: string;
+      usernames?: string[];
+      conversationIds?: string[];
+      text?: string;
+    },
+  ) {
+    const post = await this.prisma.post.findUnique({
+      where: { id: input.postId },
+      select: { id: true, archivedAt: true },
+    });
+    if (!post || post.archivedAt) {
+      throw new NotFoundException('Post not found');
+    }
+
+    const usernames = [
+      ...new Set(
+        (input.usernames ?? []).map((u) =>
+          u.trim().replace(/^@/, '').toLowerCase(),
+        ),
+      ),
+    ].filter(Boolean);
+    const conversationIds = [...new Set(input.conversationIds ?? [])];
+
+    if (usernames.length === 0 && conversationIds.length === 0) {
+      throw new BadRequestException('Select at least one recipient');
+    }
+
+    const results = [];
+    for (const username of usernames) {
+      const conv = await this.ensureDirectConversation(userId, username);
+      results.push(
+        await this.appendMessage(userId, conv.id, {
+          type: MessageType.POST_SHARE,
+          text: input.text?.trim() || null,
+          sharedPostId: post.id,
+        }),
+      );
+    }
+    for (const conversationId of conversationIds) {
+      await this.requireParticipant(userId, conversationId);
+      results.push(
+        await this.appendMessage(userId, conversationId, {
+          type: MessageType.POST_SHARE,
+          text: input.text?.trim() || null,
+          sharedPostId: post.id,
+        }),
+      );
+    }
+    return { shared: results.length, messages: results };
+  }
+
+  async sendToUsername(userId: string, username: string, text: string) {
+    const conversation = await this.ensureDirectConversation(userId, username);
+    return this.appendMessage(userId, conversation.id, {
+      type: MessageType.TEXT,
+      text,
+    });
+  }
+
+  async sendInConversation(
+    userId: string,
+    conversationId: string,
+    input: AppendMessageInput | string,
+  ) {
+    const payload: AppendMessageInput =
+      typeof input === 'string' ? { type: MessageType.TEXT, text: input } : input;
+
+    const conversation = await this.requireParticipant(userId, conversationId);
+
+    if (conversation.status === ConversationStatus.DECLINED) {
+      throw new ForbiddenException('This conversation was declined');
+    }
+    if (
+      conversation.status === ConversationStatus.REQUESTED &&
+      conversation.requesterId !== userId
+    ) {
+      throw new ForbiddenException(
+        'Accept the message request before replying',
+      );
+    }
+
+    if (conversation.kind === ConversationKind.DIRECT) {
+      const otherId =
+        conversation.userLowId === userId
+          ? conversation.userHighId
+          : conversation.userLowId;
+      if (otherId) await this.assertNotBlocked(userId, otherId);
+    }
+
+    return this.appendMessage(userId, conversationId, payload);
+  }
+
+  async uploadMedia(
+    userId: string,
+    conversationId: string,
+    file: Express.Multer.File | undefined,
+  ) {
+    await this.requireParticipant(userId, conversationId);
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('File required');
+    }
+    const allowed = new Set([
+      'audio/webm',
+      'audio/ogg',
+      'audio/mpeg',
+      'audio/mp4',
+      'audio/wav',
+      'audio/x-wav',
+      'image/gif',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ]);
+    if (!allowed.has(file.mimetype)) {
+      throw new BadRequestException('Unsupported media type');
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      throw new BadRequestException('File too large');
+    }
+
+    const ext =
+      extname(file.originalname).toLowerCase() ||
+      (file.mimetype.includes('webm')
+        ? '.webm'
+        : file.mimetype.includes('ogg')
+          ? '.ogg'
+          : file.mimetype.includes('gif')
+            ? '.gif'
+            : '.bin');
+    const filename = `${randomUUID()}${ext}`;
+    const dir = join(process.cwd(), 'uploads', 'messages', userId);
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, filename), file.buffer);
+    return { url: `/uploads/messages/${userId}/${filename}` };
+  }
+
+  /**
+   * GIF / sticker search via Giphy (free beta keys).
+   * Falls back to legacy TENOR_API_KEY if still configured.
+   */
+  async searchGifs(q: string, kind: 'gif' | 'sticker' = 'gif') {
+    const query = q.trim() || (kind === 'sticker' ? 'hello' : 'happy');
+    const giphy = this.config.get<string>('GIPHY_API_KEY')?.trim();
+    if (giphy) {
+      return this.searchGiphy(giphy, query, kind);
+    }
+
+    // Legacy Tenor (often unavailable for new free keys)
+    const tenor = this.config.get<string>('TENOR_API_KEY')?.trim();
+    if (tenor && kind === 'gif') {
+      return this.searchTenor(tenor, query);
+    }
+    return [];
+  }
+
+  private async searchGiphy(
+    apiKey: string,
+    query: string,
+    kind: 'gif' | 'sticker',
+  ) {
+    const path = kind === 'sticker' ? 'stickers' : 'gifs';
+    const params = new URLSearchParams({
+      api_key: apiKey,
+      q: query,
+      limit: '24',
+      rating: 'pg-13',
+      lang: 'en',
+    });
+    if (kind === 'gif') {
+      params.set('bundle', 'messaging_non_clips');
+    }
+    try {
+      const res = await fetch(
+        `https://api.giphy.com/v1/${path}/search?${params}`,
+      );
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        data?: {
+          id: string;
+          images?: {
+            original?: { url?: string };
+            fixed_width?: { url?: string };
+            fixed_width_small?: { url?: string };
+            preview_gif?: { url?: string };
+            downsized?: { url?: string };
+          };
+        }[];
+      };
+      return (data.data ?? [])
+        .map((r) => {
+          const imgs = r.images ?? {};
+          const url =
+            imgs.fixed_width?.url ||
+            imgs.downsized?.url ||
+            imgs.original?.url ||
+            '';
+          const previewUrl =
+            imgs.fixed_width_small?.url ||
+            imgs.preview_gif?.url ||
+            imgs.fixed_width?.url ||
+            url;
+          return { id: r.id, url, previewUrl, kind };
+        })
+        .filter((r) => r.url);
+    } catch {
+      return [];
+    }
+  }
+
+  private async searchTenor(key: string, query: string) {
+    const params = new URLSearchParams({
+      q: query,
+      key,
+      limit: '24',
+      media_filter: 'gif,tinygif',
+      contentfilter: 'medium',
+      client_key: 'zynon',
+    });
+    try {
+      const res = await fetch(
+        `https://tenor.googleapis.com/v2/search?${params}`,
+      );
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        results?: {
+          id: string;
+          media_formats?: {
+            gif?: { url?: string };
+            tinygif?: { url?: string };
+          };
+        }[];
+      };
+      return (data.results ?? [])
+        .map((r) => ({
+          id: r.id,
+          url: r.media_formats?.gif?.url ?? '',
+          previewUrl:
+            r.media_formats?.tinygif?.url ??
+            r.media_formats?.gif?.url ??
+            '',
+          kind: 'gif' as const,
+        }))
+        .filter((r) => r.url);
+    } catch {
+      return [];
+    }
+  }
+
+  async acceptRequest(userId: string, conversationId: string) {
+    const conversation = await this.requireParticipant(userId, conversationId);
+    if (conversation.status !== ConversationStatus.REQUESTED) {
+      throw new BadRequestException('Not a pending message request');
+    }
+    if (conversation.requesterId === userId) {
+      throw new ForbiddenException('You cannot accept your own request');
+    }
+
+    await this.prisma.conversation.update({
+      where: { id: conversation.id },
+      data: {
+        status: ConversationStatus.ACCEPTED,
+        requesterId: null,
+      },
+    });
+
+    return this.getThread(userId, conversationId);
+  }
+
+  async declineRequest(userId: string, conversationId: string) {
+    const conversation = await this.requireParticipant(userId, conversationId);
+    if (conversation.status !== ConversationStatus.REQUESTED) {
+      throw new BadRequestException('Not a pending message request');
+    }
+    if (conversation.requesterId === userId) {
+      throw new ForbiddenException('You cannot decline your own request');
+    }
+
+    await this.prisma.conversation.update({
+      where: { id: conversation.id },
+      data: { status: ConversationStatus.DECLINED },
+    });
+
+    return { success: true as const };
+  }
+
+  /** Public for gateway typing fan-out */
+  async participantIds(conversationId: string, exceptUserId?: string) {
+    const members = await this.prisma.conversationMember.findMany({
+      where: {
+        conversationId,
+        ...(exceptUserId ? { userId: { not: exceptUserId } } : {}),
+      },
+      select: { userId: true },
+    });
+    return members.map((m) => m.userId);
+  }
+
+  private async ensureDirectConversation(userId: string, username: string) {
+    const target = await this.requireActiveUser(username);
+    if (target.id === userId) {
+      throw new BadRequestException('You cannot message yourself');
+    }
+    await this.assertNotBlocked(userId, target.id);
+
+    const { low, high } = orderedPair(userId, target.id);
+    let conversation = await this.prisma.conversation.findUnique({
+      where: { userLowId_userHighId: { userLowId: low, userHighId: high } },
+    });
+
+    if (!conversation) {
+      const mode = await this.resolveStartMode(userId, target.id);
+      conversation = await this.prisma.conversation.create({
+        data: {
+          kind: ConversationKind.DIRECT,
+          userLowId: low,
+          userHighId: high,
+          status: mode.status,
+          requesterId: mode.requesterId,
+          members: {
+            create: [
+              { userId: low, role: ConversationRole.MEMBER },
+              { userId: high, role: ConversationRole.MEMBER },
+            ],
+          },
+        },
+      });
+    } else if (conversation.status === ConversationStatus.DECLINED) {
+      const mode = await this.resolveStartMode(userId, target.id);
+      conversation = await this.prisma.conversation.update({
+        where: { id: conversation.id },
+        data: {
+          status: mode.status,
+          requesterId: mode.requesterId,
+        },
+      });
+      await this.ensureMembers(conversation.id, [low, high]);
+    } else if (conversation.status === ConversationStatus.REQUESTED) {
+      if (conversation.requesterId !== userId) {
+        throw new ForbiddenException(
+          'Accept the message request before replying',
+        );
+      }
+    } else {
+      await this.ensureMembers(conversation.id, [low, high]);
+    }
+
+    return conversation;
+  }
+
+  private async ensureMembers(conversationId: string, userIds: string[]) {
+    for (const userId of userIds) {
+      await this.prisma.conversationMember.upsert({
+        where: {
+          conversationId_userId: { conversationId, userId },
+        },
+        create: {
+          conversationId,
+          userId,
+          role: ConversationRole.MEMBER,
+        },
+        update: {},
+      });
+    }
+  }
+
+  private async appendMessage(
+    userId: string,
+    conversationId: string,
+    input: AppendMessageInput,
+  ) {
+    const type = input.type ?? MessageType.TEXT;
+    const text = input.text?.trim() || null;
+    const mediaUrl = input.mediaUrl?.trim() || null;
+    const sharedPostId = input.sharedPostId || null;
+    const durationMs =
+      typeof input.durationMs === 'number' && input.durationMs > 0
+        ? Math.round(input.durationMs)
+        : null;
+
+    if (type === MessageType.TEXT && !text) {
+      throw new BadRequestException('Message cannot be empty');
+    }
+    if (type === MessageType.POST_SHARE && !sharedPostId) {
+      throw new BadRequestException('sharedPostId required');
+    }
+    if (
+      (type === MessageType.VOICE ||
+        type === MessageType.GIF ||
+        type === MessageType.IMAGE) &&
+      !mediaUrl
+    ) {
+      throw new BadRequestException('mediaUrl required');
+    }
+
+    const message = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.message.create({
+        data: {
+          conversationId,
+          senderId: userId,
+          type,
+          text,
+          mediaUrl,
+          durationMs,
+          sharedPostId,
+        },
+        select: messageSelect,
+      });
+
+      const conv = await tx.conversation.findUniqueOrThrow({
+        where: { id: conversationId },
+      });
+
+      const updateData: {
+        lastMessageAt: Date;
+        userLowLastReadAt?: Date;
+        userHighLastReadAt?: Date;
+      } = { lastMessageAt: created.createdAt };
+
+      if (conv.kind === ConversationKind.DIRECT) {
+        if (conv.userLowId === userId) {
+          updateData.userLowLastReadAt = created.createdAt;
+        } else if (conv.userHighId === userId) {
+          updateData.userHighLastReadAt = created.createdAt;
+        }
+      }
+
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: updateData,
+      });
+
+      await tx.conversationMember.updateMany({
+        where: { conversationId, userId },
+        data: { lastReadAt: created.createdAt },
+      });
+
+      return { created, conv };
+    });
+
+    const participants = await this.participantIds(conversationId);
+    const dto = this.toMessageDto(message.created, userId);
+    this.realtime.emitNewMessage(participants, {
+      conversationId,
+      message: {
+        id: dto.id,
+        type: dto.type,
+        text: dto.text,
+        mediaUrl: dto.mediaUrl,
+        durationMs: dto.durationMs,
+        sharedPostId: dto.sharedPostId,
+        sharedPost: dto.sharedPost,
+        createdAt: dto.createdAt,
+        senderId: dto.senderId,
+        sender: dto.sender!,
+      },
+    });
+
+    const recipients = participants.filter((id) => id !== userId);
+    for (const recipientId of recipients) {
+      const recipientUnread = await this.unreadConversationCount(recipientId);
+      this.realtime.emitInboxPing([recipientId], conversationId, {
+        unreadConversationCount: recipientUnread.count,
+      });
+    }
+    this.realtime.emitInboxPing([userId], conversationId);
+
+    return { ...dto, conversationId };
+  }
+
+  private toMessageDto(
+    m: {
+      id: string;
+      type: MessageType;
+      text: string | null;
+      mediaUrl: string | null;
+      durationMs: number | null;
+      sharedPostId: string | null;
+      createdAt: Date;
+      senderId: string;
+      sender: {
+        id: string;
+        username: string;
+        fullName: string | null;
+        avatarUrl: string | null;
+      };
+      sharedPost: {
+        id: string;
+        imageUrl: string;
+        mediaType?: string;
+        caption: string | null;
+        user: {
+          id: string;
+          username: string;
+          fullName: string | null;
+          avatarUrl: string | null;
+        };
+      } | null;
+    },
+    viewerId: string,
+  ) {
+    return {
+      id: m.id,
+      type: m.type,
+      text: m.text,
+      mediaUrl: m.mediaUrl,
+      durationMs: m.durationMs,
+      sharedPostId: m.sharedPostId,
+      sharedPost: m.sharedPost
+        ? {
+            id: m.sharedPost.id,
+            imageUrl: m.sharedPost.imageUrl,
+            mediaType: m.sharedPost.mediaType ?? 'IMAGE',
+            caption: m.sharedPost.caption,
+            author: m.sharedPost.user,
+          }
+        : null,
+      createdAt: m.createdAt,
+      senderId: m.senderId,
+      sender: m.sender,
+      isOwn: m.senderId === viewerId,
+    };
+  }
+
+  private previewText(m: {
+    type: MessageType;
+    text: string | null;
+    mediaUrl: string | null;
+  }) {
+    if (m.text?.trim()) return m.text;
+    switch (m.type) {
+      case MessageType.POST_SHARE:
+        return 'Shared a post';
+      case MessageType.VOICE:
+        return 'Voice message';
+      case MessageType.GIF:
+        return 'GIF';
+      case MessageType.IMAGE:
+        return 'Photo';
+      default:
+        return '';
+    }
+  }
+
+  private async resolveStartMode(senderId: string, recipientId: string) {
+    const [senderFollows, recipientFollows, settings, restricted] =
+      await Promise.all([
+        this.prisma.follow.findUnique({
+          where: {
+            followerId_followingId: {
+              followerId: senderId,
+              followingId: recipientId,
+            },
+          },
+        }),
+        this.prisma.follow.findUnique({
+          where: {
+            followerId_followingId: {
+              followerId: recipientId,
+              followingId: senderId,
+            },
+          },
+        }),
+        this.prisma.userSettings.findUnique({
+          where: { userId: recipientId },
+        }),
+        this.prisma.restrictedUser.findUnique({
+          where: {
+            ownerId_restrictedId: {
+              ownerId: recipientId,
+              restrictedId: senderId,
+            },
+          },
+        }),
+      ]);
+
+    if (restricted) {
+      return {
+        status: ConversationStatus.REQUESTED,
+        requesterId: senderId as string | null,
+      };
+    }
+
+    if (senderFollows || recipientFollows) {
+      return {
+        status: ConversationStatus.ACCEPTED,
+        requesterId: null as string | null,
+      };
+    }
+
+    const allow =
+      settings?.allowMessageRequestsFrom ?? AudienceOption.EVERYONE;
+
+    if (allow === AudienceOption.OFF) {
+      throw new ForbiddenException(
+        'This user is not accepting message requests',
+      );
+    }
+
+    if (allow === AudienceOption.FOLLOWERS) {
+      throw new ForbiddenException('Only followers can message this user');
+    }
+
+    if (allow === AudienceOption.FOLLOWING) {
+      throw new ForbiddenException(
+        'Only people this user follows can message them',
+      );
+    }
+
+    return {
+      status: ConversationStatus.REQUESTED,
+      requesterId: senderId,
+    };
+  }
+
+  private async countUnread(
+    userId: string,
+    c: {
+      id: string;
+      kind: ConversationKind;
+      userLowId: string | null;
+      userHighId: string | null;
+      userLowLastReadAt: Date | null;
+      userHighLastReadAt: Date | null;
+      members?: { lastReadAt: Date | null }[];
+    },
+  ) {
+    let myLastRead: Date | null = null;
+    if (c.kind === ConversationKind.GROUP) {
+      myLastRead = c.members?.[0]?.lastReadAt ?? null;
+      if (myLastRead === undefined || c.members === undefined) {
+        const row = await this.prisma.conversationMember.findUnique({
+          where: {
+            conversationId_userId: { conversationId: c.id, userId },
+          },
+          select: { lastReadAt: true },
+        });
+        myLastRead = row?.lastReadAt ?? null;
+      }
+    } else {
+      myLastRead =
+        c.userLowId === userId ? c.userLowLastReadAt : c.userHighLastReadAt;
+    }
+
+    return this.prisma.message.count({
+      where: {
+        conversationId: c.id,
+        senderId: { not: userId },
+        ...(myLastRead ? { createdAt: { gt: myLastRead } } : {}),
+      },
+    });
+  }
+
+  private async toThreadSummary(
+    c: Conversation & {
+      userLow: {
+        id: string;
+        username: string;
+        fullName: string | null;
+        avatarUrl: string | null;
+      } | null;
+      userHigh: {
+        id: string;
+        username: string;
+        fullName: string | null;
+        avatarUrl: string | null;
+      } | null;
+      members?: {
+        user: {
+          id: string;
+          username: string;
+          fullName: string | null;
+          avatarUrl: string | null;
+        };
+      }[];
+      messages: {
+        id: string;
+        type: MessageType;
+        text: string | null;
+        mediaUrl: string | null;
+        createdAt: Date;
+        senderId: string;
+      }[];
+    },
+    userId: string,
+  ) {
+    const last = c.messages[0] ?? null;
+    const unreadCount = await this.countUnread(userId, {
+      ...c,
+      members: undefined,
+    });
+
+    const otherUser =
+      c.kind === ConversationKind.DIRECT
+        ? c.userLowId === userId
+          ? c.userHigh
+          : c.userLow
+        : null;
+
+    return {
+      id: c.id,
+      kind: c.kind,
+      title: c.title,
+      status: c.status,
+      otherUser,
+      members: (c.members ?? []).map((m) => m.user),
+      lastMessage: last
+        ? {
+            id: last.id,
+            type: last.type,
+            text: this.previewText(last),
+            createdAt: last.createdAt,
+            senderId: last.senderId,
+            isOwn: last.senderId === userId,
+          }
+        : null,
+      unread: unreadCount > 0,
+      unreadCount,
+      updatedAt: c.lastMessageAt ?? c.updatedAt,
+    };
+  }
+
+  private async markRead(userId: string, conversation: Conversation) {
+    if (conversation.kind === ConversationKind.GROUP) {
+      await this.prisma.conversationMember.updateMany({
+        where: { conversationId: conversation.id, userId },
+        data: { lastReadAt: new Date() },
+      });
+      return;
+    }
+    const isLow = conversation.userLowId === userId;
+    await this.prisma.conversation.update({
+      where: { id: conversation.id },
+      data: isLow
+        ? { userLowLastReadAt: new Date() }
+        : { userHighLastReadAt: new Date() },
+    });
+    await this.prisma.conversationMember.updateMany({
+      where: { conversationId: conversation.id, userId },
+      data: { lastReadAt: new Date() },
+    });
+  }
+
+  private async requireParticipant(userId: string, conversationId: string) {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+    });
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found');
+    }
+    const member = await this.prisma.conversationMember.findUnique({
+      where: {
+        conversationId_userId: { conversationId, userId },
+      },
+    });
+    if (member) return conversation;
+
+    // Legacy fallback for DIRECT before backfill
+    if (
+      conversation.kind === ConversationKind.DIRECT &&
+      (conversation.userLowId === userId || conversation.userHighId === userId)
+    ) {
+      await this.ensureMembers(conversationId, [
+        conversation.userLowId!,
+        conversation.userHighId!,
+      ]);
+      return conversation;
+    }
+
+    throw new NotFoundException('Conversation not found');
+  }
+
+  private async requireActiveUser(username: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { username: username.toLowerCase() },
+    });
+    if (!user || user.status !== UserStatus.ACTIVE) {
+      throw new NotFoundException('User not found');
+    }
+    return user;
+  }
+
+  private async assertNotBlocked(a: string, b: string) {
+    const blocked = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: a, blockedId: b },
+          { blockerId: b, blockedId: a },
+        ],
+      },
+    });
+    if (blocked) {
+      throw new ForbiddenException('You cannot message this user');
+    }
+  }
+}
+
+function orderedPair(a: string, b: string) {
+  return a < b ? { low: a, high: b } : { low: b, high: a };
+}

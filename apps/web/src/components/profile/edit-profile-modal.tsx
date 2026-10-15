@@ -6,6 +6,7 @@ import type { PublicProfile } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
+import { AvatarUploader } from "./avatar-uploader";
 import { Modal } from "./modal";
 
 export function EditProfileModal({
@@ -23,7 +24,7 @@ export function EditProfileModal({
   const [username, setUsername] = useState(profile.username);
   const [fullName, setFullName] = useState(profile.fullName ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
-  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? "");
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -32,7 +33,7 @@ export function EditProfileModal({
     setUsername(profile.username);
     setFullName(profile.fullName ?? "");
     setBio(profile.bio ?? "");
-    setAvatarUrl(profile.avatarUrl ?? "");
+    setAvatarUrl(profile.avatarUrl ?? null);
     setError(null);
   }, [open, profile]);
 
@@ -45,7 +46,6 @@ export function EditProfileModal({
         username: username.trim(),
         fullName: fullName.trim(),
         bio: bio.trim(),
-        avatarUrl: avatarUrl.trim() || null,
       });
       await refreshUser();
       onSaved(updated.username);
@@ -59,7 +59,17 @@ export function EditProfileModal({
 
   return (
     <Modal open={open} title="Edit profile" onClose={onClose}>
-      <form onSubmit={onSubmit} className="space-y-4 px-5 py-5">
+      <form onSubmit={onSubmit} className="space-y-5 px-5 py-5">
+        <AvatarUploader
+          name={fullName || username}
+          avatarUrl={avatarUrl}
+          size="lg"
+          compact
+          onChanged={(next) => {
+            setAvatarUrl(next);
+            onSaved(username);
+          }}
+        />
         <Field label="Username">
           <Input
             value={username}
@@ -84,19 +94,7 @@ export function EditProfileModal({
             maxLength={150}
           />
         </Field>
-        <Field
-          label="Avatar URL"
-          hint="Paste an image URL (upload comes later)"
-        >
-          <Input
-            value={avatarUrl}
-            onChange={(e) => setAvatarUrl(e.target.value)}
-            type="url"
-            placeholder="https://"
-            maxLength={500}
-          />
-        </Field>
-        {error ? <p className="text-sm text-[#ed4956]">{error}</p> : null}
+        {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel

@@ -8,12 +8,15 @@ export function Modal({
   onClose,
   children,
   wide,
+  size = "md",
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** @deprecated prefer size="lg" */
   wide?: boolean;
+  size?: "md" | "lg" | "xl";
 }) {
   useEffect(() => {
     if (!open) return;
@@ -21,20 +24,21 @@ export function Modal({
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      document.body.style.overflow = prev;
     };
   }, [open, onClose]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
       <button
         type="button"
-        className="absolute inset-0 bg-black/55"
+        className="absolute inset-0 bg-[rgba(32,33,36,0.55)] z-fade backdrop-blur-[2px]"
         aria-label="Close"
         onClick={onClose}
       />
@@ -43,24 +47,28 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={[
-          "relative z-10 max-h-[min(90dvh,720px)] w-full overflow-hidden rounded-xl border border-[var(--ig-border)] bg-white shadow-xl",
-          wide ? "max-w-lg" : "max-w-md",
+          "relative z-10 flex max-h-[min(94dvh,820px)] w-full flex-col overflow-hidden rounded-t-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-enter sm:rounded-[var(--z-radius)]",
+          size === "xl" || wide
+            ? "sm:max-w-3xl"
+            : size === "lg"
+              ? "sm:max-w-xl"
+              : "sm:max-w-md",
         ].join(" ")}
       >
-        <div className="flex items-center justify-between border-b border-[var(--ig-border)] px-4 py-3">
-          <h2 className="text-base font-semibold">{title}</h2>
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--z-border)] px-4 sm:px-5">
+          <h2 className="font-display text-base font-semibold tracking-[-0.02em]">
+            {title}
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md px-2 py-1 text-xl leading-none text-[var(--ig-muted)] hover:bg-[var(--ig-row-hover)]"
+            className="z-icon-btn !h-9 !w-9 text-xl leading-none"
             aria-label="Close dialog"
           >
             ×
           </button>
         </div>
-        <div className="max-h-[calc(min(90dvh,720px)-52px)] overflow-y-auto">
-          {children}
-        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

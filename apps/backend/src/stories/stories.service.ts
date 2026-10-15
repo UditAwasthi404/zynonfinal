@@ -1,0 +1,262 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { MediaKind, UserStatus } from '@prisma/client';
+import { saveUserMedia } from '../common/media-upload.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+const authorSelect = {
+  id: true,
+  username: true,
+  fullName: true,
+  avatarUrl: true,
+} as const;
+
+const MAX_IMAGE = 8 * 1024 * 1024;
+const MAX_VIDEO = 50 * 1024 * 1024;
+const STORY_TTL_MS = 24 * 60 * 60 * 1000;
+
+@Injectable()
+export class StoriesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(
+    userId: string,
+    opts: {
+      file?: Express.Multer.File;
+      caption?: string;
+      closeFriendsOnly?: boolean;
+    },
+  ) {
+    const saved = await saveUserMedia({
+      userId,
+      bucket: 'stories',
+      file: opts.file,
+      maxImageBytes: MAX_IMAGE,
+      maxVideoBytes: MAX_VIDEO,
+    });
+    const story = await this.prisma.story.create({
+      data: {
+        userId,
+        imageUrl: saved.path,
+        mediaType: saved.mediaType,
+        caption: opts.caption?.trim() || null,
+        closeFriendsOnly: Boolean(opts.closeFriendsOnly),
+        expiresAt: new Date(Date.now() + STORY_TTL_MS),
+      },
+      include: { user: { select: authorSelect } },
+    });
+    return this.toStoryDto(story, userId, false);
+  }
+
+  /** Tray: self + following with active stories (respect mute/block/CF) */
+  async tray(viewerId: string) {
+    const now = new Date();
+    const [following, muted, blocked, closeFriendOf] = await Promise.all([
+      this.prisma.follow.findMany({
+        where: { followerId: viewerId },
+        select: { followingId: true },
+      }),
+      this.prisma.mutedUser.findMany({
+        where: { muterId: viewerId, muteStories: true },
+        select: { mutedId: true },
+      }),
+      this.prisma.block.findMany({
+        where: {
+          OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
+        },
+        select: { blockerId: true, blockedId: true },
+      }),
+      this.prisma.closeFriend.findMany({
+        where: { friendId: viewerId },
+        select: { ownerId: true },
+      }),
+    ]);
+
+    const mutedIds = new Set(muted.map((m) => m.mutedId));
+    const blockedIds = new Set<string>();
+    for (const row of blocked) {
+      blockedIds.add(
+        row.blockerId === viewerId ? row.blockedId : row.blockerId,
+      );
+    }
+    const cfOwners = new Set(closeFriendOf.map((c) => c.ownerId));
+
+    const authorIds = [
+      viewerId,
+      ...following
+        .map((f) => f.followingId)
+        .filter((id) => !mutedIds.has(id) && !blockedIds.has(id)),
+    ];
+
+    const stories = await this.prisma.story.findMany({
+      where: {
+        userId: { in: authorIds },
+        expiresAt: { gt: now },
+      },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        user: { select: authorSelect },
+        views: {
+          where: { viewerId },
+          select: { id: true },
+        },
+      },
+    });
+
+    const visible = stories.filter((s) => {
+      if (s.userId === viewerId) return true;
+      if (s.closeFriendsOnly && !cfOwners.has(s.userId)) return false;
+      return true;
+    });
+
+    // Group by user, preserve following order with self first
+    const byUser = new Map<
+      string,
+      {
+        user: (typeof visible)[0]['user'];
+        items: ReturnType<StoriesService['toStoryDto']>[];
+        hasUnseen: boolean;
+      }
+    >();
+
+    for (const s of visible) {
+      const dto = this.toStoryDto(s, viewerId, s.views.length > 0);
+      const bucket = byUser.get(s.userId);
+      if (!bucket) {
+        byUser.set(s.userId, {
+          user: s.user,
+          items: [dto],
+          hasUnseen: !dto.seen,
+        });
+      } else {
+        bucket.items.push(dto);
+        if (!dto.seen) bucket.hasUnseen = true;
+      }
+    }
+
+    const orderedIds = [
+      viewerId,
+      ...authorIds.filter((id) => id !== viewerId),
+    ];
+    return orderedIds
+      .filter((id) => byUser.has(id))
+      .map((id) => byUser.get(id)!);
+  }
+
+  async markViewed(viewerId: string, storyId: string) {
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+    });
+    if (!story || story.expiresAt <= new Date()) {
+      throw new NotFoundException('Story not found');
+    }
+    await this.assertCanView(viewerId, story);
+
+    await this.prisma.storyView.upsert({
+      where: { storyId_viewerId: { storyId, viewerId } },
+      create: { storyId, viewerId },
+      update: { viewedAt: new Date() },
+    });
+    return { success: true as const };
+  }
+
+  async remove(userId: string, storyId: string) {
+    const story = await this.prisma.story.findFirst({
+      where: { id: storyId, userId },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.prisma.story.delete({ where: { id: storyId } });
+    return { success: true as const };
+  }
+
+  private async assertCanView(
+    viewerId: string,
+    story: { userId: string; closeFriendsOnly: boolean },
+  ) {
+    if (story.userId === viewerId) return;
+
+    const blocked = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: viewerId, blockedId: story.userId },
+          { blockerId: story.userId, blockedId: viewerId },
+        ],
+      },
+    });
+    if (blocked) throw new NotFoundException('Story not found');
+
+    if (story.closeFriendsOnly) {
+      const cf = await this.prisma.closeFriend.findUnique({
+        where: {
+          ownerId_friendId: {
+            ownerId: story.userId,
+            friendId: viewerId,
+          },
+        },
+      });
+      if (!cf) throw new ForbiddenException('This story is for Close Friends');
+    }
+
+    const author = await this.prisma.user.findUnique({
+      where: { id: story.userId },
+    });
+    if (!author || author.status !== UserStatus.ACTIVE) {
+      throw new NotFoundException('Story not found');
+    }
+    if (author.isPrivate) {
+      const follow = await this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: story.userId,
+          },
+        },
+      });
+      if (!follow) throw new ForbiddenException('This account is private');
+    }
+  }
+
+  private toStoryDto(
+    s: {
+      id: string;
+      imageUrl: string;
+      mediaType?: MediaKind;
+      caption: string | null;
+      closeFriendsOnly: boolean;
+      expiresAt: Date;
+      createdAt: Date;
+      userId: string;
+      user: {
+        id: string;
+        username: string;
+        fullName: string | null;
+        avatarUrl: string | null;
+      };
+    },
+    viewerId: string,
+    seen: boolean,
+  ) {
+    const mediaType =
+      s.mediaType === MediaKind.VIDEO || s.mediaType === MediaKind.IMAGE
+        ? s.mediaType
+        : /\.(mp4|webm|mov|m4v)(\?|$)/i.test(s.imageUrl)
+          ? MediaKind.VIDEO
+          : MediaKind.IMAGE;
+
+    return {
+      id: s.id,
+      imageUrl: s.imageUrl,
+      mediaType,
+      caption: s.caption,
+      closeFriendsOnly: s.closeFriendsOnly,
+      expiresAt: s.expiresAt,
+      createdAt: s.createdAt,
+      user: s.user,
+      seen,
+      isOwn: s.userId === viewerId,
+    };
+  }
+}

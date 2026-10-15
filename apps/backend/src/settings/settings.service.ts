@@ -6,9 +6,11 @@ import {
 import {
   AudienceOption,
   FollowRequestStatus,
+  NotificationType,
   UserStatus,
   type Prisma,
 } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { UpdateSettingsDto } from './dto/update-settings.dto.js';
 
@@ -29,7 +31,10 @@ const audienceDefaults = {
 
 @Injectable()
 export class SettingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async ensureSettings(userId: string) {
     return this.prisma.userSettings.upsert({
@@ -199,6 +204,13 @@ export class SettingsService {
         data: { status: FollowRequestStatus.ACCEPTED },
       }),
     ]);
+
+    void this.notifications.create({
+      recipientId: req.requesterId,
+      actorId: userId,
+      type: NotificationType.FOLLOW_ACCEPT,
+    });
+
     return { success: true as const };
   }
 

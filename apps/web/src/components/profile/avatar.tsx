@@ -1,3 +1,5 @@
+import { mediaUrl } from "@/lib/media-url";
+
 type AvatarProps = {
   src: string | null | undefined;
   name: string;
@@ -14,15 +16,16 @@ const sizes = {
 
 export function Avatar({ src, name, size = "md", className = "" }: AvatarProps) {
   const initial = (name.trim()[0] || "?").toUpperCase();
+  const resolved = mediaUrl(src);
 
-  if (src) {
+  if (resolved) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={src}
+        src={resolved}
         alt={name}
         className={[
-          "shrink-0 rounded-full object-cover bg-[var(--ig-row-hover)]",
+          "shrink-0 rounded-full object-cover bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]",
           sizes[size],
           className,
         ].join(" ")}
@@ -33,7 +36,7 @@ export function Avatar({ src, name, size = "md", className = "" }: AvatarProps) 
   return (
     <div
       className={[
-        "flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#f09433] via-[#e6683c] to-[#bc1888] font-semibold text-white",
+        "flex shrink-0 items-center justify-center rounded-full bg-[var(--z-accent-soft)] font-semibold text-[var(--z-accent)] ring-1 ring-[var(--z-border)]",
         sizes[size],
         className,
       ].join(" ")}

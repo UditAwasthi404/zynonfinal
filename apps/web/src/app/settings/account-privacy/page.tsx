@@ -18,7 +18,7 @@ export default function AccountPrivacyPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Account privacy">
-        <p className="text-sm text-[var(--ig-muted)]">Loading…</p>
+        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
       </SettingsPage>
     );
   }
@@ -50,17 +50,17 @@ export default function AccountPrivacyPage() {
         />
       </SettingsCard>
 
-      {error ? <p className="mt-3 text-sm text-[#ed4956]">{error}</p> : null}
+      {error ? <p className="mt-3 text-sm text-[var(--z-danger)]">{error}</p> : null}
 
-      <div className="mt-6 space-y-3 text-sm text-[var(--ig-muted)]">
-        <p className="font-semibold text-[var(--ig-text)]">What this means</p>
+      <div className="mt-6 space-y-3 text-sm text-[var(--z-muted)]">
+        <p className="font-semibold text-[var(--z-text)]">What this means</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <strong className="text-[var(--ig-text)]">Public:</strong> Anyone
+            <strong className="text-[var(--z-text)]">Public:</strong> Anyone
             can follow you and see your posts, followers, and following lists.
           </li>
           <li>
-            <strong className="text-[var(--ig-text)]">Private:</strong> You
+            <strong className="text-[var(--z-text)]">Private:</strong> You
             approve followers. Only they can see your posts and lists.
           </li>
           <li>
@@ -83,11 +83,11 @@ export default function AccountPrivacyPage() {
               setConfirmPublic(false);
             }}
           />
-          <div className="relative z-10 w-full max-w-sm rounded-xl border border-[var(--ig-border)] bg-white p-5 shadow-xl">
+          <div className="relative z-10 w-full max-w-sm rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-xl">
             <h2 className="text-lg font-bold">
               {confirmPrivate ? "Switch to private?" : "Switch to public?"}
             </h2>
-            <p className="mt-2 text-sm text-[var(--ig-muted)]">
+            <p className="mt-2 text-sm text-[var(--z-muted)]">
               {confirmPrivate
                 ? "Only people you approve will see your photos and videos. Existing followers won't be affected."
                 : "Anyone will be able to see your photos and videos. Pending follow requests will be accepted."}

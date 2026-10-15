@@ -1,30 +1,252 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { UserStatus } from '@prisma/client';
+import {
+  AudienceOption,
+  MediaKind,
+  NotificationType,
+  UserStatus,
+} from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { CreateCommentDto } from './dto/create-comment.dto.js';
 import type { CreatePostDto } from './dto/create-post.dto.js';
+
+const authorSelect = {
+  id: true,
+  username: true,
+  fullName: true,
+  avatarUrl: true,
+} as const;
+
+type Author = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+};
+
+type PostRow = {
+  id: string;
+  imageUrl: string;
+  mediaType?: MediaKind;
+  caption: string | null;
+  createdAt: Date;
+  userId?: string;
+  archivedAt?: Date | null;
+  user: Author;
+};
+
+function inferMediaType(
+  imageUrl: string,
+  mediaType?: MediaKind | null,
+): MediaKind {
+  if (mediaType === MediaKind.VIDEO || mediaType === MediaKind.IMAGE) {
+    return mediaType;
+  }
+  return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(imageUrl)
+    ? MediaKind.VIDEO
+    : MediaKind.IMAGE;
+}
 
 @Injectable()
 export class PostsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async create(userId: string, dto: CreatePostDto) {
-    return this.prisma.post.create({
+    // Keep /uploads/ paths relative so any host can resolve them
+    const imageUrl = dto.imageUrl.trim();
+    const mediaType = inferMediaType(imageUrl, dto.mediaType ?? null);
+
+    const post = await this.prisma.post.create({
       data: {
         userId,
-        imageUrl: dto.imageUrl.trim(),
+        imageUrl,
+        mediaType,
         caption: dto.caption?.trim() || null,
       },
       select: {
         id: true,
         imageUrl: true,
+        mediaType: true,
         caption: true,
         createdAt: true,
+        userId: true,
+        archivedAt: true,
+        user: { select: authorSelect },
       },
     });
+    const [enriched] = await this.enrichPosts(userId, [post]);
+    return enriched;
+  }
+
+  /**
+   * Home feed: own posts + posts from accounts you follow.
+   * Excludes blocked users and muted accounts (mutePosts).
+   */
+  async feed(viewerId: string, opts?: { cursor?: string; limit?: number }) {
+    const limit = opts?.limit ?? 20;
+
+    const [following, muted, blocked] = await Promise.all([
+      this.prisma.follow.findMany({
+        where: { followerId: viewerId },
+        select: { followingId: true },
+      }),
+      this.prisma.mutedUser.findMany({
+        where: { muterId: viewerId, mutePosts: true },
+        select: { mutedId: true },
+      }),
+      this.prisma.block.findMany({
+        where: {
+          OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
+        },
+        select: { blockerId: true, blockedId: true },
+      }),
+    ]);
+
+    const mutedIds = new Set(muted.map((m) => m.mutedId));
+    const blockedIds = new Set<string>();
+    for (const row of blocked) {
+      blockedIds.add(
+        row.blockerId === viewerId ? row.blockedId : row.blockerId,
+      );
+    }
+
+    const authorIds = [
+      viewerId,
+      ...following
+        .map((f) => f.followingId)
+        .filter((id) => !mutedIds.has(id) && !blockedIds.has(id)),
+    ];
+
+    const cursorPost = opts?.cursor
+      ? await this.prisma.post.findUnique({
+          where: { id: opts.cursor },
+          select: { id: true, createdAt: true },
+        })
+      : null;
+
+    const rows = await this.prisma.post.findMany({
+      where: {
+        userId: { in: authorIds },
+        archivedAt: null,
+        user: { status: UserStatus.ACTIVE },
+        ...(cursorPost
+          ? {
+              OR: [
+                { createdAt: { lt: cursorPost.createdAt } },
+                {
+                  createdAt: cursorPost.createdAt,
+                  id: { lt: cursorPost.id },
+                },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      select: {
+        id: true,
+        imageUrl: true,
+        mediaType: true,
+        caption: true,
+        createdAt: true,
+        userId: true,
+        archivedAt: true,
+        user: { select: authorSelect },
+      },
+    });
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const items = await this.enrichPosts(viewerId, page);
+
+    return {
+      items,
+      nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
+    };
+  }
+
+  /**
+   * Explore: recent posts from public accounts (not muted/blocked).
+   */
+  async explore(viewerId: string, opts?: { cursor?: string; limit?: number }) {
+    const limit = opts?.limit ?? 20;
+
+    const [muted, blocked] = await Promise.all([
+      this.prisma.mutedUser.findMany({
+        where: { muterId: viewerId, mutePosts: true },
+        select: { mutedId: true },
+      }),
+      this.prisma.block.findMany({
+        where: {
+          OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
+        },
+        select: { blockerId: true, blockedId: true },
+      }),
+    ]);
+
+    const excluded = new Set<string>([viewerId]);
+    for (const m of muted) excluded.add(m.mutedId);
+    for (const row of blocked) {
+      excluded.add(
+        row.blockerId === viewerId ? row.blockedId : row.blockerId,
+      );
+    }
+
+    const cursorPost = opts?.cursor
+      ? await this.prisma.post.findUnique({
+          where: { id: opts.cursor },
+          select: { id: true, createdAt: true },
+        })
+      : null;
+
+    const rows = await this.prisma.post.findMany({
+      where: {
+        archivedAt: null,
+        userId: { notIn: [...excluded] },
+        user: {
+          status: UserStatus.ACTIVE,
+          isPrivate: false,
+        },
+        ...(cursorPost
+          ? {
+              OR: [
+                { createdAt: { lt: cursorPost.createdAt } },
+                {
+                  createdAt: cursorPost.createdAt,
+                  id: { lt: cursorPost.id },
+                },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      select: {
+        id: true,
+        imageUrl: true,
+        mediaType: true,
+        caption: true,
+        createdAt: true,
+        userId: true,
+        archivedAt: true,
+        user: { select: authorSelect },
+      },
+    });
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    return {
+      items: await this.enrichPosts(viewerId, page),
+      nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
+    };
   }
 
   async listByUsername(username: string, viewerId: string) {
@@ -64,16 +286,139 @@ export class PostsService {
       }
     }
 
-    return this.prisma.post.findMany({
-      where: { userId: user.id },
+    const rows = await this.prisma.post.findMany({
+      where: {
+        userId: user.id,
+        archivedAt: null,
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
         imageUrl: true,
+        mediaType: true,
         caption: true,
         createdAt: true,
+        userId: true,
+        archivedAt: true,
+        user: { select: authorSelect },
       },
     });
+
+    return this.enrichPosts(viewerId, rows);
+  }
+
+  async listArchived(userId: string) {
+    const rows = await this.prisma.post.findMany({
+      where: { userId, archivedAt: { not: null } },
+      orderBy: { archivedAt: 'desc' },
+      select: {
+        id: true,
+        imageUrl: true,
+        mediaType: true,
+        caption: true,
+        createdAt: true,
+        userId: true,
+        archivedAt: true,
+        user: { select: authorSelect },
+      },
+    });
+    return this.enrichPosts(userId, rows);
+  }
+
+  async listSaved(userId: string) {
+    const rows = await this.prisma.savedPost.findMany({
+      where: {
+        userId,
+        post: { archivedAt: null },
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        post: {
+          select: {
+            id: true,
+            imageUrl: true,
+            mediaType: true,
+            caption: true,
+            createdAt: true,
+            userId: true,
+            archivedAt: true,
+            user: { select: authorSelect },
+          },
+        },
+      },
+    });
+
+    const posts = rows.map((r) => r.post);
+    // Filter posts the viewer can still see
+    const visible: typeof posts = [];
+    for (const p of posts) {
+      try {
+        await this.requireVisiblePost(userId, p.id);
+        visible.push(p);
+      } catch {
+        // skip inaccessible
+      }
+    }
+    return this.enrichPosts(userId, visible);
+  }
+
+  async savePost(userId: string, postId: string) {
+    await this.requireVisiblePost(userId, postId);
+    await this.prisma.savedPost.upsert({
+      where: { userId_postId: { userId, postId } },
+      create: { userId, postId },
+      update: {},
+    });
+    return { saved: true as const };
+  }
+
+  async unsavePost(userId: string, postId: string) {
+    await this.prisma.savedPost.deleteMany({ where: { userId, postId } });
+    return { saved: false as const };
+  }
+
+  async archivePost(userId: string, postId: string) {
+    const post = await this.prisma.post.findFirst({
+      where: { id: postId, userId },
+    });
+    if (!post) throw new NotFoundException('Post not found');
+    await this.prisma.post.update({
+      where: { id: postId },
+      data: { archivedAt: new Date() },
+    });
+    return { archived: true as const };
+  }
+
+  async unarchivePost(userId: string, postId: string) {
+    const post = await this.prisma.post.findFirst({
+      where: { id: postId, userId },
+    });
+    if (!post) throw new NotFoundException('Post not found');
+    await this.prisma.post.update({
+      where: { id: postId },
+      data: { archivedAt: null },
+    });
+    return { archived: false as const };
+  }
+
+  async getById(viewerId: string, postId: string) {
+    const post = await this.requireVisiblePost(viewerId, postId);
+    const [enriched] = await this.enrichPosts(viewerId, [
+      {
+        id: post.id,
+        imageUrl: post.imageUrl,
+        caption: post.caption,
+        createdAt: post.createdAt,
+        userId: post.userId,
+        user: {
+          id: post.user.id,
+          username: post.user.username,
+          fullName: post.user.fullName,
+          avatarUrl: post.user.avatarUrl,
+        },
+      },
+    ]);
+    return enriched;
   }
 
   async remove(userId: string, postId: string) {
@@ -83,5 +428,332 @@ export class PostsService {
     if (!post) throw new NotFoundException('Post not found');
     await this.prisma.post.delete({ where: { id: postId } });
     return { success: true as const };
+  }
+
+  async like(viewerId: string, postId: string) {
+    const post = await this.requireVisiblePost(viewerId, postId);
+    const existing = await this.prisma.like.findUnique({
+      where: { userId_postId: { userId: viewerId, postId } },
+    });
+    if (!existing) {
+      await this.prisma.like.create({
+        data: { userId: viewerId, postId },
+      });
+      void this.notifications.create({
+        recipientId: post.userId,
+        actorId: viewerId,
+        type: NotificationType.LIKE,
+        postId,
+      });
+    }
+    const likesCount = await this.prisma.like.count({ where: { postId } });
+    return { liked: true as const, likesCount };
+  }
+
+  async unlike(viewerId: string, postId: string) {
+    await this.requireVisiblePost(viewerId, postId);
+    await this.prisma.like.deleteMany({
+      where: { userId: viewerId, postId },
+    });
+    const likesCount = await this.prisma.like.count({ where: { postId } });
+    return { liked: false as const, likesCount };
+  }
+
+  async listComments(viewerId: string, postId: string) {
+    await this.requireVisiblePost(viewerId, postId);
+    const rows = await this.prisma.comment.findMany({
+      where: { postId, parentId: null },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        text: true,
+        createdAt: true,
+        userId: true,
+        parentId: true,
+        user: { select: authorSelect },
+        replies: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            text: true,
+            createdAt: true,
+            userId: true,
+            parentId: true,
+            user: { select: authorSelect },
+          },
+        },
+      },
+    });
+    return rows.map((c) => ({
+      id: c.id,
+      text: c.text,
+      createdAt: c.createdAt,
+      parentId: c.parentId,
+      author: c.user,
+      isOwn: c.userId === viewerId,
+      replies: c.replies.map((r) => ({
+        id: r.id,
+        text: r.text,
+        createdAt: r.createdAt,
+        parentId: r.parentId,
+        author: r.user,
+        isOwn: r.userId === viewerId,
+        replies: [] as [],
+      })),
+    }));
+  }
+
+  async createComment(
+    viewerId: string,
+    postId: string,
+    dto: CreateCommentDto,
+  ) {
+    const post = await this.requireVisiblePost(viewerId, postId);
+    await this.assertCanComment(viewerId, post.userId);
+
+    const text = dto.text.trim();
+    let parentId: string | null = null;
+    let parentAuthorId: string | null = null;
+
+    if (dto.parentId) {
+      const parent = await this.prisma.comment.findFirst({
+        where: { id: dto.parentId, postId },
+        select: { id: true, parentId: true, userId: true },
+      });
+      if (!parent) throw new NotFoundException('Parent comment not found');
+      if (parent.parentId) {
+        throw new BadRequestException('Cannot reply to a reply');
+      }
+      parentId = parent.id;
+      parentAuthorId = parent.userId;
+    }
+
+    const created = await this.prisma.comment.create({
+      data: {
+        userId: viewerId,
+        postId,
+        parentId,
+        text,
+      },
+      select: {
+        id: true,
+        text: true,
+        createdAt: true,
+        parentId: true,
+        user: { select: authorSelect },
+      },
+    });
+
+    void this.notifications.create({
+      recipientId: post.userId,
+      actorId: viewerId,
+      type: NotificationType.COMMENT,
+      postId,
+      commentId: created.id,
+      preview: text,
+    });
+
+    if (parentAuthorId && parentAuthorId !== viewerId && parentAuthorId !== post.userId) {
+      void this.notifications.create({
+        recipientId: parentAuthorId,
+        actorId: viewerId,
+        type: NotificationType.COMMENT,
+        postId,
+        commentId: created.id,
+        preview: text,
+      });
+    }
+
+    return {
+      id: created.id,
+      text: created.text,
+      createdAt: created.createdAt,
+      parentId: created.parentId,
+      author: created.user,
+      isOwn: true as const,
+      replies: [] as [],
+    };
+  }
+
+  async deleteComment(viewerId: string, postId: string, commentId: string) {
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId, postId },
+      include: { post: { select: { userId: true } } },
+    });
+    if (!comment) throw new NotFoundException('Comment not found');
+
+    const canDelete =
+      comment.userId === viewerId || comment.post.userId === viewerId;
+    if (!canDelete) {
+      throw new ForbiddenException('You cannot delete this comment');
+    }
+
+    await this.prisma.comment.delete({ where: { id: commentId } });
+    return { success: true as const };
+  }
+
+  private async enrichPosts(viewerId: string, posts: PostRow[]) {
+    if (posts.length === 0) return [];
+
+    const postIds = posts.map((p) => p.id);
+    const authorIds = [...new Set(posts.map((p) => p.user.id))];
+
+    const [likeCounts, commentCounts, likedRows, savedRows, settings] =
+      await Promise.all([
+        this.prisma.like.groupBy({
+          by: ['postId'],
+          where: { postId: { in: postIds } },
+          _count: { _all: true },
+        }),
+        this.prisma.comment.groupBy({
+          by: ['postId'],
+          where: { postId: { in: postIds } },
+          _count: { _all: true },
+        }),
+        this.prisma.like.findMany({
+          where: { userId: viewerId, postId: { in: postIds } },
+          select: { postId: true },
+        }),
+        this.prisma.savedPost.findMany({
+          where: { userId: viewerId, postId: { in: postIds } },
+          select: { postId: true },
+        }),
+        this.prisma.userSettings.findMany({
+          where: { userId: { in: authorIds } },
+          select: { userId: true, hideLikeAndViewCounts: true },
+        }),
+      ]);
+
+    const likesMap = new Map(
+      likeCounts.map((r) => [r.postId, r._count._all]),
+    );
+    const commentsMap = new Map(
+      commentCounts.map((r) => [r.postId, r._count._all]),
+    );
+    const likedSet = new Set(likedRows.map((r) => r.postId));
+    const savedSet = new Set(savedRows.map((r) => r.postId));
+    const hideMap = new Map(
+      settings.map((s) => [s.userId, s.hideLikeAndViewCounts]),
+    );
+
+    return posts.map((p) => {
+      const hideCounts =
+        p.user.id !== viewerId && (hideMap.get(p.user.id) ?? false);
+      return {
+        id: p.id,
+        imageUrl: p.imageUrl,
+        mediaType: inferMediaType(p.imageUrl, p.mediaType),
+        caption: p.caption,
+        createdAt: p.createdAt,
+        author: p.user,
+        likesCount: hideCounts ? undefined : (likesMap.get(p.id) ?? 0),
+        commentsCount: commentsMap.get(p.id) ?? 0,
+        likedByViewer: likedSet.has(p.id),
+        savedByViewer: savedSet.has(p.id),
+        archived: Boolean(p.archivedAt),
+      };
+    });
+  }
+
+  private async requireVisiblePost(viewerId: string, postId: string) {
+    const post = await this.prisma.post.findUnique({
+      where: { id: postId },
+      select: {
+        id: true,
+        imageUrl: true,
+        mediaType: true,
+        caption: true,
+        createdAt: true,
+        userId: true,
+        archivedAt: true,
+        user: {
+          select: {
+            ...authorSelect,
+            status: true,
+            isPrivate: true,
+          },
+        },
+      },
+    });
+    if (!post || post.user.status !== UserStatus.ACTIVE) {
+      throw new NotFoundException('Post not found');
+    }
+
+    if (post.archivedAt && post.userId !== viewerId) {
+      throw new NotFoundException('Post not found');
+    }
+
+    const blocked = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: viewerId, blockedId: post.userId },
+          { blockerId: post.userId, blockedId: viewerId },
+        ],
+      },
+    });
+    if (blocked) throw new NotFoundException('Post not found');
+
+    if (post.user.isPrivate && post.userId !== viewerId) {
+      const follow = await this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: post.userId,
+          },
+        },
+      });
+      if (!follow) {
+        throw new ForbiddenException('This account is private');
+      }
+    }
+
+    return post;
+  }
+
+  private async assertCanComment(viewerId: string, authorId: string) {
+    if (viewerId === authorId) return;
+
+    const settings = await this.prisma.userSettings.findUnique({
+      where: { userId: authorId },
+    });
+    const allowFrom = settings?.allowCommentsFrom ?? AudienceOption.EVERYONE;
+    const limitInteractions = settings?.limitInteractions ?? false;
+
+    if (allowFrom === AudienceOption.OFF) {
+      throw new ForbiddenException('Comments are turned off on this post');
+    }
+
+    const [viewerFollowsAuthor, authorFollowsViewer] = await Promise.all([
+      this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: authorId,
+          },
+        },
+      }),
+      this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: authorId,
+            followingId: viewerId,
+          },
+        },
+      }),
+    ]);
+
+    if (limitInteractions && !authorFollowsViewer) {
+      throw new ForbiddenException('Comments are limited on this account');
+    }
+
+    if (allowFrom === AudienceOption.FOLLOWERS && !viewerFollowsAuthor) {
+      throw new ForbiddenException('Only followers can comment');
+    }
+
+    if (allowFrom === AudienceOption.FOLLOWING && !authorFollowsViewer) {
+      throw new ForbiddenException(
+        'Only people this account follows can comment',
+      );
+    }
   }
 }

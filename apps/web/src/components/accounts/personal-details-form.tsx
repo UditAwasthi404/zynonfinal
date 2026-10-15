@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
+import { AvatarUploader } from "@/components/profile/avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 
@@ -11,7 +12,7 @@ export function PersonalDetailsForm() {
   const [username, setUsername] = useState(user?.username ?? "");
   const [fullName, setFullName] = useState(user?.fullName ?? "");
   const [bio, setBio] = useState(user?.bio ?? "");
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? "");
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -28,7 +29,6 @@ export function PersonalDetailsForm() {
         username,
         fullName,
         bio,
-        avatarUrl: avatarUrl.trim() || null,
       });
       await refreshUser();
       setMessage("Profile updated");
@@ -40,7 +40,19 @@ export function PersonalDetailsForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 px-5 py-5">
+    <form onSubmit={onSubmit} className="space-y-5 px-5 py-5">
+      <div className="rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] p-4">
+        <p className="z-glyph mb-3">Profile photo</p>
+        <AvatarUploader
+          name={fullName || username}
+          avatarUrl={avatarUrl ?? user.avatarUrl}
+          size="lg"
+          onChanged={(next) => {
+            setAvatarUrl(next);
+            setMessage(next ? "Photo updated" : "Photo removed");
+          }}
+        />
+      </div>
       <Field label="Username">
         <Input
           value={username}
@@ -63,24 +75,15 @@ export function PersonalDetailsForm() {
           maxLength={150}
         />
       </Field>
-      <Field label="Avatar URL" hint="Public image link for your profile photo">
-        <Input
-          value={avatarUrl}
-          onChange={(e) => setAvatarUrl(e.target.value)}
-          type="url"
-          placeholder="https://"
-          maxLength={500}
-        />
-      </Field>
       <Field label="Email" hint="Contact email for this account">
         <Input value={user.email} disabled />
       </Field>
-      {error ? <p className="text-sm text-[#ed4956]">{error}</p> : null}
+      {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
       {message ? (
-        <p className="text-sm text-[var(--ig-blue)]">{message}</p>
+        <p className="text-sm font-medium text-[var(--z-accent)]">{message}</p>
       ) : null}
       <Button type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Submit"}
+        {pending ? "Saving…" : "Save details"}
       </Button>
     </form>
   );

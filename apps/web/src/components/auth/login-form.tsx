@@ -82,7 +82,7 @@ export function LoginForm() {
         </>
       ) : (
         <>
-          <p className="text-sm text-[var(--ig-muted)]">
+          <p className="text-sm text-[var(--z-muted)]">
             Enter the 6-digit code from your authenticator app, or a backup code.
           </p>
           <Field label="Authentication code">
@@ -96,7 +96,7 @@ export function LoginForm() {
           </Field>
           <button
             type="button"
-            className="text-sm font-semibold text-[var(--ig-blue)]"
+            className="text-sm font-semibold text-[var(--z-accent)]"
             onClick={() => {
               setPreAuthToken(null);
               setCode("");
@@ -107,8 +107,8 @@ export function LoginForm() {
           </button>
         </>
       )}
-      {notice ? <p className="text-sm text-[var(--ig-blue)]">{notice}</p> : null}
-      {error ? <p className="text-sm text-[#ed4956]">{error}</p> : null}
+      {notice ? <p className="text-sm text-[var(--z-accent)]">{notice}</p> : null}
+      {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
       <Button type="submit" className="w-full" disabled={pending}>
         {pending
           ? "Please wait…"
@@ -116,9 +116,9 @@ export function LoginForm() {
             ? "Verify and log in"
             : "Log in"}
       </Button>
-      <p className="text-center text-sm text-[var(--ig-muted)]">
+      <p className="text-center text-sm text-[var(--z-muted)]">
         Don&apos;t have an account?{" "}
-        <Link href="/signup" className="font-semibold text-[var(--ig-blue)]">
+        <Link href="/signup" className="font-semibold text-[var(--z-accent)]">
           Sign up
         </Link>
       </p>

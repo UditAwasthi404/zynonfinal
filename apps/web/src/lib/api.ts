@@ -1,20 +1,35 @@
+import { getApiBaseUrl } from "./api-base";
 import { getDevicePayload } from "./device";
+import { syncRealtimeAuth } from "./socket";
 import { tokenStorage } from "./storage";
 import type {
   AuthResponse,
   AuthTokens,
+  ChatMessage,
+  CommentItem,
+  ConversationThread,
+  FeedPage,
   FollowRequestItem,
+  GifItem,
+  InboxThread,
   ListedUser,
   LoginResult,
+  MessageType,
+  NotificationsPage,
   PostItem,
   ProfileListUser,
   PublicProfile,
   SafeUser,
   SessionDeviceView,
+  StoryItem,
+  StoryTrayGroup,
   UserSettings,
 } from "./types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
+/** Resolve per call so Vercel `BACKEND_URL` is read at runtime, not build time. */
+function apiUrl() {
+  return getApiBaseUrl();
+}
 
 export class ApiError extends Error {
   status: number;
@@ -58,7 +73,7 @@ async function refreshTokens(): Promise<boolean> {
   const refreshToken = tokenStorage.getRefresh();
   if (!refreshToken) return false;
 
-  const res = await fetch(`${API_URL}/auth/refresh`, {
+  const res = await fetch(`${apiUrl()}/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -74,6 +89,8 @@ async function refreshTokens(): Promise<boolean> {
 
   const data = (await res.json()) as AuthTokens;
   tokenStorage.set(data);
+  // Re-handshake so the server re-joins user rooms with the new JWT
+  syncRealtimeAuth({ forceReconnect: true });
   return true;
 }
 
@@ -87,7 +104,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     if (access) headers.Authorization = `Bearer ${access}`;
   }
 
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${apiUrl()}${path}`, {
     method: options.method ?? "GET",
     headers,
     body: options.body ? JSON.stringify(options.body) : undefined,
@@ -105,6 +122,37 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!res.ok) throw await parseError(res);
   if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+async function requestForm<T>(
+  path: string,
+  file: File,
+  fieldName = "file",
+  retry = true,
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  const access = tokenStorage.getAccess();
+  if (access) headers.Authorization = `Bearer ${access}`;
+
+  const body = new FormData();
+  body.append(fieldName, file);
+
+  const res = await fetch(`${apiUrl()}${path}`, {
+    method: "POST",
+    headers,
+    body,
+  });
+
+  if (res.status === 401 && retry) {
+    refreshPromise ??= refreshTokens().finally(() => {
+      refreshPromise = null;
+    });
+    const ok = await refreshPromise;
+    if (ok) return requestForm<T>(path, file, fieldName, false);
+  }
+
+  if (!res.ok) throw await parseError(res);
   return (await res.json()) as T;
 }
 
@@ -202,8 +250,23 @@ export const api = {
     });
   },
 
+  uploadAvatar(file: File) {
+    return requestForm<SafeUser>("/users/me/avatar", file);
+  },
+
+  removeAvatar() {
+    return request<SafeUser>("/users/me/avatar", {
+      method: "DELETE",
+    });
+  },
+
   getProfile(username: string) {
     return request<PublicProfile>(`/profiles/${encodeURIComponent(username)}`);
+  },
+
+  searchProfiles(q: string) {
+    const params = new URLSearchParams({ q });
+    return request<ProfileListUser[]>(`/profiles/search?${params}`);
   },
 
   follow(username: string) {
@@ -232,23 +295,128 @@ export const api = {
     );
   },
 
+  getFeed(opts?: { cursor?: string; limit?: number }) {
+    const params = new URLSearchParams();
+    if (opts?.cursor) params.set("cursor", opts.cursor);
+    if (opts?.limit) params.set("limit", String(opts.limit));
+    const q = params.toString();
+    return request<FeedPage>(`/posts/feed${q ? `?${q}` : ""}`);
+  },
+
+  getExplore(opts?: { cursor?: string; limit?: number }) {
+    const params = new URLSearchParams();
+    if (opts?.cursor) params.set("cursor", opts.cursor);
+    if (opts?.limit) params.set("limit", String(opts.limit));
+    const q = params.toString();
+    return request<FeedPage>(`/posts/explore${q ? `?${q}` : ""}`);
+  },
+
+  listSavedPosts() {
+    return request<PostItem[]>("/posts/saved");
+  },
+
+  listArchivedPosts() {
+    return request<PostItem[]>("/posts/archived");
+  },
+
+  savePost(postId: string) {
+    return request<{ saved: true }>(
+      `/posts/${encodeURIComponent(postId)}/save`,
+      { method: "POST" },
+    );
+  },
+
+  unsavePost(postId: string) {
+    return request<{ saved: false }>(
+      `/posts/${encodeURIComponent(postId)}/save`,
+      { method: "DELETE" },
+    );
+  },
+
+  archivePost(postId: string) {
+    return request<{ archived: true }>(
+      `/posts/${encodeURIComponent(postId)}/archive`,
+      { method: "POST" },
+    );
+  },
+
+  unarchivePost(postId: string) {
+    return request<{ archived: false }>(
+      `/posts/${encodeURIComponent(postId)}/archive`,
+      { method: "DELETE" },
+    );
+  },
+
+  getPost(postId: string) {
+    return request<PostItem>(`/posts/${encodeURIComponent(postId)}`);
+  },
+
   listPosts(username: string) {
     return request<PostItem[]>(
       `/profiles/${encodeURIComponent(username)}/posts`,
     );
   },
 
-  createPost(input: { imageUrl: string; caption?: string }) {
+  createPost(input: {
+    imageUrl: string;
+    mediaType?: "IMAGE" | "VIDEO";
+    caption?: string;
+  }) {
     return request<PostItem>("/posts", {
       method: "POST",
       body: input,
     });
   },
 
+  uploadPostImage(file: File) {
+    return requestForm<{
+      imageUrl: string;
+      mediaType: "IMAGE" | "VIDEO";
+    }>("/posts/upload", file);
+  },
+
   deletePost(postId: string) {
     return request<{ success: true }>(`/posts/${postId}`, {
       method: "DELETE",
     });
+  },
+
+  likePost(postId: string) {
+    return request<{ liked: true; likesCount: number }>(
+      `/posts/${encodeURIComponent(postId)}/like`,
+      { method: "POST" },
+    );
+  },
+
+  unlikePost(postId: string) {
+    return request<{ liked: false; likesCount: number }>(
+      `/posts/${encodeURIComponent(postId)}/like`,
+      { method: "DELETE" },
+    );
+  },
+
+  listComments(postId: string) {
+    return request<CommentItem[]>(
+      `/posts/${encodeURIComponent(postId)}/comments`,
+    );
+  },
+
+  createComment(postId: string, text: string, parentId?: string) {
+    return request<CommentItem>(
+      `/posts/${encodeURIComponent(postId)}/comments`,
+      { method: "POST", body: { text, ...(parentId ? { parentId } : {}) } },
+    );
+  },
+
+  suggestions() {
+    return request<ProfileListUser[]>("/profiles/suggestions");
+  },
+
+  deleteComment(postId: string, commentId: string) {
+    return request<{ success: true }>(
+      `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+      { method: "DELETE" },
+    );
   },
 
   changePassword(input: { currentPassword: string; newPassword: string }) {
@@ -403,4 +571,181 @@ export const api = {
       { method: "DELETE" },
     );
   },
+
+  listInbox() {
+    return request<InboxThread[]>("/messages/inbox");
+  },
+
+  listMessageRequests() {
+    return request<InboxThread[]>("/messages/requests");
+  },
+
+  /** Conversations with unread — each peer counts as 1 */
+  messagesUnreadCount() {
+    return request<{ count: number }>("/messages/unread-count");
+  },
+
+  getConversation(
+    conversationId: string,
+    opts?: { cursor?: string; markRead?: boolean },
+  ) {
+    const params = new URLSearchParams();
+    if (opts?.cursor) params.set("cursor", opts.cursor);
+    if (opts?.markRead === false) params.set("markRead", "false");
+    const q = params.toString();
+    return request<ConversationThread>(
+      `/messages/${encodeURIComponent(conversationId)}${q ? `?${q}` : ""}`,
+    );
+  },
+
+  sendMessage(username: string, text: string) {
+    return request<ChatMessage>("/messages", {
+      method: "POST",
+      body: { username, text },
+    });
+  },
+
+  sendInConversation(
+    conversationId: string,
+    input:
+      | string
+      | {
+          type?: MessageType;
+          text?: string;
+          mediaUrl?: string;
+          durationMs?: number;
+          sharedPostId?: string;
+        },
+  ) {
+    const body = typeof input === "string" ? { text: input } : input;
+    return request<ChatMessage>(
+      `/messages/${encodeURIComponent(conversationId)}`,
+      { method: "POST", body },
+    );
+  },
+
+  sharePost(input: {
+    postId: string;
+    usernames?: string[];
+    conversationIds?: string[];
+    text?: string;
+  }) {
+    return request<{ shared: number }>("/messages/share-post", {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  createGroup(title: string, usernames: string[]) {
+    return request<ConversationThread>("/messages/groups", {
+      method: "POST",
+      body: { title, usernames },
+    });
+  },
+
+  searchGifs(q: string, kind: "gif" | "sticker" = "gif") {
+    const params = new URLSearchParams({ q, kind });
+    return request<GifItem[]>(`/messages/gifs?${params}`);
+  },
+
+  uploadMessageMedia(conversationId: string, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return requestMultipart<{ url: string }>(
+      `/messages/${encodeURIComponent(conversationId)}/media`,
+      form,
+    );
+  },
+
+  acceptMessageRequest(conversationId: string) {
+    return request<ConversationThread>(
+      `/messages/${encodeURIComponent(conversationId)}/accept`,
+      { method: "POST" },
+    );
+  },
+
+  declineMessageRequest(conversationId: string) {
+    return request<{ success: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/decline`,
+      { method: "POST" },
+    );
+  },
+
+  listNotifications(opts?: { cursor?: string; limit?: number }) {
+    const params = new URLSearchParams();
+    if (opts?.cursor) params.set("cursor", opts.cursor);
+    if (opts?.limit) params.set("limit", String(opts.limit));
+    const q = params.toString();
+    return request<NotificationsPage>(
+      `/notifications${q ? `?${q}` : ""}`,
+    );
+  },
+
+  notificationsUnreadCount() {
+    return request<{ count: number }>("/notifications/unread-count");
+  },
+
+  markNotificationsRead(ids?: string[]) {
+    return request<{ updated: number }>("/notifications/read", {
+      method: "PATCH",
+      body: ids?.length ? { ids } : {},
+    });
+  },
+
+  storiesTray() {
+    return request<StoryTrayGroup[]>("/stories/tray");
+  },
+
+  createStory(input: {
+    file: File;
+    caption?: string;
+    closeFriendsOnly?: boolean;
+  }) {
+    const form = new FormData();
+    form.append("image", input.file);
+    if (input.caption) form.append("caption", input.caption);
+    if (input.closeFriendsOnly) form.append("closeFriendsOnly", "true");
+    return requestMultipart<StoryItem>("/stories", form);
+  },
+
+  viewStory(id: string) {
+    return request<{ success: true }>(
+      `/stories/${encodeURIComponent(id)}/view`,
+      { method: "POST" },
+    );
+  },
+
+  deleteStory(id: string) {
+    return request<{ success: true }>(
+      `/stories/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  },
 };
+
+async function requestMultipart<T>(
+  path: string,
+  form: FormData,
+  retry = true,
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  const access = tokenStorage.getAccess();
+  if (access) headers.Authorization = `Bearer ${access}`;
+
+  const res = await fetch(`${apiUrl()}${path}`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+
+  if (res.status === 401 && retry) {
+    refreshPromise ??= refreshTokens().finally(() => {
+      refreshPromise = null;
+    });
+    const ok = await refreshPromise;
+    if (ok) return requestMultipart<T>(path, form, false);
+  }
+
+  if (!res.ok) throw await parseError(res);
+  return (await res.json()) as T;
+}

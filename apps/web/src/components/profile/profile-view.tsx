@@ -7,6 +7,7 @@ import { ApiError, api } from "@/lib/api";
 import type { PostItem, PublicProfile } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
+import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "./avatar";
 import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
@@ -15,7 +16,7 @@ import { PostsGrid } from "./posts-grid";
 
 export function ProfileView({ username }: { username: string }) {
   const router = useRouter();
-  const { user, loading: authLoading, logout } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,7 +96,7 @@ export function ProfileView({ username }: { username: string }) {
 
   if (authLoading || loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center text-[var(--ig-muted)]">
+      <div className="flex min-h-dvh items-center justify-center text-[var(--z-muted)]">
         Loading profile…
       </div>
     );
@@ -106,13 +107,13 @@ export function ProfileView({ username }: { username: string }) {
   if (error || !profile) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-4 text-center">
-        <h1 className="text-2xl font-bold">Sorry, this page isn&apos;t available.</h1>
-        <p className="mt-3 text-sm text-[var(--ig-muted)]">
-          {error ?? "The link you followed may be broken, or the page may have been removed."}
+        <h1 className="z-page-title">This page isn&apos;t available</h1>
+        <p className="z-page-sub mt-2">
+          {error ?? "The link may be broken, or the page was removed."}
         </p>
         <Link
           href={`/${user.username}`}
-          className="mt-6 text-sm font-semibold text-[var(--ig-blue)]"
+          className="mt-6 text-sm font-semibold text-[var(--z-accent)]"
         >
           Go to your profile
         </Link>
@@ -121,174 +122,184 @@ export function ProfileView({ username }: { username: string }) {
   }
 
   return (
-    <div className="min-h-dvh bg-white">
-      <header className="sticky top-0 z-20 border-b border-[var(--ig-border)] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[935px] items-center justify-between px-4">
-          <Link
-            href={`/${user.username}`}
-            className="font-[family-name:var(--font-display)] text-2xl tracking-tight"
-          >
-            Zynon
-          </Link>
-          <nav className="flex items-center gap-1 sm:gap-2">
-            <Link
-              href={`/${user.username}`}
-              className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--ig-text)] hover:bg-[var(--ig-row-hover)]"
-            >
-              Profile
-            </Link>
-            <Link
-              href="/settings"
-              className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--ig-muted)] hover:bg-[var(--ig-row-hover)] hover:text-[var(--ig-text)]"
-            >
-              Settings
-            </Link>
-            <Link
-              href="/accounts"
-              className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--ig-muted)] hover:bg-[var(--ig-row-hover)] hover:text-[var(--ig-text)]"
-            >
-              Accounts
-            </Link>
-            <Button
-              variant="ghost"
-              className="h-9 px-2.5 text-sm"
-              onClick={() => {
-                void logout().then(() => {
-                  window.location.href = "/login";
-                });
-              }}
-            >
-              Log out
-            </Button>
-          </nav>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[935px] px-4 pb-16 pt-8 md:px-5">
-        <section className="mb-10 flex gap-6 md:gap-20">
-          <div className="shrink-0 pl-0 md:pl-8">
-            <div className="rounded-full bg-gradient-to-tr from-[#f09433] via-[#e1306c] to-[#833ab4] p-[3px]">
-              <div className="rounded-full bg-white p-[3px]">
+    <AppShell onCreate={() => setNewPostOpen(true)}>
+      <main className="z-main-wide z-enter pb-20">
+        <section className="relative mb-8 overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-6 shadow-[var(--z-shadow-soft)] sm:p-8">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-28"
+            aria-hidden
+            style={{
+              background:
+                "linear-gradient(135deg, color-mix(in srgb, var(--z-accent) 14%, transparent), transparent 70%)",
+            }}
+          />
+          <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-10 md:gap-14">
+            <div className="shrink-0">
+              {profile.isOwnProfile ? (
+                <button
+                  type="button"
+                  onClick={() => setEditOpen(true)}
+                  className="group relative rounded-full focus-visible:outline-none"
+                  aria-label="Update profile photo"
+                  title="Update profile photo"
+                >
+                  <Avatar
+                    src={profile.avatarUrl}
+                    name={profile.fullName || profile.username}
+                    size="lg"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    {profile.avatarUrl ? "Change" : "Add photo"}
+                  </span>
+                </button>
+              ) : (
                 <Avatar
                   src={profile.avatarUrl}
                   name={profile.fullName || profile.username}
                   size="lg"
                 />
-              </div>
+              )}
             </div>
-          </div>
 
-          <div className="min-w-0 flex-1 pt-1">
-            <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
-              <h1 className="flex items-center gap-2 text-[22px] font-normal leading-none tracking-tight">
-                {profile.isPrivate ? (
-                  <span
-                    className="inline-flex h-4 w-4 items-center justify-center text-[var(--ig-text)]"
-                    title="Private account"
-                    aria-label="Private account"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="16"
-                      height="16"
-                      fill="currentColor"
-                      aria-hidden
+            <div className="min-w-0 w-full flex-1 text-center sm:pt-1 sm:text-left">
+              <p className="z-glyph mb-2">Profile</p>
+              <div className="flex flex-col items-center gap-4 sm:items-start md:flex-row md:flex-wrap md:items-center">
+                <h1 className="flex items-center gap-2 font-display text-[1.75rem] font-bold tracking-[-0.03em]">
+                  {profile.isPrivate ? (
+                    <span
+                      className="inline-flex h-4 w-4 items-center justify-center text-[var(--z-text)]"
+                      title="Private account"
+                      aria-label="Private account"
                     >
-                      <path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2Z" />
-                    </svg>
-                  </span>
-                ) : null}
-                {profile.username}
-              </h1>
-              <div className="flex flex-wrap gap-2">
-                {profile.isOwnProfile ? (
-                  <>
-                    <Button
-                      variant="secondary"
-                      className="h-8 px-4 text-sm"
-                      onClick={() => setEditOpen(true)}
-                    >
-                      Edit profile
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      className="h-8 px-4 text-sm"
-                      onClick={() => setNewPostOpen(true)}
-                    >
-                      New post
-                    </Button>
-                    <Link href="/settings">
-                      <Button variant="secondary" className="h-8 px-4 text-sm">
-                        Settings
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="currentColor"
+                        aria-hidden
+                      >
+                        <path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2Z" />
+                      </svg>
+                    </span>
+                  ) : null}
+                  {profile.username}
+                </h1>
+                <div className="flex flex-wrap gap-2">
+                  {profile.isOwnProfile ? (
+                    <>
+                      <Button
+                        variant="secondary"
+                        className="h-9 px-4 text-sm"
+                        onClick={() => setEditOpen(true)}
+                      >
+                        Edit profile
                       </Button>
-                    </Link>
-                  </>
-                ) : (
-                  <Button
-                    variant={
-                      profile.isFollowing || profile.hasPendingRequest
-                        ? "secondary"
-                        : "primary"
-                    }
-                    className="h-8 min-w-[110px] px-4 text-sm"
-                    disabled={followBusy}
-                    onClick={() => void toggleFollow()}
-                  >
-                    {profile.isFollowing
-                      ? "Following"
-                      : profile.hasPendingRequest
-                        ? "Requested"
-                        : "Follow"}
-                  </Button>
-                )}
+                      <Button
+                        variant="secondary"
+                        className="h-9 px-4 text-sm"
+                        onClick={() => setNewPostOpen(true)}
+                      >
+                        New post
+                      </Button>
+                      <Link href="/settings">
+                        <Button variant="secondary" className="h-9 px-4 text-sm">
+                          Settings
+                        </Button>
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        variant={
+                          profile.isFollowing || profile.hasPendingRequest
+                            ? "secondary"
+                            : "primary"
+                        }
+                        className="h-9 min-w-[110px] px-4 text-sm"
+                        disabled={followBusy}
+                        onClick={() => void toggleFollow()}
+                      >
+                        {profile.isFollowing
+                          ? "Following"
+                          : profile.hasPendingRequest
+                            ? "Requested"
+                            : "Follow"}
+                      </Button>
+                      {!profile.isBlockedByViewer ? (
+                        <Link
+                          href={`/messages?to=${encodeURIComponent(profile.username)}`}
+                        >
+                          <Button
+                            variant="secondary"
+                            className="h-9 px-4 text-sm"
+                          >
+                            Message
+                          </Button>
+                        </Link>
+                      ) : null}
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
 
-            <ul className="mt-5 flex gap-6 text-sm md:gap-10">
-              <li>
-                <span className="font-semibold">{profile.postsCount}</span>{" "}
-                <span className="text-[var(--ig-text)]">
-                  {profile.postsCount === 1 ? "post" : "posts"}
-                </span>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="hover:opacity-70"
-                  onClick={() => setListMode("followers")}
-                >
-                  <span className="font-semibold">{profile.followersCount}</span>{" "}
-                  followers
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="hover:opacity-70"
-                  onClick={() => setListMode("following")}
-                >
-                  <span className="font-semibold">{profile.followingCount}</span>{" "}
-                  following
-                </button>
-              </li>
-            </ul>
+              <ul className="mt-6 flex justify-center gap-6 text-sm sm:justify-start md:gap-8">
+                <li>
+                  <span className="block font-display text-lg font-bold leading-none tracking-tight">
+                    {profile.postsCount}
+                  </span>
+                  <span className="mt-1 block text-xs text-[var(--z-muted)]">
+                    {profile.postsCount === 1 ? "post" : "posts"}
+                  </span>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="text-left transition-opacity hover:opacity-70"
+                    onClick={() => setListMode("followers")}
+                  >
+                    <span className="block font-display text-lg font-bold leading-none tracking-tight">
+                      {profile.followersCount}
+                    </span>
+                    <span className="mt-1 block text-xs text-[var(--z-muted)]">
+                      followers
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="text-left transition-opacity hover:opacity-70"
+                    onClick={() => setListMode("following")}
+                  >
+                    <span className="block font-display text-lg font-bold leading-none tracking-tight">
+                      {profile.followingCount}
+                    </span>
+                    <span className="mt-1 block text-xs text-[var(--z-muted)]">
+                      following
+                    </span>
+                  </button>
+                </li>
+              </ul>
 
-            <div className="mt-5 space-y-1 text-sm">
-              {profile.fullName ? (
-                <p className="font-semibold">{profile.fullName}</p>
-              ) : null}
-              {profile.bio ? (
-                <p className="whitespace-pre-wrap leading-snug">{profile.bio}</p>
-              ) : null}
+              <div className="mt-5 space-y-1 text-sm">
+                {profile.fullName ? (
+                  <p className="font-semibold">{profile.fullName}</p>
+                ) : null}
+                {profile.bio ? (
+                  <p className="whitespace-pre-wrap leading-relaxed text-[var(--z-text)]">
+                    {profile.bio}
+                  </p>
+                ) : null}
+              </div>
             </div>
           </div>
         </section>
 
-        <div className="border-t border-[var(--ig-border)]">
+        <div className="pt-1">
           {profile.canViewContent ? (
             <>
               <div className="flex justify-center">
-                <div className="-mt-px flex items-center gap-1.5 border-t border-[var(--ig-text)] px-3 py-3 text-xs font-semibold tracking-[0.12em] uppercase">
+                <div className="flex items-center gap-1.5 px-3 py-3 text-xs font-semibold uppercase tracking-[0.1em] text-[var(--z-muted)]">
                   <svg
                     viewBox="0 0 24 24"
                     className="h-3 w-3"
@@ -313,24 +324,29 @@ export function ProfileView({ username }: { username: string }) {
                       : prev,
                   );
                 }}
+                onPostUpdated={(next) => {
+                  setPosts((prev) =>
+                    prev.map((p) => (p.id === next.id ? next : p)),
+                  );
+                }}
               />
             </>
           ) : (
             <div className="flex flex-col items-center px-6 py-16 text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[var(--ig-text)]">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[var(--z-border)] bg-[var(--z-surface-soft)]">
                 <svg
                   viewBox="0 0 24 24"
-                  width="28"
-                  height="28"
+                  width="22"
+                  height="22"
                   fill="currentColor"
                   aria-hidden
                 >
                   <path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2Z" />
                 </svg>
               </div>
-              <p className="text-xl font-bold">This account is private</p>
-              <p className="mt-2 max-w-sm text-sm text-[var(--ig-muted)]">
-                Follow this account to see their photos and videos.
+              <p className="z-page-title">This account is private</p>
+              <p className="z-page-sub mt-2 max-w-xs">
+                Follow to see their photos and videos.
               </p>
             </div>
           )}
@@ -368,6 +384,6 @@ export function ProfileView({ username }: { username: string }) {
           void load();
         }}
       />
-    </div>
+    </AppShell>
   );
 }

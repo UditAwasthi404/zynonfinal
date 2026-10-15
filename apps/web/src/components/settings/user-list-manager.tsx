@@ -123,14 +123,16 @@ export function UserListManager({ mode }: { mode: Mode }) {
           {cfg.addLabel}
         </Button>
       </form>
-      {error ? <p className="text-sm text-[#ed4956]">{error}</p> : null}
+      {error ? (
+        <p className="text-sm text-[var(--z-danger)]">{error}</p>
+      ) : null}
       <SettingsCard>
         {loading ? (
-          <p className="px-4 py-8 text-center text-sm text-[var(--ig-muted)]">
+          <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
             Loading…
           </p>
         ) : users.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-[var(--ig-muted)]">
+          <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
             {cfg.empty}
           </p>
         ) : (
@@ -138,7 +140,7 @@ export function UserListManager({ mode }: { mode: Mode }) {
             {users.map((u) => (
               <li
                 key={u.id}
-                className="flex items-center gap-3 border-b border-[var(--ig-border)] px-4 py-3 last:border-b-0"
+                className="z-list-row border-b border-[var(--z-border)] last:border-b-0"
               >
                 <Link
                   href={`/${u.username}`}
@@ -148,7 +150,7 @@ export function UserListManager({ mode }: { mode: Mode }) {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">{u.username}</p>
                     {u.fullName ? (
-                      <p className="truncate text-sm text-[var(--ig-muted)]">
+                      <p className="truncate text-sm text-[var(--z-muted)]">
                         {u.fullName}
                       </p>
                     ) : null}

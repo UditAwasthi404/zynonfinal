@@ -121,17 +121,17 @@ export function TwoFactorPanel() {
   }
 
   if (!status) {
-    return <p className="px-5 py-6 text-sm text-[var(--ig-muted)]">Loading…</p>;
+    return <p className="px-5 py-6 text-sm text-[var(--z-muted)]">Loading…</p>;
   }
 
   return (
     <div className="space-y-5 px-5 py-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[15px] font-semibold text-[var(--ig-text)]">
+          <p className="text-[15px] font-semibold text-[var(--z-text)]">
             Authenticator app
           </p>
-          <p className="mt-1 text-sm text-[var(--ig-muted)]">
+          <p className="mt-1 text-sm text-[var(--z-muted)]">
             {status.enabled
               ? `On · ${status.backupCodesRemaining} backup code(s) left`
               : "Add a second step when you log in with a code from your phone."}
@@ -142,7 +142,7 @@ export function TwoFactorPanel() {
             "rounded-full px-2.5 py-1 text-xs font-semibold",
             status.enabled
               ? "bg-[#e8f5e9] text-[#2e7d32]"
-              : "bg-[var(--ig-row-hover)] text-[var(--ig-muted)]",
+              : "bg-[var(--z-hover)] text-[var(--z-muted)]",
           ].join(" ")}
         >
           {status.enabled ? "Enabled" : "Off"}
@@ -156,16 +156,16 @@ export function TwoFactorPanel() {
       ) : null}
 
       {setup ? (
-        <div className="space-y-4 rounded-xl border border-[var(--ig-border)] bg-[#fafafa] p-4">
+        <div className="space-y-4 rounded-xl border border-[var(--z-border)] bg-[var(--z-surface-soft)] p-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={setup.qrCodeDataUrl}
             alt="2FA QR code"
-            className="mx-auto h-[220px] w-[220px] rounded-lg bg-white"
+            className="mx-auto h-[220px] w-[220px] rounded-lg bg-[var(--z-surface)]"
           />
-          <p className="text-center text-xs text-[var(--ig-muted)]">
+          <p className="text-center text-xs text-[var(--z-muted)]">
             Or enter this key manually:{" "}
-            <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[var(--ig-text)]">
+            <code className="rounded bg-[var(--z-surface)] px-1.5 py-0.5 font-mono text-[var(--z-text)]">
               {setup.secret}
             </code>
           </p>
@@ -186,7 +186,7 @@ export function TwoFactorPanel() {
       ) : null}
 
       {status.enabled ? (
-        <div className="space-y-4 rounded-xl border border-[var(--ig-border)] p-4">
+        <div className="space-y-4 rounded-xl border border-[var(--z-border)] p-4">
           <Field label="Password">
             <Input
               type="password"
@@ -218,16 +218,16 @@ export function TwoFactorPanel() {
       ) : null}
 
       {backupCodes ? (
-        <div className="rounded-xl border border-[var(--ig-border)] bg-[#fff8e1] p-4">
-          <p className="text-sm font-semibold text-[var(--ig-text)]">
+        <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-accent-soft)] p-4">
+          <p className="text-sm font-semibold text-[var(--z-text)]">
             Save these backup codes
           </p>
-          <p className="mt-1 text-xs text-[var(--ig-muted)]">
+          <p className="mt-1 text-xs text-[var(--z-muted)]">
             Each code works once. Store them somewhere safe.
           </p>
           <ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-sm">
             {backupCodes.map((item) => (
-              <li key={item} className="rounded bg-white px-2 py-1.5">
+              <li key={item} className="rounded bg-[var(--z-surface)] px-2 py-1.5">
                 {item}
               </li>
             ))}
@@ -235,8 +235,8 @@ export function TwoFactorPanel() {
         </div>
       ) : null}
 
-      {error ? <p className="text-sm text-[#ed4956]">{error}</p> : null}
-      {message ? <p className="text-sm text-[var(--ig-blue)]">{message}</p> : null}
+      {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
+      {message ? <p className="text-sm text-[var(--z-accent)]">{message}</p> : null}
     </div>
   );
 }

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
+import { FeedPostCard } from "@/components/feed/feed-post-card";
+import { MediaFrame } from "@/components/media/media-frame";
 import { Button } from "@/components/ui/button";
 import { Modal } from "./modal";
 
@@ -10,10 +12,12 @@ export function PostsGrid({
   posts,
   isOwnProfile,
   onDeleted,
+  onPostUpdated,
 }: {
   posts: PostItem[];
   isOwnProfile: boolean;
   onDeleted: (postId: string) => void;
+  onPostUpdated?: (post: PostItem) => void;
 }) {
   const [selected, setSelected] = useState<PostItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -37,24 +41,26 @@ export function PostsGrid({
   if (posts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-[var(--ig-text)]">
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[14px] border border-dashed border-[var(--z-border)] bg-[var(--z-accent-soft)]/50">
           <svg
             viewBox="0 0 24 24"
-            className="h-8 w-8"
+            className="h-6 w-6 text-[var(--z-accent)]"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.5"
           >
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <circle cx="8.5" cy="8.5" r="1.5" />
-            <path d="M21 15l-5-5L5 21" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M4 12h3l2-5 3 10 2-5h6"
+            />
           </svg>
         </div>
-        <h3 className="text-2xl font-bold tracking-tight">No Posts Yet</h3>
-        <p className="mt-2 max-w-xs text-sm text-[var(--ig-muted)]">
+        <h3 className="z-page-title">No posts yet</h3>
+        <p className="z-page-sub mt-2 max-w-xs">
           {isOwnProfile
-            ? "When you share photos, they will appear on your profile."
-            : "When this person shares photos, you’ll see them here."}
+            ? "When you share, they show up here."
+            : "When they share, you’ll see it here."}
         </p>
       </div>
     );
@@ -62,7 +68,7 @@ export function PostsGrid({
 
   return (
     <>
-      <div className="grid grid-cols-3 gap-0.5 md:gap-1">
+      <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
         {posts.map((post) => (
           <button
             key={post.id}
@@ -71,15 +77,16 @@ export function PostsGrid({
               setSelected(post);
               setError(null);
             }}
-            className="group relative aspect-square overflow-hidden bg-[var(--ig-row-hover)]"
+            className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <MediaFrame
               src={post.imageUrl}
+              mediaType={post.mediaType}
               alt={post.caption ?? "Post"}
-              className="h-full w-full object-cover transition duration-200 group-hover:opacity-90"
+              mode="grid"
+              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
             />
-            <div className="pointer-events-none absolute inset-0 bg-black/0 transition group-hover:bg-black/15" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_srgb,var(--z-text)_25%,transparent)] to-transparent opacity-0 transition group-hover:opacity-100" />
           </button>
         ))}
       </div>
@@ -91,44 +98,56 @@ export function PostsGrid({
         wide
       >
         {selected ? (
-          <div className="flex flex-col md:flex-row">
-            <div className="flex min-h-64 flex-1 items-center justify-center bg-black">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={selected.imageUrl}
-                alt={selected.caption ?? "Post"}
-                className="max-h-[60dvh] w-full object-contain"
-              />
-            </div>
-            <div className="flex w-full flex-col border-t border-[var(--ig-border)] p-4 md:w-72 md:border-l md:border-t-0">
-              {selected.caption ? (
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">
-                  {selected.caption}
-                </p>
-              ) : (
-                <p className="text-sm text-[var(--ig-muted)]">No caption</p>
-              )}
-              <p className="mt-3 text-xs text-[var(--ig-muted)]">
-                {new Date(selected.createdAt).toLocaleDateString(undefined, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </p>
-              {error ? (
-                <p className="mt-3 text-sm text-[#ed4956]">{error}</p>
-              ) : null}
-              {isOwnProfile ? (
+          <div className="space-y-3 p-3">
+            <FeedPostCard
+              post={selected}
+              onUpdated={(next) => {
+                setSelected(next);
+                onPostUpdated?.(next);
+              }}
+            />
+            {error ? (
+              <p className="px-1 text-sm text-[var(--z-danger)]">{error}</p>
+            ) : null}
+            {isOwnProfile ? (
+              <div className="flex flex-col gap-2">
+                <Button
+                  variant="secondary"
+                  className="w-full"
+                  disabled={deleting}
+                  onClick={() => {
+                    if (!selected) return;
+                    void (async () => {
+                      setDeleting(true);
+                      setError(null);
+                      try {
+                        await api.archivePost(selected.id);
+                        onDeleted(selected.id);
+                        setSelected(null);
+                      } catch (err) {
+                        setError(
+                          err instanceof ApiError
+                            ? err.message
+                            : "Archive failed",
+                        );
+                      } finally {
+                        setDeleting(false);
+                      }
+                    })();
+                  }}
+                >
+                  Archive
+                </Button>
                 <Button
                   variant="danger"
-                  className="mt-auto pt-4"
+                  className="w-full"
                   disabled={deleting}
                   onClick={() => void remove()}
                 >
-                  {deleting ? "Deleting…" : "Delete post"}
+                  {deleting ? "Working…" : "Delete post"}
                 </Button>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </Modal>

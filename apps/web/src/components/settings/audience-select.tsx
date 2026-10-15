@@ -25,7 +25,7 @@ export function AudienceSelect({
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value as AudienceOption)}
-      className="h-9 rounded-lg border border-[var(--ig-border)] bg-[#fafafa] px-2 text-sm outline-none focus:border-[var(--ig-blue)]"
+      className="h-9 rounded-lg border border-[var(--z-border)] bg-[var(--z-surface-soft)] px-2 text-sm outline-none focus:border-[var(--z-accent)]"
     >
       {options.map((opt) => (
         <option key={opt} value={opt}>

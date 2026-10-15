@@ -6,10 +6,13 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { MessagesModule } from './messages/messages.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PostsModule } from './posts/posts.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { StoriesModule } from './stories/stories.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -25,7 +28,8 @@ import { UsersModule } from './users/users.module.js';
       useFactory: (config: ConfigService) => [
         {
           ttl: Number(config.get('THROTTLE_TTL_MS', 60_000)),
-          limit: Number(config.get('THROTTLE_LIMIT', 20)),
+          // Chat/feed traffic needs headroom; auth endpoints stay safe via Nest defaults
+          limit: Number(config.get('THROTTLE_LIMIT', 200)),
         },
       ],
     }),
@@ -35,6 +39,9 @@ import { UsersModule } from './users/users.module.js';
     ProfilesModule,
     PostsModule,
     SettingsModule,
+    MessagesModule,
+    NotificationsModule,
+    StoriesModule,
   ],
   controllers: [AppController],
   providers: [

@@ -1,0 +1,15 @@
+{
+  "projectId": "ee79b0e6-d613-447d-a69b-f7fe36bcd69a",
+  "activeDraftId": "18d4aed9-9c88-43ff-a810-6e20452c777d",
+  "title": "Zynon Editorial Social Interface",
+  "preview": "https://p.superdesign.dev/draft/18d4aed9-9c88-43ff-a810-6e20452c777d",
+  "canvas": "https://superdesign.dev/teams/b86c660d-54da-414c-a91b-c8a97dce3379/projects/ee79b0e6-d613-447d-a69b-f7fe36bcd69a",
+  "prompts": [
+    "monogram-mono-editorial-social-feed-56986c",
+    "high-contrast-landing-page",
+    "cinematic-noir-style"
+  ],
+  "implementedInCode": true,
+  "designSystem": ".superdesign/design-system.md",
+  "notes": "Replaced neo-brutal / playground Gen-Z with Monogram editorial: mono ground, single cobalt accent, Syne + Plus Jakarta Sans, hairline chrome, no stickers/hard shadows/meme lowercase."
+}

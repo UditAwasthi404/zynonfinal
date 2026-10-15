@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { FollowRequestStatus, UserStatus } from '@prisma/client';
+import {
+  FollowRequestStatus,
+  NotificationType,
+  UserStatus,
+} from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export type PublicProfile = {
@@ -27,7 +32,10 @@ export type PublicProfile = {
 
 @Injectable()
 export class ProfilesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async getByUsername(
     username: string,
@@ -136,6 +144,11 @@ export class ProfilesService {
         },
         update: { status: FollowRequestStatus.PENDING },
       });
+      void this.notifications.create({
+        recipientId: target.id,
+        actorId: viewerId,
+        type: NotificationType.FOLLOW_REQUEST,
+      });
       return {
         following: false as const,
         requested: true as const,
@@ -153,6 +166,12 @@ export class ProfilesService {
 
     await this.prisma.followRequest.deleteMany({
       where: { requesterId: viewerId, targetId: target.id },
+    });
+
+    void this.notifications.create({
+      recipientId: target.id,
+      actorId: viewerId,
+      type: NotificationType.FOLLOW,
     });
 
     return { following: true as const, requested: false as const };
@@ -239,6 +258,135 @@ export class ProfilesService {
       isFollowing: set.has(row.following.id),
       isOwnProfile: row.following.id === viewerId,
     }));
+  }
+
+  async search(viewerId: string, q: string) {
+    const query = q.trim().replace(/^@/, '').toLowerCase();
+    if (query.length < 1) return [];
+
+    const blocked = await this.prisma.block.findMany({
+      where: {
+        OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
+      },
+      select: { blockerId: true, blockedId: true },
+    });
+    const blockedIds = new Set<string>();
+    for (const row of blocked) {
+      blockedIds.add(
+        row.blockerId === viewerId ? row.blockedId : row.blockerId,
+      );
+    }
+
+    const rows = await this.prisma.user.findMany({
+      where: {
+        status: UserStatus.ACTIVE,
+        id: { notIn: [...blockedIds, viewerId] },
+        OR: [
+          { username: { contains: query, mode: 'insensitive' } },
+          { fullName: { contains: query, mode: 'insensitive' } },
+        ],
+      },
+      take: 20,
+      orderBy: { username: 'asc' },
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        avatarUrl: true,
+      },
+    });
+
+    const ids = rows.map((r) => r.id);
+    const follows = await this.prisma.follow.findMany({
+      where: { followerId: viewerId, followingId: { in: ids } },
+      select: { followingId: true },
+    });
+    const followingSet = new Set(follows.map((f) => f.followingId));
+
+    return rows.map((r) => ({
+      ...r,
+      isFollowing: followingSet.has(r.id),
+      isOwnProfile: false as const,
+    }));
+  }
+
+  /** People followed by accounts you follow, then recent signups as fill. */
+  async suggestions(viewerId: string) {
+    const blocked = await this.prisma.block.findMany({
+      where: {
+        OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
+      },
+      select: { blockerId: true, blockedId: true },
+    });
+    const blockedIds = new Set<string>();
+    for (const row of blocked) {
+      blockedIds.add(
+        row.blockerId === viewerId ? row.blockedId : row.blockerId,
+      );
+    }
+
+    const following = await this.prisma.follow.findMany({
+      where: { followerId: viewerId },
+      select: { followingId: true },
+    });
+    const followingIds = following.map((f) => f.followingId);
+    const exclude = new Set([viewerId, ...blockedIds, ...followingIds]);
+
+    const candidateIds: string[] = [];
+    if (followingIds.length > 0) {
+      const secondHop = await this.prisma.follow.findMany({
+        where: {
+          followerId: { in: followingIds },
+          followingId: { notIn: [...exclude] },
+        },
+        select: { followingId: true },
+        take: 80,
+      });
+      const counts = new Map<string, number>();
+      for (const row of secondHop) {
+        counts.set(row.followingId, (counts.get(row.followingId) ?? 0) + 1);
+      }
+      candidateIds.push(
+        ...[...counts.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .map(([id]) => id)
+          .slice(0, 10),
+      );
+    }
+
+    if (candidateIds.length < 10) {
+      const fillers = await this.prisma.user.findMany({
+        where: {
+          status: UserStatus.ACTIVE,
+          id: { notIn: [...exclude, ...candidateIds] },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 10 - candidateIds.length,
+        select: { id: true },
+      });
+      candidateIds.push(...fillers.map((u) => u.id));
+    }
+
+    if (candidateIds.length === 0) return [];
+
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: candidateIds }, status: UserStatus.ACTIVE },
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        avatarUrl: true,
+      },
+    });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return candidateIds
+      .map((id) => byId.get(id))
+      .filter(Boolean)
+      .map((u) => ({
+        ...u!,
+        isFollowing: false as const,
+        isOwnProfile: false as const,
+      }));
   }
 
   private async assertCanSeeLists(

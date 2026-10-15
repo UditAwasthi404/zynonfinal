@@ -125,9 +125,167 @@ export type ProfileListUser = {
   isOwnProfile: boolean;
 };
 
+export type PostAuthor = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+};
+
+export type MediaKind = "IMAGE" | "VIDEO";
+
 export type PostItem = {
   id: string;
   imageUrl: string;
+  mediaType?: MediaKind;
   caption: string | null;
   createdAt: string;
+  author?: PostAuthor;
+  likesCount?: number;
+  commentsCount?: number;
+  likedByViewer?: boolean;
+  savedByViewer?: boolean;
+  archived?: boolean;
+};
+
+export type FeedPage = {
+  items: PostItem[];
+  nextCursor: string | null;
+};
+
+export type CommentItem = {
+  id: string;
+  text: string;
+  createdAt: string;
+  parentId?: string | null;
+  author: PostAuthor;
+  isOwn: boolean;
+  replies?: CommentItem[];
+};
+
+export type ConversationStatus = "ACCEPTED" | "REQUESTED" | "DECLINED";
+export type ConversationKind = "DIRECT" | "GROUP";
+export type MessageType = "TEXT" | "POST_SHARE" | "VOICE" | "GIF" | "IMAGE";
+
+export type ChatUser = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+};
+
+export type SharedPostPreview = {
+  id: string;
+  imageUrl: string;
+  mediaType?: MediaKind;
+  caption: string | null;
+  author: ChatUser;
+};
+
+export type ChatMessage = {
+  id: string;
+  type?: MessageType;
+  text: string | null;
+  mediaUrl?: string | null;
+  durationMs?: number | null;
+  sharedPostId?: string | null;
+  sharedPost?: SharedPostPreview | null;
+  createdAt: string;
+  senderId: string;
+  sender?: ChatUser;
+  isOwn: boolean;
+  conversationId?: string;
+};
+
+export type InboxThread = {
+  id: string;
+  kind?: ConversationKind;
+  title?: string | null;
+  status: ConversationStatus;
+  otherUser: ChatUser | null;
+  members?: ChatUser[];
+  lastMessage: {
+    id: string;
+    type?: MessageType;
+    text: string;
+    createdAt: string;
+    senderId: string;
+    isOwn: boolean;
+  } | null;
+  unread: boolean;
+  /** Unread messages from this peer (0 when caught up) */
+  unreadCount: number;
+  updatedAt: string;
+};
+
+export type ConversationThread = {
+  id: string;
+  kind?: ConversationKind;
+  title?: string | null;
+  status: ConversationStatus;
+  isRequest: boolean;
+  isRequester: boolean;
+  otherUser: ChatUser | null;
+  members?: (ChatUser & { role?: string })[];
+  /** When the other person last read this thread */
+  peerLastReadAt?: string | null;
+  messages: ChatMessage[];
+  nextCursor: string | null;
+};
+
+export type GifItem = {
+  id: string;
+  url: string;
+  previewUrl: string;
+  kind?: "gif" | "sticker";
+};
+
+export type StoryItem = {
+  id: string;
+  imageUrl: string;
+  mediaType?: MediaKind;
+  caption: string | null;
+  closeFriendsOnly: boolean;
+  expiresAt: string;
+  createdAt: string;
+  user: ChatUser;
+  seen: boolean;
+  isOwn: boolean;
+};
+
+export type StoryTrayGroup = {
+  user: ChatUser;
+  items: StoryItem[];
+  hasUnseen: boolean;
+};
+
+export type NotificationType =
+  | "LIKE"
+  | "COMMENT"
+  | "FOLLOW"
+  | "FOLLOW_REQUEST"
+  | "FOLLOW_ACCEPT"
+  | "MESSAGE";
+
+export type NotificationItem = {
+  id: string;
+  type: NotificationType;
+  postId: string | null;
+  commentId: string | null;
+  conversationId: string | null;
+  messageId: string | null;
+  preview: string | null;
+  readAt: string | null;
+  createdAt: string;
+  actor: {
+    id: string;
+    username: string;
+    fullName: string | null;
+    avatarUrl: string | null;
+  };
+};
+
+export type NotificationsPage = {
+  items: NotificationItem[];
+  nextCursor: string | null;
 };

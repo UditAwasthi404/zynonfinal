@@ -9,6 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import { api } from "@/lib/api";
+import {
+  disconnectRealtimeSocket,
+  syncRealtimeAuth,
+} from "@/lib/socket";
 import { tokenStorage } from "@/lib/storage";
 import type { AuthResponse, SafeUser } from "@/lib/types";
 
@@ -41,9 +45,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         if (!tokenStorage.getAccess()) return;
         const me = await api.me();
-        if (!cancelled) setUser(me);
+        if (!cancelled) {
+          setUser(me);
+          syncRealtimeAuth();
+        }
       } catch {
         tokenStorage.clear();
+        disconnectRealtimeSocket();
         if (!cancelled) setUser(null);
       } finally {
         if (!cancelled) setLoading(false);
@@ -57,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setSession = useCallback((auth: AuthResponse) => {
     tokenStorage.set(auth);
     setUser(auth.user);
+    syncRealtimeAuth({ forceReconnect: true });
   }, []);
 
   const logout = useCallback(async () => {
@@ -66,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // still clear local session
     }
     tokenStorage.clear();
+    disconnectRealtimeSocket();
     setUser(null);
   }, []);
 

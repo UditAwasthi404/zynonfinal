@@ -14,7 +14,7 @@ export function ComingSoonPage({
       <SettingsCard>
         <div className="px-4 py-6">
           <p className="text-sm font-semibold">Available in this section</p>
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-[var(--ig-muted)]">
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-[var(--z-muted)]">
             {(
               points ?? [
                 "Preferences are stored with your account where controls are live.",

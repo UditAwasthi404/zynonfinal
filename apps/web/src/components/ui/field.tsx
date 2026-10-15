@@ -13,28 +13,30 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-[var(--ig-text)]">
+      <span className="mb-1.5 block text-xs font-semibold text-[var(--z-muted)]">
         {label}
       </span>
       {children}
       {hint && !error ? (
-        <span className="mt-1.5 block text-xs text-[var(--ig-muted)]">{hint}</span>
+        <span className="mt-1.5 block text-xs text-[var(--z-muted)]">{hint}</span>
       ) : null}
       {error ? (
-        <span className="mt-1.5 block text-xs text-[#ed4956]">{error}</span>
+        <span className="mt-1.5 block text-xs text-[var(--z-danger)]">{error}</span>
       ) : null}
     </label>
   );
 }
 
+const base =
+  "w-full border border-[var(--z-border)] bg-[var(--z-surface)] px-3.5 text-[15px] text-[var(--z-text)] outline-none transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] placeholder:text-[var(--z-muted)] focus:border-[var(--z-accent)] focus:ring-[3px] focus:ring-[var(--z-ring)]";
+
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={[
-        "h-11 w-full rounded-lg border border-[var(--ig-border)] bg-[#fafafa] px-3 text-[15px] text-[var(--ig-text)] outline-none transition focus:border-[var(--ig-blue)] focus:bg-white",
-        props.className ?? "",
-      ].join(" ")}
+      className={["h-11 rounded-[var(--z-radius-sm)]", base, props.className ?? ""].join(
+        " ",
+      )}
     />
   );
 }
@@ -44,7 +46,8 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
     <textarea
       {...props}
       className={[
-        "min-h-24 w-full rounded-lg border border-[var(--ig-border)] bg-[#fafafa] px-3 py-2.5 text-[15px] text-[var(--ig-text)] outline-none transition focus:border-[var(--ig-blue)] focus:bg-white",
+        "min-h-24 rounded-[var(--z-radius-sm)] py-2.5",
+        base,
         props.className ?? "",
       ].join(" ")}
     />

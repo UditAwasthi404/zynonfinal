@@ -35,7 +35,7 @@ export function AccountsNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="flex flex-col gap-1">
+    <nav className="flex flex-col gap-0.5">
       {links.map((link) => {
         const active = link.exact
           ? pathname === link.href
@@ -46,10 +46,10 @@ export function AccountsNav() {
             key={link.href}
             href={link.href}
             className={[
-              "rounded-lg px-3 py-2.5 text-[15px] transition-colors",
+              "rounded-full px-3 py-2 text-sm transition-colors",
               active
-                ? "bg-[var(--ig-row-hover)] font-semibold text-[var(--ig-text)]"
-                : "text-[var(--ig-muted)] hover:bg-[var(--ig-row-hover)] hover:text-[var(--ig-text)]",
+                ? "bg-[var(--z-accent-soft)] font-medium text-[var(--z-accent)]"
+                : "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
             ].join(" ")}
           >
             {link.label}

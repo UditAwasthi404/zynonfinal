@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -17,6 +18,16 @@ import { ProfilesService } from './profiles.service.js';
 @UseGuards(JwtAuthGuard)
 export class ProfilesController {
   constructor(private readonly profilesService: ProfilesService) {}
+
+  @Get('search')
+  search(@CurrentUser() user: AuthUser, @Query('q') q?: string) {
+    return this.profilesService.search(user.id, q ?? '');
+  }
+
+  @Get('suggestions')
+  suggestions(@CurrentUser() user: AuthUser) {
+    return this.profilesService.suggestions(user.id);
+  }
 
   @Get(':username')
   getProfile(

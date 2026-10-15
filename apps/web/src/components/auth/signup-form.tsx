@@ -30,7 +30,7 @@ export function SignupForm() {
         fullName: fullName || undefined,
       });
       setSession(auth);
-      router.replace(`/${auth.user.username}`);
+      router.replace("/setup");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not sign up");
     } finally {
@@ -75,13 +75,13 @@ export function SignupForm() {
           minLength={8}
         />
       </Field>
-      {error ? <p className="text-sm text-[#ed4956]">{error}</p> : null}
+      {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Creating…" : "Sign up"}
       </Button>
-      <p className="text-center text-sm text-[var(--ig-muted)]">
+      <p className="text-center text-sm text-[var(--z-muted)]">
         Have an account?{" "}
-        <Link href="/login" className="font-semibold text-[var(--ig-blue)]">
+        <Link href="/login" className="font-semibold text-[var(--z-accent)]">
           Log in
         </Link>
       </p>

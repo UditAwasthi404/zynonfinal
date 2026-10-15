@@ -7,10 +7,10 @@ export default function PasswordSecurityPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-3xl tracking-tight">
+        <h1 className="font-display text-3xl tracking-tight">
           Password and security
         </h1>
-        <p className="mt-2 text-[15px] text-[var(--ig-muted)]">
+        <p className="mt-2 text-[15px] text-[var(--z-muted)]">
           Protect your account and manage where you&apos;re logged in.
         </p>
       </div>

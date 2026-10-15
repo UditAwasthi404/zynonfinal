@@ -43,6 +43,9 @@ apps/mobile/ios
 coverage
 *.lcov
 
+# Local media uploads
+apps/backend/uploads
+
 # Prisma
 apps/backend/prisma/*.db
 apps/backend/prisma/*.db-journal

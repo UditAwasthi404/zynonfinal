@@ -83,19 +83,19 @@ export function FollowListModal({
     >
       <div className="min-h-40 px-2 py-2">
         {loading ? (
-          <p className="px-3 py-8 text-center text-sm text-[var(--ig-muted)]">
+          <p className="px-3 py-8 text-center text-sm text-[var(--z-muted)]">
             Loading…
           </p>
         ) : null}
         {error ? (
-          <p className="px-3 py-8 text-center text-sm text-[#ed4956]">{error}</p>
+          <p className="px-3 py-8 text-center text-sm text-[var(--z-danger)]">{error}</p>
         ) : null}
         {!loading && !error && users.length === 0 ? (
-          <p className="px-3 py-8 text-center text-sm text-[var(--ig-muted)]">
+          <p className="px-3 py-8 text-center text-sm text-[var(--z-muted)]">
             No users yet
           </p>
         ) : null}
-        <ul className="divide-y divide-[var(--ig-border)]">
+        <ul className="divide-y divide-[var(--z-border)]">
           {users.map((u) => (
             <li
               key={u.id}
@@ -110,7 +110,7 @@ export function FollowListModal({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{u.username}</p>
                   {u.fullName ? (
-                    <p className="truncate text-sm text-[var(--ig-muted)]">
+                    <p className="truncate text-sm text-[var(--z-muted)]">
                       {u.fullName}
                     </p>
                   ) : null}

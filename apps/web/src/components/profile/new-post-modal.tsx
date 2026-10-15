@@ -1,11 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
-import type { PostItem } from "@/lib/types";
+import type { MediaKind, PostItem } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Modal } from "./modal";
+
+const ACCEPT =
+  "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime";
+const MAX_IMAGE = 8 * 1024 * 1024;
+const MAX_VIDEO = 50 * 1024 * 1024;
+
+function kindOf(file: File): MediaKind {
+  return file.type.startsWith("video/") ? "VIDEO" : "IMAGE";
+}
+
+function formatBytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function NewPostModal({
   open,
@@ -16,25 +31,95 @@ export function NewPostModal({
   onClose: () => void;
   onCreated: (post: PostItem) => void;
 }) {
+  const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<"upload" | "url">("upload");
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [showUrl, setShowUrl] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setMode("upload");
+    setFile(null);
+    setPreviewUrl(null);
     setImageUrl("");
     setCaption("");
     setError(null);
+    setDragging(false);
+    setShowUrl(false);
+    setPending(false);
   }, [open]);
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  function pickFile(next: File | null) {
+    setError(null);
+    setShowUrl(false);
+    setMode("upload");
+    setImageUrl("");
+    if (!next) {
+      setFile(null);
+      return;
+    }
+    const allowed = ACCEPT.split(",");
+    if (!allowed.includes(next.type)) {
+      setError("Use an image (JPEG/PNG/WebP/GIF) or video (MP4/WebM/MOV)");
+      setFile(null);
+      return;
+    }
+    const max = kindOf(next) === "VIDEO" ? MAX_VIDEO : MAX_IMAGE;
+    if (next.size > max) {
+      setError(
+        kindOf(next) === "VIDEO"
+          ? "Video must be 50MB or smaller"
+          : "Image must be 8MB or smaller",
+      );
+      setFile(null);
+      return;
+    }
+    setFile(next);
+  }
+
+  function clearMedia() {
+    setFile(null);
+    setImageUrl("");
+    setPreviewUrl(null);
+    setError(null);
+    if (inputRef.current) inputRef.current.value = "";
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
     setError(null);
     try {
+      let finalUrl = imageUrl.trim();
+      let mediaType: MediaKind = "IMAGE";
+      if (mode === "upload") {
+        if (!file) throw new ApiError("Choose a photo or video to upload", 400);
+        const uploaded = await api.uploadPostImage(file);
+        finalUrl = uploaded.imageUrl;
+        mediaType = uploaded.mediaType;
+      } else if (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(finalUrl)) {
+        mediaType = "VIDEO";
+      }
       const post = await api.createPost({
-        imageUrl: imageUrl.trim(),
+        imageUrl: finalUrl,
+        mediaType,
         caption: caption.trim() || undefined,
       });
       onCreated(post);
@@ -46,47 +131,262 @@ export function NewPostModal({
     }
   }
 
+  const canSubmit =
+    mode === "upload" ? Boolean(file) : Boolean(imageUrl.trim());
+  const preview =
+    mode === "upload" ? previewUrl : imageUrl.trim() || null;
+  const previewIsVideo =
+    (file && kindOf(file) === "VIDEO") ||
+    (!!preview && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(preview));
+  const hasMedia = Boolean(preview);
+
   return (
-    <Modal open={open} title="New post" onClose={onClose} wide>
-      <form onSubmit={onSubmit} className="space-y-4 px-5 py-5">
-        <Field label="Image URL" hint="Use a public image link for now">
-          <Input
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            type="url"
-            required
-            placeholder="https://images.unsplash.com/..."
-          />
-        </Field>
-        {imageUrl.trim() ? (
-          <div className="overflow-hidden rounded-lg border border-[var(--ig-border)] bg-black/5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={imageUrl.trim()}
-              alt="Preview"
-              className="mx-auto max-h-64 w-full object-contain"
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = "none";
-              }}
+    <Modal open={open} title="New post" onClose={onClose} size="xl">
+      <form onSubmit={onSubmit} className="flex flex-col">
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[1.15fr_0.85fr]">
+          {/* Media stage */}
+          <div className="relative border-b border-[var(--z-border)] bg-[var(--z-surface-soft)] lg:border-b-0 lg:border-r">
+            <input
+              ref={inputRef}
+              id={inputId}
+              type="file"
+              accept={ACCEPT}
+              className="sr-only"
+              onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
             />
+
+            {!hasMedia ? (
+              <div
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    inputRef.current?.click();
+                  }
+                }}
+                onClick={() => inputRef.current?.click()}
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+                  setDragging(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  pickFile(e.dataTransfer.files?.[0] ?? null);
+                }}
+                className={[
+                  "flex min-h-[280px] cursor-pointer flex-col items-center justify-center gap-4 px-6 py-12 text-center transition-colors sm:min-h-[360px] lg:min-h-[440px]",
+                  dragging
+                    ? "bg-[var(--z-accent-soft)]"
+                    : "hover:bg-[color-mix(in_srgb,var(--z-surface-soft)_70%,var(--z-hover))]",
+                ].join(" ")}
+              >
+                <span
+                  className={[
+                    "flex h-14 w-14 items-center justify-center rounded-2xl border transition-colors",
+                    dragging
+                      ? "border-[var(--z-accent)] bg-[var(--z-surface)] text-[var(--z-accent)]"
+                      : "border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-muted)]",
+                  ].join(" ")}
+                  aria-hidden
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-6 w-6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 16V4m0 0 4 4m-4-4-4 4M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"
+                    />
+                  </svg>
+                </span>
+                <div>
+                  <p className="font-display text-lg font-semibold tracking-[-0.03em] text-[var(--z-text)]">
+                    {dragging ? "Drop to add" : "Drag media here"}
+                  </p>
+                  <p className="mt-1.5 text-sm text-[var(--z-muted)]">
+                    or click to browse your library
+                  </p>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                  <span className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--z-muted)]">
+                    Photo · 8MB
+                  </span>
+                  <span className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--z-muted)]">
+                    Video · 50MB
+                  </span>
+                  <span className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--z-muted)]">
+                    MP4 · WebM · MOV
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="relative flex min-h-[280px] items-center justify-center bg-[#0a0a0a] sm:min-h-[360px] lg:min-h-[440px]">
+                {previewIsVideo ? (
+                  <video
+                    src={preview!}
+                    className="max-h-[min(58dvh,440px)] w-full object-contain"
+                    controls
+                    playsInline
+                    muted
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={preview!}
+                    alt="Preview"
+                    className="max-h-[min(58dvh,440px)] w-full object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = "none";
+                    }}
+                  />
+                )}
+
+                {pending ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/55 backdrop-blur-[1px]">
+                    <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/25 border-t-white" />
+                    <p className="text-sm font-medium text-white">Uploading…</p>
+                  </div>
+                ) : null}
+
+                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-4 pt-12">
+                  <div className="min-w-0 text-left">
+                    {file ? (
+                      <>
+                        <p className="truncate text-sm font-medium text-white">
+                          {file.name}
+                        </p>
+                        <p className="mt-0.5 text-xs text-white/65">
+                          {kindOf(file) === "VIDEO" ? "Video" : "Photo"} ·{" "}
+                          {formatBytes(file.size)}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-sm font-medium text-white">
+                        Linked media
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => inputRef.current?.click()}
+                      className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/25 disabled:opacity-40"
+                    >
+                      Replace
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={clearMedia}
+                      className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/25 disabled:opacity-40"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-        ) : null}
-        <Field label="Caption">
-          <Textarea
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            maxLength={2200}
-            placeholder="Write a caption…"
-          />
-        </Field>
-        {error ? <p className="text-sm text-[#ed4956]">{error}</p> : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={pending || !imageUrl.trim()}>
-            {pending ? "Sharing…" : "Share"}
-          </Button>
+
+          {/* Details */}
+          <div className="flex flex-col px-5 py-5 sm:px-6">
+            <p className="z-glyph mb-1">Compose</p>
+            <h3 className="font-display text-xl font-semibold tracking-[-0.03em]">
+              {hasMedia ? "Add a caption" : "Add your media"}
+            </h3>
+            <p className="mt-1.5 text-sm text-[var(--z-muted)]">
+              Share a still or a short clip with the people you follow.
+            </p>
+
+            <div className="mt-6 flex-1 space-y-5">
+              <Field label="Caption" hint={`${caption.length}/2200`}>
+                <Textarea
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  maxLength={2200}
+                  placeholder="What’s this about?"
+                  className="min-h-[140px] resize-none"
+                  disabled={pending}
+                />
+              </Field>
+
+              <div>
+                <button
+                  type="button"
+                  disabled={pending || Boolean(file)}
+                  onClick={() => {
+                    setShowUrl((v) => !v);
+                    if (!showUrl) {
+                      setMode("url");
+                      setFile(null);
+                    } else {
+                      setMode("upload");
+                      setImageUrl("");
+                    }
+                  }}
+                  className="text-xs font-semibold text-[var(--z-muted)] transition hover:text-[var(--z-accent)] disabled:opacity-40"
+                >
+                  {showUrl ? "Hide media URL" : "Use a media URL instead"}
+                </button>
+                {showUrl ? (
+                  <div className="mt-3">
+                    <Field
+                      label="Media URL"
+                      hint="Public https image or video link"
+                    >
+                      <Input
+                        value={imageUrl}
+                        onChange={(e) => {
+                          setImageUrl(e.target.value);
+                          setMode("url");
+                          setFile(null);
+                        }}
+                        type="url"
+                        placeholder="https://…"
+                        disabled={pending}
+                      />
+                    </Field>
+                  </div>
+                ) : null}
+              </div>
+
+              {error ? (
+                <p className="rounded-[var(--z-radius-sm)] border border-[var(--z-danger)]/30 bg-[var(--z-danger-soft)] px-3 py-2 text-sm text-[var(--z-danger)]">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[var(--z-border)] pt-4 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onClose}
+                disabled={pending}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={pending || !canSubmit}>
+                {pending ? "Sharing…" : "Share post"}
+              </Button>
+            </div>
+          </div>
         </div>
       </form>
     </Modal>

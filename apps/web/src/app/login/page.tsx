@@ -2,22 +2,44 @@ import { LoginForm } from "@/components/auth/login-form";
 
 export default function LoginPage() {
   return (
-    <main className="relative flex min-h-dvh items-center justify-center px-4 py-10">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(225,48,108,0.12),transparent_40%),radial-gradient(circle_at_80%_0%,rgba(8,102,255,0.12),transparent_35%)]"
-      />
-      <div className="relative w-full max-w-md rounded-2xl border border-[var(--ig-border)] bg-white p-8 shadow-[0_12px_40px_rgba(28,30,33,0.06)]">
-        <div className="mb-8 text-center">
-          <p className="font-[family-name:var(--font-display)] text-4xl tracking-tight text-[var(--ig-text)]">
+    <main className="z-auth-stage">
+      <section className="z-auth-brand" aria-hidden>
+        <div className="relative z-10">
+          <span className="z-mark !bg-white !text-black">Z</span>
+          <p className="mt-10 font-display text-5xl font-bold tracking-[-0.04em] text-white">
             Zynon
           </p>
-          <p className="mt-2 text-sm text-[var(--ig-muted)]">
-            Log in to manage your Accounts Center
+          <p className="mt-4 max-w-sm text-base leading-relaxed text-white/65">
+            Posts, people, and messages.
           </p>
         </div>
-        <LoginForm />
-      </div>
+        <p className="relative z-10 z-glyph text-white/45">
+          Feed · Messages · People
+        </p>
+      </section>
+
+      <section className="relative flex min-h-dvh items-center justify-center px-4 py-12">
+        <div className="relative w-full max-w-[400px] z-enter">
+          <div className="mb-8 md:mb-10">
+            <div className="mb-5 flex items-center gap-3 md:hidden">
+              <span className="z-mark">Z</span>
+              <span className="font-display text-2xl font-bold tracking-tight">
+                Zynon
+              </span>
+            </div>
+            <p className="z-glyph mb-2">Welcome back</p>
+            <h1 className="font-display text-[1.75rem] font-bold tracking-[-0.03em] text-[var(--z-text)]">
+              Sign in
+            </h1>
+            <p className="mt-2 text-sm text-[var(--z-muted)]">
+              Continue where your conversations left off.
+            </p>
+          </div>
+          <div className="rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-6 shadow-[var(--z-shadow)] sm:p-8">
+            <LoginForm />
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

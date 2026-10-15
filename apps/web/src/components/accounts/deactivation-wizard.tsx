@@ -69,27 +69,27 @@ export function DeactivationWizard() {
     return (
       <div className="space-y-5">
         <div>
-          <p className="text-sm text-[var(--ig-muted)]">
+          <p className="text-sm text-[var(--z-muted)]">
             <Link
               href="/accounts/account"
-              className="font-medium text-[var(--ig-blue)] hover:underline"
+              className="font-medium text-[var(--z-accent)] hover:underline"
             >
               Account ownership and control
             </Link>
-            <span className="mx-1.5 text-[var(--ig-border)]">/</span>
+            <span className="mx-1.5 text-[var(--z-border)]">/</span>
             Deactivation or deletion
           </p>
-          <h1 className="mt-3 font-[family-name:var(--font-display)] text-3xl tracking-tight">
+          <h1 className="mt-3 font-display text-3xl tracking-tight">
             Deactivation or deletion
           </h1>
-          <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[var(--ig-muted)]">
+          <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[var(--z-muted)]">
             If you want to leave Zynon temporarily, deactivate your account. If
             you want to leave permanently, you can schedule deletion.
           </p>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-[var(--ig-border)] bg-white">
-          <label className="flex cursor-pointer gap-3 border-b border-[var(--ig-border)] px-5 py-4 hover:bg-[var(--ig-row-hover)]">
+        <div className="overflow-hidden rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)]">
+          <label className="flex cursor-pointer gap-3 border-b border-[var(--z-border)] px-5 py-4 hover:bg-[var(--z-hover)]">
             <input
               type="radio"
               name="lifecycle"
@@ -98,15 +98,15 @@ export function DeactivationWizard() {
               onChange={() => setChoice("deactivate")}
             />
             <span>
-              <span className="block text-[15px] font-semibold text-[var(--ig-text)]">
+              <span className="block text-[15px] font-semibold text-[var(--z-text)]">
                 Deactivate account
               </span>
-              <span className="mt-1 block text-sm text-[var(--ig-muted)]">
+              <span className="mt-1 block text-sm text-[var(--z-muted)]">
                 Hide your profile. You can reactivate anytime by logging in.
               </span>
             </span>
           </label>
-          <label className="flex cursor-pointer gap-3 px-5 py-4 hover:bg-[var(--ig-row-hover)]">
+          <label className="flex cursor-pointer gap-3 px-5 py-4 hover:bg-[var(--z-hover)]">
             <input
               type="radio"
               name="lifecycle"
@@ -115,10 +115,10 @@ export function DeactivationWizard() {
               onChange={() => setChoice("delete")}
             />
             <span>
-              <span className="block text-[15px] font-semibold text-[var(--ig-text)]">
+              <span className="block text-[15px] font-semibold text-[var(--z-text)]">
                 Delete account
               </span>
-              <span className="mt-1 block text-sm text-[var(--ig-muted)]">
+              <span className="mt-1 block text-sm text-[var(--z-muted)]">
                 Schedule permanent deletion after 30 days. Logging in cancels it.
               </span>
             </span>
@@ -147,22 +147,22 @@ export function DeactivationWizard() {
         <div>
           <button
             type="button"
-            className="text-sm font-medium text-[var(--ig-blue)] hover:underline"
+            className="text-sm font-medium text-[var(--z-accent)] hover:underline"
             onClick={() => setStep("choose")}
           >
             ← Back
           </button>
-          <h1 className="mt-3 font-[family-name:var(--font-display)] text-3xl tracking-tight">
+          <h1 className="mt-3 font-display text-3xl tracking-tight">
             {isDelete ? "Delete your account?" : "Deactivate your account?"}
           </h1>
         </div>
 
-        <div className="rounded-2xl border border-[var(--ig-border)] bg-white px-5 py-5 text-[15px] leading-relaxed text-[var(--ig-muted)]">
+        <div className="rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] px-5 py-5 text-[15px] leading-relaxed text-[var(--z-muted)]">
           {isDelete ? (
             <ul className="list-disc space-y-2 pl-5">
               <li>Your account will be deactivated right away.</li>
               <li>
-                After <span className="font-medium text-[var(--ig-text)]">30 days</span>,
+                After <span className="font-medium text-[var(--z-text)]">30 days</span>,
                 it will be permanently deleted.
               </li>
               <li>Logging back in during those 30 days cancels deletion.</li>
@@ -205,23 +205,23 @@ export function DeactivationWizard() {
       <div>
         <button
           type="button"
-          className="text-sm font-medium text-[var(--ig-blue)] hover:underline"
+          className="text-sm font-medium text-[var(--z-accent)] hover:underline"
           onClick={() => setStep("info")}
         >
           ← Back
         </button>
-        <h1 className="mt-3 font-[family-name:var(--font-display)] text-3xl tracking-tight">
+        <h1 className="mt-3 font-display text-3xl tracking-tight">
           Enter your password
         </h1>
-        <p className="mt-2 text-[15px] text-[var(--ig-muted)]">
+        <p className="mt-2 text-[15px] text-[var(--z-muted)]">
           For your security, re-enter your password
           {user.twoFactorEnabled ? " and authentication code" : ""} to{" "}
           {isDelete ? "schedule deletion" : "deactivate"}{" "}
-          <span className="font-medium text-[var(--ig-text)]">@{user.username}</span>.
+          <span className="font-medium text-[var(--z-text)]">@{user.username}</span>.
         </p>
       </div>
 
-      <div className="space-y-4 rounded-2xl border border-[var(--ig-border)] bg-white px-5 py-5">
+      <div className="space-y-4 rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] px-5 py-5">
         <Field label="Password">
           <Input
             type="password"
@@ -251,7 +251,7 @@ export function DeactivationWizard() {
             />
           </Field>
         ) : null}
-        {error ? <p className="text-sm text-[#ed4956]">{error}</p> : null}
+        {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
       </div>
 
       <div className="flex justify-end gap-2">

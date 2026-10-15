@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { RequireAuth } from "@/components/accounts/require-auth";
+import { AppShell } from "@/components/layout/app-shell";
 import { useAuth } from "@/providers/auth-provider";
 
 type NavItem = { href: string; label: string; exact?: boolean };
@@ -57,7 +58,10 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: "Your app and media",
     items: [
       { href: "/settings/device-permissions", label: "Device permissions" },
-      { href: "/settings/archiving-and-downloading", label: "Archiving and downloading" },
+      {
+        href: "/settings/archiving-and-downloading",
+        label: "Archiving and downloading",
+      },
       { href: "/settings/accessibility", label: "Accessibility" },
       { href: "/settings/language", label: "Language" },
       { href: "/settings/data-usage", label: "Data usage and media quality" },
@@ -75,118 +79,73 @@ const navGroups: { title: string; items: NavItem[] }[] = [
   },
 ];
 
+function navClass(active: boolean) {
+  return [
+    "rounded-full px-3 py-2 text-sm transition-colors",
+    active
+      ? "bg-[var(--z-accent-soft)] font-medium text-[var(--z-accent)]"
+      : "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
+  ].join(" ");
+}
+
 export function SettingsShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
 
   return (
     <RequireAuth>
-      <div className="min-h-dvh bg-white">
-        <header className="sticky top-0 z-20 border-b border-[var(--ig-border)] bg-white">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-            <div className="flex items-center gap-4">
-              <Link
-                href={user ? `/${user.username}` : "/"}
-                className="font-[family-name:var(--font-display)] text-2xl tracking-tight"
-              >
-                Zynon
-              </Link>
-              <span className="hidden text-sm text-[var(--ig-muted)] sm:inline">
-                Settings and activity
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href={user ? `/${user.username}` : "/"}
-                className="rounded-lg px-2.5 py-1.5 text-sm text-[var(--ig-muted)] hover:bg-[var(--ig-row-hover)] hover:text-[var(--ig-text)]"
-              >
-                Profile
-              </Link>
-              <Link
-                href="/accounts"
-                className="rounded-lg px-2.5 py-1.5 text-sm text-[var(--ig-muted)] hover:bg-[var(--ig-row-hover)] hover:text-[var(--ig-text)]"
-              >
-                Accounts Center
-              </Link>
-              <button
-                type="button"
-                className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-[#ed4956] hover:bg-[var(--ig-row-hover)]"
-                onClick={() => {
-                  void logout().then(() => {
-                    window.location.href = "/login";
-                  });
-                }}
-              >
-                Log out
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <div className="mx-auto grid max-w-6xl gap-0 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <aside className="border-r border-[var(--ig-border)] lg:min-h-[calc(100dvh-56px)]">
-            <div className="sticky top-14 max-h-[calc(100dvh-56px)] overflow-y-auto px-3 py-4">
+      <AppShell>
+        <div className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 lg:grid-cols-[250px_minmax(0,1fr)]">
+          <aside className="hidden border-r border-[var(--z-border)] lg:block">
+            <div className="sticky top-0 max-h-dvh overflow-y-auto px-3 py-6">
               <Link
                 href="/settings"
-                className={[
-                  "mb-3 block rounded-lg px-3 py-2.5 text-[15px] font-semibold",
-                  pathname === "/settings"
-                    ? "bg-[var(--ig-row-hover)]"
-                    : "hover:bg-[var(--ig-row-hover)]",
-                ].join(" ")}
+                className={["mb-1 block", navClass(pathname === "/settings")].join(
+                  " ",
+                )}
               >
-                Settings and activity
+                Settings
+              </Link>
+              <Link
+                href="/settings#appearance"
+                className={navClass(false) + " mb-1 block"}
+              >
+                Theme
               </Link>
               <Link
                 href="/settings/follow-requests"
                 className={[
-                  "mb-4 block rounded-lg px-3 py-2 text-sm",
-                  pathname === "/settings/follow-requests"
-                    ? "bg-[var(--ig-row-hover)] font-semibold"
-                    : "text-[var(--ig-muted)] hover:bg-[var(--ig-row-hover)] hover:text-[var(--ig-text)]",
+                  "mb-5 block",
+                  navClass(pathname === "/settings/follow-requests"),
                 ].join(" ")}
               >
                 Follow requests
               </Link>
               {navGroups.map((group) => (
                 <div key={group.title} className="mb-5">
-                  <p className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ig-muted)]">
+                  <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--z-muted)]">
                     {group.title}
                   </p>
                   <nav className="flex flex-col gap-0.5">
-                    {group.items.map((item) => {
-                      const active = pathname === item.href;
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          className={[
-                            "rounded-lg px-3 py-2 text-sm transition-colors",
-                            active
-                              ? "bg-[var(--ig-row-hover)] font-semibold text-[var(--ig-text)]"
-                              : "text-[var(--ig-text)] hover:bg-[var(--ig-row-hover)]",
-                          ].join(" ")}
-                        >
-                          {item.label}
-                        </Link>
-                      );
-                    })}
+                    {group.items.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={navClass(pathname === item.href)}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
                   </nav>
                 </div>
               ))}
-              <div className="border-t border-[var(--ig-border)] pt-3">
-                <p className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ig-muted)]">
-                  Login
-                </p>
-                <Link
-                  href="/accounts"
-                  className="block rounded-lg px-3 py-2 text-sm hover:bg-[var(--ig-row-hover)]"
-                >
+              <div className="border-t border-[var(--z-border)] pt-3">
+                <Link href="/accounts" className={["block", navClass(false)].join(" ")}>
                   Accounts Center
                 </Link>
                 <button
                   type="button"
-                  className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#ed4956] hover:bg-[var(--ig-row-hover)]"
+                  className="mt-0.5 w-full rounded-full px-3 py-2 text-left text-sm text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
                   onClick={() => {
                     void logout().then(() => {
                       window.location.href = "/login";
@@ -198,9 +157,11 @@ export function SettingsShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           </aside>
-          <main className="min-w-0 px-4 py-6 md:px-8 md:py-8">{children}</main>
+          <main className="min-w-0 px-4 py-6 pb-20 sm:px-6 md:px-8 md:py-8 md:pb-8">
+            {children}
+          </main>
         </div>
-      </div>
+      </AppShell>
     </RequireAuth>
   );
 }

@@ -10,10 +10,10 @@ export default function AccountsHubPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-3xl tracking-tight text-[var(--ig-text)]">
+        <h1 className="font-display text-3xl tracking-tight text-[var(--z-text)]">
           Accounts Center
         </h1>
-        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-[var(--ig-muted)]">
+        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-[var(--z-muted)]">
           Manage your Zynon account info, login security, and devices — similar
           to Instagram&apos;s Accounts Center.
         </p>
@@ -25,11 +25,11 @@ export default function AccountsHubPage() {
             {(user?.fullName || user?.username || "?").slice(0, 1).toUpperCase()}
           </div>
           <div>
-            <p className="text-base font-semibold text-[var(--ig-text)]">
+            <p className="text-base font-semibold text-[var(--z-text)]">
               {user?.fullName || user?.username}
             </p>
-            <p className="text-sm text-[var(--ig-muted)]">@{user?.username}</p>
-            <p className="text-sm text-[var(--ig-muted)]">{user?.email}</p>
+            <p className="text-sm text-[var(--z-muted)]">@{user?.username}</p>
+            <p className="text-sm text-[var(--z-muted)]">{user?.email}</p>
           </div>
         </div>
       </Panel>

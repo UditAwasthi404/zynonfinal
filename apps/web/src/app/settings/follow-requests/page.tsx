@@ -59,14 +59,14 @@ export default function FollowRequestsPage() {
       title="Follow requests"
       description="When your account is private, people who want to follow you appear here."
     >
-      {error ? <p className="mb-3 text-sm text-[#ed4956]">{error}</p> : null}
+      {error ? <p className="mb-3 text-sm text-[var(--z-danger)]">{error}</p> : null}
       <SettingsCard>
         {loading ? (
-          <p className="px-4 py-8 text-center text-sm text-[var(--ig-muted)]">
+          <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
             Loading…
           </p>
         ) : items.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-[var(--ig-muted)]">
+          <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
             No pending requests
           </p>
         ) : (
@@ -74,7 +74,7 @@ export default function FollowRequestsPage() {
             {items.map((item) => (
               <li
                 key={item.id}
-                className="flex items-center gap-3 border-b border-[var(--ig-border)] px-4 py-3 last:border-b-0"
+                className="flex items-center gap-3 border-b border-[var(--z-border)] px-4 py-3 last:border-b-0"
               >
                 <Link
                   href={`/${item.user.username}`}
@@ -90,7 +90,7 @@ export default function FollowRequestsPage() {
                       {item.user.username}
                     </p>
                     {item.user.fullName ? (
-                      <p className="truncate text-sm text-[var(--ig-muted)]">
+                      <p className="truncate text-sm text-[var(--z-muted)]">
                         {item.user.fullName}
                       </p>
                     ) : null}

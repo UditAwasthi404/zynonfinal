@@ -1,0 +1,151 @@
+import { useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { Link, router } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { api, ApiError } from "@/lib/api";
+import type { AuthResponse } from "@/lib/types";
+import { colors, space } from "@/lib/theme";
+import { useAuth } from "@/providers/auth-provider";
+import { Button, Field, Title } from "@/components/ui";
+
+export default function LoginScreen() {
+  const { setSession } = useAuth();
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [preAuth, setPreAuth] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit() {
+    setBusy(true);
+    setError(null);
+    try {
+      if (preAuth) {
+        const res = await api.verifyTwoFactorLogin({
+          preAuthToken: preAuth,
+          code: code.trim(),
+        });
+        await setSession(res);
+        router.replace("/(tabs)");
+        return;
+      }
+      const res = await api.login({
+        identifier: identifier.trim(),
+        password,
+      });
+      if ("requiresTwoFactor" in res && res.requiresTwoFactor) {
+        setPreAuth(res.preAuthToken);
+        return;
+      }
+      await setSession(res as AuthResponse);
+      router.replace("/(tabs)");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Login failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.wrap}
+      >
+        <View style={styles.brand}>
+          <View style={styles.logo}>
+            <Text style={styles.logoText}>Z</Text>
+          </View>
+          <Title>Zynon</Title>
+          <Text style={styles.sub}>Log in to continue</Text>
+        </View>
+
+        <View style={styles.card}>
+          {preAuth ? (
+            <Field
+              value={code}
+              onChangeText={setCode}
+              placeholder="2FA code"
+              keyboardType="number-pad"
+              autoFocus
+            />
+          ) : (
+            <>
+              <Field
+                value={identifier}
+                onChangeText={setIdentifier}
+                placeholder="Email or username"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Field
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Password"
+                secureTextEntry
+              />
+            </>
+          )}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Button
+            label={preAuth ? "Verify" : "Log in"}
+            onPress={() => void onSubmit()}
+            loading={busy}
+            disabled={
+              preAuth
+                ? code.trim().length < 4
+                : !identifier.trim() || !password
+            }
+          />
+        </View>
+
+        <Text style={styles.footerText}>
+          No account?{" "}
+          <Link href="/(auth)/signup" style={styles.link}>
+            Sign up
+          </Link>
+        </Text>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  wrap: { flex: 1, padding: space.xl, justifyContent: "center" },
+  brand: { alignItems: "center", marginBottom: 28 },
+  logo: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  logoText: { color: "#fff", fontSize: 22, fontWeight: "700" },
+  sub: { marginTop: 6, color: colors.muted, fontSize: 14 },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space.xl,
+    gap: 12,
+  },
+  error: { color: colors.danger, fontSize: 13 },
+  footerText: {
+    marginTop: 20,
+    textAlign: "center",
+    color: colors.muted,
+    fontSize: 14,
+  },
+  link: { color: colors.accent, fontWeight: "600" },
+});

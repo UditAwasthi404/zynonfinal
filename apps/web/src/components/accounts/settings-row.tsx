@@ -17,18 +17,18 @@ export function SettingsRow({
   const content = (
     <>
       <div className="min-w-0 flex-1">
-        <div className="text-[15px] font-medium text-[var(--ig-text)]">
+        <div className="text-[15px] font-medium text-[var(--z-text)]">
           {title}
         </div>
         {description ? (
-          <p className="mt-0.5 text-sm text-[var(--ig-muted)]">{description}</p>
+          <p className="mt-0.5 text-sm text-[var(--z-muted)]">{description}</p>
         ) : null}
       </div>
       {value ? (
-        <div className="shrink-0 text-sm text-[var(--ig-muted)]">{value}</div>
+        <div className="shrink-0 text-sm text-[var(--z-muted)]">{value}</div>
       ) : null}
       {trailing ?? (
-        <span className="shrink-0 text-[var(--ig-muted)]" aria-hidden>
+        <span className="shrink-0 text-[var(--z-muted)]" aria-hidden>
           ›
         </span>
       )}
@@ -36,7 +36,7 @@ export function SettingsRow({
   );
 
   const className =
-    "flex w-full items-center gap-3 border-b border-[var(--ig-border)] px-4 py-3.5 text-left transition-colors last:border-b-0 hover:bg-[var(--ig-row-hover)]";
+    "flex w-full items-center gap-3 border-b border-[var(--z-border)] px-4 py-3.5 text-left transition-colors last:border-b-0 hover:bg-[var(--z-hover)]";
 
   if (href) {
     return (

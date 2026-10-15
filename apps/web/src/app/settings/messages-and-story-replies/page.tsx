@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   SettingsCard,
   SettingsPage,
@@ -14,7 +15,7 @@ export default function MessagesStoryRepliesPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Messages and story replies">
-        <p className="text-sm text-[var(--ig-muted)]">Loading…</p>
+        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
       </SettingsPage>
     );
   }
@@ -24,6 +25,14 @@ export default function MessagesStoryRepliesPage() {
       title="Messages and story replies"
       description="Choose who can message you and reply to your stories."
     >
+      <p className="mb-4 text-sm">
+        <Link
+          href="/messages"
+          className="font-semibold text-[var(--z-accent)] hover:opacity-80"
+        >
+          Open Messages inbox →
+        </Link>
+      </p>
       <SettingsCard>
         <SettingsRowToggle
           title="Message requests"
@@ -54,7 +63,7 @@ export default function MessagesStoryRepliesPage() {
           }
         />
       </SettingsCard>
-      {error ? <p className="mt-3 text-sm text-[#ed4956]">{error}</p> : null}
+      {error ? <p className="mt-3 text-sm text-[var(--z-danger)]">{error}</p> : null}
     </SettingsPage>
   );
 }

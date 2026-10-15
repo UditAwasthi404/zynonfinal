@@ -1,40 +1,31 @@
-"use client";
+import { Suspense } from "react";
+import { UsernameView } from "./username-view";
 
-import { use } from "react";
-import { ProfileView } from "@/components/profile/profile-view";
+function ProfileFallback() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center text-[var(--z-muted)]">
+      Loading…
+    </div>
+  );
+}
 
-const RESERVED = new Set([
-  "login",
-  "signup",
-  "accounts",
-  "api",
-  "settings",
-  "explore",
-  "reels",
-  "messages",
-  "notifications",
-]);
+async function UsernameRoute({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}) {
+  const { username } = await params;
+  return <UsernameView username={username} />;
+}
 
 export default function UsernameProfilePage({
   params,
 }: {
   params: Promise<{ username: string }>;
 }) {
-  const { username } = use(params);
-  const decoded = decodeURIComponent(username).toLowerCase();
-
-  if (RESERVED.has(decoded)) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center px-4 text-center">
-        <div>
-          <h1 className="text-2xl font-bold">Page not found</h1>
-          <p className="mt-2 text-sm text-[var(--ig-muted)]">
-            This path is reserved.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return <ProfileView username={decoded} />;
+  return (
+    <Suspense fallback={<ProfileFallback />}>
+      <UsernameRoute params={params} />
+    </Suspense>
+  );
 }

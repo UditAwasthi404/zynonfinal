@@ -14,7 +14,7 @@ export default function TagsMentionsPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Tags and mentions">
-        <p className="text-sm text-[var(--ig-muted)]">Loading…</p>
+        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
       </SettingsPage>
     );
   }
@@ -50,7 +50,7 @@ export default function TagsMentionsPage() {
           }
         />
       </SettingsCard>
-      {error ? <p className="mt-3 text-sm text-[#ed4956]">{error}</p> : null}
+      {error ? <p className="mt-3 text-sm text-[var(--z-danger)]">{error}</p> : null}
     </SettingsPage>
   );
 }

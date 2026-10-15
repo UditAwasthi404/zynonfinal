@@ -63,13 +63,13 @@ export function SessionsPanel() {
   }
 
   if (loading) {
-    return <p className="px-5 py-6 text-sm text-[var(--ig-muted)]">Loading sessions…</p>;
+    return <p className="px-5 py-6 text-sm text-[var(--z-muted)]">Loading sessions…</p>;
   }
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--ig-border)] px-5 py-4">
-        <p className="text-sm text-[var(--ig-muted)]">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--z-border)] px-5 py-4">
+        <p className="text-sm text-[var(--z-muted)]">
           These are the devices currently logged into your Zynon account.
         </p>
         <Button
@@ -82,18 +82,18 @@ export function SessionsPanel() {
       </div>
 
       {error ? (
-        <p className="px-5 py-3 text-sm text-[#ed4956]">{error}</p>
+        <p className="px-5 py-3 text-sm text-[var(--z-danger)]">{error}</p>
       ) : null}
 
       <ul>
         {sessions.map((session) => (
           <li
             key={session.id}
-            className="flex items-start justify-between gap-4 border-b border-[var(--ig-border)] px-5 py-4 last:border-b-0"
+            className="flex items-start justify-between gap-4 border-b border-[var(--z-border)] px-5 py-4 last:border-b-0"
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <p className="truncate text-[15px] font-semibold text-[var(--ig-text)]">
+                <p className="truncate text-[15px] font-semibold text-[var(--z-text)]">
                   {session.device.name || session.device.platform}
                 </p>
                 {session.current ? (
@@ -102,11 +102,11 @@ export function SessionsPanel() {
                   </span>
                 ) : null}
               </div>
-              <p className="mt-1 text-sm text-[var(--ig-muted)]">
+              <p className="mt-1 text-sm text-[var(--z-muted)]">
                 {session.device.platform}
                 {session.device.appVersion ? ` · ${session.device.appVersion}` : ""}
               </p>
-              <p className="mt-1 text-sm text-[var(--ig-muted)]">
+              <p className="mt-1 text-sm text-[var(--z-muted)]">
                 Active {formatWhen(session.lastActiveAt)}
                 {session.ipAddress ? ` · ${session.ipAddress}` : ""}
               </p>
