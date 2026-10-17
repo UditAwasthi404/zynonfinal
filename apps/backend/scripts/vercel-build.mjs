@@ -17,6 +17,11 @@ process.chdir(root);
 console.log('→ prisma generate');
 execSync('pnpm exec prisma generate', { stdio: 'inherit' });
 
+if (process.env.VERCEL_ENV === 'production') {
+  console.log('→ prisma migrate deploy');
+  execSync('pnpm exec prisma migrate deploy', { stdio: 'inherit' });
+}
+
 console.log('→ nest build');
 execSync('pnpm exec nest build', { stdio: 'inherit' });
 
