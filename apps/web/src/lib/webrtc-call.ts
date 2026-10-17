@@ -17,6 +17,9 @@ export type WebRtcCallHandle = {
   pc: RTCPeerConnection;
   /** Caller should invoke once the call is ACTIVE so the callee’s PC exists. */
   startOffering: () => Promise<void>;
+  setMicMuted: (muted: boolean) => void;
+  setCameraEnabled: (enabled: boolean) => void;
+  flipCamera: () => Promise<void>;
   close: () => void;
 };
 
@@ -38,6 +41,8 @@ export async function createWebRtcCall(opts: {
   polite: boolean;
   /** If false, caller waits for startOffering() after call becomes ACTIVE. */
   offerImmediately?: boolean;
+  /** Fired when a remote media track is attached (same MediaStream instance). */
+  onRemoteTrack?: () => void;
 }): Promise<WebRtcCallHandle> {
   const localStream = await navigator.mediaDevices.getUserMedia({
     audio: true,
@@ -52,11 +57,14 @@ export async function createWebRtcCall(opts: {
   }
 
   pc.ontrack = (ev) => {
+    let added = false;
     for (const track of ev.streams[0]?.getTracks() ?? [ev.track]) {
       if (![...remoteStream.getTracks()].some((t) => t.id === track.id)) {
         remoteStream.addTrack(track);
+        added = true;
       }
     }
+    if (added) opts.onRemoteTrack?.();
   };
 
   pc.onicecandidate = (ev) => {
@@ -144,11 +152,62 @@ export async function createWebRtcCall(opts: {
     await startOffering();
   }
 
+  function setMicMuted(muted: boolean) {
+    for (const track of localStream.getAudioTracks()) {
+      track.enabled = !muted;
+    }
+  }
+
+  function setCameraEnabled(enabled: boolean) {
+    for (const track of localStream.getVideoTracks()) {
+      track.enabled = enabled;
+    }
+  }
+
+  async function flipCamera() {
+    if (opts.kind !== "VIDEO") return;
+    const current = localStream.getVideoTracks()[0];
+    if (!current) return;
+    const facing = current.getSettings().facingMode;
+    const nextFacing = facing === "environment" ? "user" : "environment";
+    let replacement: MediaStream;
+    try {
+      replacement = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: nextFacing } },
+      });
+    } catch {
+      try {
+        replacement = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: true,
+        });
+      } catch {
+        return;
+      }
+    }
+    const nextTrack = replacement.getVideoTracks()[0];
+    if (!nextTrack) {
+      for (const t of replacement.getTracks()) t.stop();
+      return;
+    }
+    const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+    if (sender) {
+      await sender.replaceTrack(nextTrack);
+    }
+    localStream.removeTrack(current);
+    localStream.addTrack(nextTrack);
+    current.stop();
+  }
+
   return {
     localStream,
     remoteStream,
     pc,
     startOffering,
+    setMicMuted,
+    setCameraEnabled,
+    flipCamera,
     close: () => {
       sock?.off("call:signal", onSignal);
       for (const t of localStream.getTracks()) t.stop();

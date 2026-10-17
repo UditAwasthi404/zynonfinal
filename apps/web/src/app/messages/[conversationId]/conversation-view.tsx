@@ -170,8 +170,10 @@ export function ConversationView({
   const { user } = useAuth();
   const {
     call: shellCall,
+    minimized: callMinimized,
     startCall: shellStartCall,
     endCall: shellEndCall,
+    expandCall,
   } = useCall();
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [messages, setMessages] = useState<LocalMessage[]>([]);
@@ -1098,13 +1100,19 @@ export function ConversationView({
           </button>
         </header>
 
-        {shellCall?.conversationId === conversationId ? (
-          <div className="shrink-0 border-b border-[var(--z-border)] bg-[var(--z-accent-soft)] px-3 py-2 text-center text-[12px] font-medium text-[var(--z-text)]">
-            {shellCall.kind === "VIDEO" ? "Video" : "Audio"} call{" "}
-            {shellCall.status.toLowerCase()}…
+        {shellCall?.conversationId === conversationId && callMinimized ? (
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/10 bg-[#31c452] px-3 py-2.5 text-[13px] font-semibold text-white">
             <button
               type="button"
-              className="ml-3 font-semibold text-[var(--z-danger)]"
+              className="min-w-0 flex-1 truncate text-left"
+              onClick={expandCall}
+            >
+              Tap to return to{" "}
+              {shellCall.kind === "VIDEO" ? "video" : "audio"} call
+            </button>
+            <button
+              type="button"
+              className="shrink-0 rounded-full bg-white/20 px-3 py-1 text-[12px] font-semibold"
               onClick={() => void shellEndCall()}
             >
               End

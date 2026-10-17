@@ -19,6 +19,8 @@ export function useMessagesCall(
   resolvePeer?: (conversationId: string) => CallPeerInfo | null,
 ) {
   const [call, setCall] = useState<CallOverlayState | null>(null);
+  const [micMuted, setMicMutedState] = useState(false);
+  const [cameraOff, setCameraOffState] = useState(false);
   const handleRef = useRef<WebRtcCallHandle | null>(null);
   const callRef = useRef<CallOverlayState | null>(null);
   callRef.current = call;
@@ -36,7 +38,29 @@ export function useMessagesCall(
   const clearCall = useCallback(() => {
     teardownMedia();
     setCall(null);
+    setMicMutedState(false);
+    setCameraOffState(false);
   }, [teardownMedia]);
+
+  const setMicMuted = useCallback((muted: boolean) => {
+    handleRef.current?.setMicMuted(muted);
+    setMicMutedState(muted);
+  }, []);
+
+  const setCameraEnabled = useCallback((enabled: boolean) => {
+    handleRef.current?.setCameraEnabled(enabled);
+    setCameraOffState(!enabled);
+  }, []);
+
+  const flipCamera = useCallback(async () => {
+    await handleRef.current?.flipCamera();
+    // Force React to re-bind local video after track swap.
+    setCall((prev) =>
+      prev && prev.localStream
+        ? { ...prev, localStream: prev.localStream }
+        : prev,
+    );
+  }, []);
 
   const resolvePeerInfo = useCallback((conversationId: string): CallPeerInfo => {
     return (
@@ -62,12 +86,20 @@ export function useMessagesCall(
           kind: next.kind,
           polite: role === "callee",
           offerImmediately,
+          onRemoteTrack: () => {
+            setCall((prev) =>
+              prev && prev.callId === next.callId
+                ? { ...prev, mediaEpoch: (prev.mediaEpoch ?? 0) + 1 }
+                : prev,
+            );
+          },
         });
         handleRef.current = handle;
         setCall({
           ...next,
           localStream: handle.localStream,
           remoteStream: handle.remoteStream,
+          mediaEpoch: 0,
         });
         return handle;
       } catch {
@@ -115,7 +147,11 @@ export function useMessagesCall(
     const current = callRef.current;
     if (!current || current.role !== "callee") return;
     // Create PC first so we can accept the caller's offer, then mark ACTIVE.
-    const next = { ...current, status: "ACTIVE" };
+    const next = {
+      ...current,
+      status: "ACTIVE",
+      connectedAt: Date.now(),
+    };
     setCall(next);
     const handle = await attachMedia(next, "callee", false);
     try {
@@ -183,7 +219,11 @@ export function useMessagesCall(
         if (existing?.callId === callId) {
           setCall((prev) =>
             prev && prev.callId === callId
-              ? { ...prev, status: payload.call!.status }
+              ? {
+                  ...prev,
+                  status: payload.call!.status,
+                  connectedAt: prev.connectedAt ?? Date.now(),
+                }
               : prev,
           );
           // Caller: fire offer now that callee is answering / PC is up.
@@ -275,10 +315,15 @@ export function useMessagesCall(
 
   return {
     call,
+    micMuted,
+    cameraOff,
     startCall,
     answerCall,
     declineCall,
     endCall,
     rememberPeer,
+    setMicMuted,
+    setCameraEnabled,
+    flipCamera,
   };
 }
