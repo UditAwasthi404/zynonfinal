@@ -80,7 +80,22 @@ enum ConversationKind {
 
 enum ConversationRole {
   OWNER
+  ADMIN
   MEMBER
+}
+
+enum CallKind {
+  AUDIO
+  VIDEO
+}
+
+enum CallStatus {
+  RINGING
+  ACTIVE
+  ENDED
+  MISSED
+  DECLINED
+  BUSY
 }
 
 /// Post / story media kind (imageUrl holds the path for both)
@@ -97,6 +112,8 @@ enum MessageType {
   VOICE
   GIF
   IMAGE
+  SYSTEM
+  CALL
 }
 
 enum NotificationType {
@@ -168,12 +185,17 @@ model User {
   conversationsHigh    Conversation[]  @relation("ConversationUserHigh")
   conversationMembers  ConversationMember[]
   messagesSent         Message[]
+  messageReactions     MessageReaction[]
   notificationsRecv    Notification[]  @relation("NotificationRecipient")
   notificationsActed   Notification[]  @relation("NotificationActor")
   stories              Story[]
   storyViews           StoryView[]
   storyLikes           StoryLike[]
   passwordResetTokens  PasswordResetToken[]
+  presence             UserPresence?
+  linkedDevices        LinkedDevice[]
+  callsInitiated       CallSession[]   @relation("CallInitiator")
+  encryptedBackup      EncryptedBackup?
 
   @@index([deletionScheduledAt])
   @@index([status, deletionScheduledAt])
@@ -376,12 +398,19 @@ model Conversation {
   /// Per-user last-read timestamps (DIRECT)
   userLowLastReadAt  DateTime?
   userHighLastReadAt DateTime?
+  userLowLastDeliveredAt  DateTime?
+  userHighLastDeliveredAt DateTime?
+  /// Disappearing timer in seconds (0/null = off). 86400 / 604800 / 7776000
+  disappearAfterSec Int?
+  vanishMode   Boolean            @default(false)
+  theme        String?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
   /// Per-member AES room-key wraps for group E2E: { [userId]: "iv.ct" }
   e2eKeyWraps  Json?
   messages     Message[]
   members      ConversationMember[]
+  calls        CallSession[]
 
   @@unique([userLowId, userHighId])
   @@index([userLowId, status, lastMessageAt])
@@ -397,10 +426,18 @@ model ConversationMember {
   user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   role           ConversationRole @default(MEMBER)
   lastReadAt     DateTime?
+  lastDeliveredAt DateTime?
+  mutedUntil     DateTime?
+  pinnedAt       DateTime?
+  archivedAt     DateTime?
+  /// Soft-hide chat for this member only
+  hiddenAt       DateTime?
   joinedAt       DateTime         @default(now())
 
   @@unique([conversationId, userId])
   @@index([userId])
+  @@index([userId, pinnedAt])
+  @@index([userId, archivedAt])
 }
 
 model Message {
@@ -413,16 +450,92 @@ model Message {
   text           String?
   mediaUrl       String?
   durationMs     Int?
+  clientId       String?
+  replyToId      String?
+  replyTo        Message?     @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        Message[]    @relation("MessageReplies")
+  forwardedFromId String?
+  deletedAt      DateTime?
+  deletedForAll  Boolean      @default(false)
+  editedAt       DateTime?
+  expiresAt      DateTime?
+  vanishMode     Boolean      @default(false)
   sharedPostId   String?
   sharedPost     Post?        @relation("SharedPost", fields: [sharedPostId], references: [id], onDelete: SetNull)
   sharedStoryId  String?
   sharedStory    Story?       @relation("SharedStory", fields: [sharedStoryId], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
+  reactions      MessageReaction[]
 
   @@index([conversationId, createdAt])
   @@index([senderId])
   @@index([sharedPostId])
   @@index([sharedStoryId])
+  @@index([replyToId])
+  @@index([expiresAt])
+  @@unique([conversationId, clientId])
+}
+
+model MessageReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime @default(now())
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+}
+
+model UserPresence {
+  userId     String   @id
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  online     Boolean  @default(false)
+  lastSeenAt DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model LinkedDevice {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  deviceKey   String?
+  lastActiveAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  revokedAt   DateTime?
+
+  @@index([userId])
+}
+
+model EncryptedBackup {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Opaque ciphertext blob metadata (client-owned)
+  blobKey      String?
+  sizeBytes    Int      @default(0)
+  lastBackupAt DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model CallSession {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  initiatorId    String
+  initiator      User         @relation("CallInitiator", fields: [initiatorId], references: [id], onDelete: Cascade)
+  kind           CallKind     @default(AUDIO)
+  status         CallStatus   @default(RINGING)
+  startedAt      DateTime?
+  endedAt        DateTime?
+  durationSec    Int?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([initiatorId])
 }
 
 model Notification {

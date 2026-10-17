@@ -42,6 +42,10 @@ function notificationCopy(n: NotificationItem) {
       return `${name} requested to follow you`;
     case "FOLLOW_ACCEPT":
       return `${name} accepted your follow request`;
+    case "MESSAGE":
+      return n.preview
+        ? `${name} sent a message: ${n.preview}`
+        : `${name} sent you a message`;
     default:
       return "New notification";
   }
@@ -49,6 +53,7 @@ function notificationCopy(n: NotificationItem) {
 
 function notificationHref(n: NotificationItem) {
   if (n.type === "FOLLOW_REQUEST") return "/settings/follow-requests";
+  if (n.conversationId) return `/messages/${n.conversationId}`;
   if (n.postId) return `/p/${encodeURIComponent(n.postId)}`;
   if (n.actor.username) return `/${n.actor.username}`;
   return "/notifications";

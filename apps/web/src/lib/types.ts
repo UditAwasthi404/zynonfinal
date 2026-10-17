@@ -174,7 +174,9 @@ export type MessageType =
   | "STORY_SHARE"
   | "VOICE"
   | "GIF"
-  | "IMAGE";
+  | "IMAGE"
+  | "SYSTEM"
+  | "CALL";
 
 export type ChatUser = {
   id: string;
@@ -182,6 +184,23 @@ export type ChatUser = {
   fullName: string | null;
   avatarUrl: string | null;
   encryptionPublicKey?: string | null;
+};
+
+export type MessageReaction = {
+  emoji: string;
+  userId: string;
+  username: string;
+  avatarUrl: string | null;
+  isOwn: boolean;
+};
+
+export type ReplyPreview = {
+  id: string;
+  type?: MessageType;
+  text: string | null;
+  mediaUrl?: string | null;
+  unavailable?: boolean;
+  sender: ChatUser;
 };
 
 export type SharedPostPreview = {
@@ -207,6 +226,15 @@ export type ChatMessage = {
   text: string | null;
   mediaUrl?: string | null;
   durationMs?: number | null;
+  clientId?: string | null;
+  replyToId?: string | null;
+  replyTo?: ReplyPreview | null;
+  forwardedFromId?: string | null;
+  deletedForAll?: boolean;
+  editedAt?: string | null;
+  expiresAt?: string | null;
+  vanishMode?: boolean;
+  reactions?: MessageReaction[];
   sharedPostId?: string | null;
   sharedPost?: SharedPostPreview | null;
   sharedStoryId?: string | null;
@@ -247,13 +275,35 @@ export type ConversationThread = {
   isRequest: boolean;
   isRequester: boolean;
   otherUser: ChatUser | null;
-  members?: (ChatUser & { role?: string })[];
+  members?: (ChatUser & {
+    role?: string;
+    lastReadAt?: string | null;
+    lastDeliveredAt?: string | null;
+  })[];
   /** When the other person last read this thread */
   peerLastReadAt?: string | null;
+  peerLastDeliveredAt?: string | null;
+  disappearAfterSec?: number | null;
+  vanishMode?: boolean;
+  theme?: string | null;
+  mutedUntil?: string | null;
+  pinnedAt?: string | null;
+  archivedAt?: string | null;
   /** My wrapped AES room key for group E2E (iv.ct) */
   e2eKeyWrap?: string | null;
   messages: ChatMessage[];
   nextCursor: string | null;
+};
+
+export type PresenceState = {
+  userId: string;
+  online: boolean;
+  lastSeenAt: string;
+};
+
+export type SecurityCode = {
+  code: string;
+  verified?: boolean;
 };
 
 export type GifItem = {

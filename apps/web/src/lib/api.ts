@@ -738,6 +738,9 @@ export const api = {
           mediaUrl?: string;
           durationMs?: number;
           sharedPostId?: string;
+          clientId?: string;
+          replyToId?: string;
+          vanishMode?: boolean;
         },
   ) {
     const body = typeof input === "string" ? { text: input } : input;
@@ -745,6 +748,198 @@ export const api = {
       `/messages/${encodeURIComponent(conversationId)}`,
       { method: "POST", body },
     );
+  },
+
+  reactToMessage(messageId: string, emoji: string) {
+    return request<{ success: true }>(
+      `/messages/msg/${encodeURIComponent(messageId)}/react`,
+      { method: "POST", body: { emoji } },
+    );
+  },
+
+  unsendMessage(messageId: string) {
+    return request<{ success: true }>(
+      `/messages/msg/${encodeURIComponent(messageId)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  editMessage(messageId: string, text: string) {
+    return request<ChatMessage>(
+      `/messages/msg/${encodeURIComponent(messageId)}`,
+      { method: "PATCH", body: { text } },
+    );
+  },
+
+  forwardMessages(messageIds: string[], conversationIds: string[]) {
+    return request<{ forwarded: number }>("/messages/forward", {
+      method: "POST",
+      body: { messageIds, conversationIds },
+    });
+  },
+
+  markDelivered(conversationId: string) {
+    return request<{ success: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/delivered`,
+      { method: "POST" },
+    );
+  },
+
+  updateThreadPrefs(
+    conversationId: string,
+    prefs: {
+      mutedUntil?: string | null;
+      pinned?: boolean;
+      archived?: boolean;
+      hidden?: boolean;
+    },
+  ) {
+    return request<{ success: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/prefs`,
+      { method: "PATCH", body: prefs },
+    );
+  },
+
+  setDisappear(conversationId: string, disappearAfterSec: number | null) {
+    return request<{ success: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/disappear`,
+      { method: "POST", body: { disappearAfterSec } },
+    );
+  },
+
+  setVanish(conversationId: string, on: boolean) {
+    return request<{ success: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/vanish`,
+      { method: "POST", body: { on } },
+    );
+  },
+
+  setChatTheme(conversationId: string, theme: string | null) {
+    return request<{ success: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/theme`,
+      { method: "POST", body: { theme } },
+    );
+  },
+
+  getSecurityCode(conversationId: string) {
+    return request<{ code: string; qrPayload?: string }>(
+      `/messages/${encodeURIComponent(conversationId)}/security-code`,
+    );
+  },
+
+  getPresence(userIds: string[]) {
+    const q = new URLSearchParams({ userIds: userIds.join(",") });
+    return request<
+      { userId: string; online: boolean; lastSeenAt: string }[]
+    >(`/messages/presence?${q}`);
+  },
+
+  presenceHeartbeat() {
+    return request<{ success: true }>("/messages/presence/heartbeat", {
+      method: "POST",
+    });
+  },
+
+  addGroupMembers(conversationId: string, usernames: string[]) {
+    return request<ConversationThread>(
+      `/messages/${encodeURIComponent(conversationId)}/members`,
+      { method: "POST", body: { usernames } },
+    );
+  },
+
+  removeGroupMember(conversationId: string, username: string) {
+    return request<{ success: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(username)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  setGroupRole(
+    conversationId: string,
+    username: string,
+    role: "OWNER" | "ADMIN" | "MEMBER",
+  ) {
+    return request<{ success: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/members/role`,
+      { method: "POST", body: { username, role } },
+    );
+  },
+
+  leaveGroup(conversationId: string) {
+    return request<{ success: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/leave`,
+      { method: "POST" },
+    );
+  },
+
+  renameGroup(conversationId: string, title: string) {
+    return request<ConversationThread>(
+      `/messages/${encodeURIComponent(conversationId)}/title`,
+      { method: "PATCH", body: { title } },
+    );
+  },
+
+  startCall(conversationId: string, kind: "AUDIO" | "VIDEO" = "AUDIO") {
+    return request<{ id: string; status: string }>(
+      `/messages/${encodeURIComponent(conversationId)}/calls`,
+      { method: "POST", body: { kind } },
+    );
+  },
+
+  answerCall(conversationId: string, callId: string) {
+    return request<{ id: string; status: string }>(
+      `/messages/${encodeURIComponent(conversationId)}/calls/${encodeURIComponent(callId)}/answer`,
+      { method: "POST" },
+    );
+  },
+
+  declineCall(conversationId: string, callId: string) {
+    return request<{ id: string; status: string }>(
+      `/messages/${encodeURIComponent(conversationId)}/calls/${encodeURIComponent(callId)}/decline`,
+      { method: "POST" },
+    );
+  },
+
+  endCall(conversationId: string, callId: string) {
+    return request<{ id: string; status: string }>(
+      `/messages/${encodeURIComponent(conversationId)}/calls/${encodeURIComponent(callId)}/end`,
+      { method: "POST" },
+    );
+  },
+
+  listLinkedDevices() {
+    return request<
+      { id: string; name: string; lastActiveAt: string; createdAt: string }[]
+    >("/messages/devices");
+  },
+
+  registerLinkedDevice(name: string, deviceKey?: string) {
+    return request<{ id: string }>("/messages/devices", {
+      method: "POST",
+      body: { name, deviceKey },
+    });
+  },
+
+  revokeLinkedDevice(deviceId: string) {
+    return request<{ success: true }>(
+      `/messages/devices/${encodeURIComponent(deviceId)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  getEncryptedBackup() {
+    return request<{
+      blobKey: string | null;
+      sizeBytes: number;
+      lastBackupAt: string | null;
+    }>("/messages/backup");
+  },
+
+  saveEncryptedBackup(input: { blobKey?: string; sizeBytes?: number }) {
+    return request<{ success: true }>("/messages/backup", {
+      method: "POST",
+      body: input,
+    });
   },
 
   sharePost(input: {

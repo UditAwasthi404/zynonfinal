@@ -15,10 +15,10 @@ import { MediaFrame } from "@/components/media/media-frame";
 import { MediaLightbox } from "@/components/media/media-lightbox";
 import { Avatar } from "@/components/profile/avatar";
 
-export type LocalMessage = ChatMessage & {
+export type LocalMessage = Omit<ChatMessage, "clientId"> & {
   pending?: boolean;
   failed?: boolean;
-  clientId?: string;
+  clientId?: string | null;
   /** Cleared plaintext after E2E decrypt */
   decryptedText?: string;
   /** Original send payload so failed messages can retry */
@@ -102,10 +102,12 @@ function formatDuration(ms: number) {
 function StatusTicks({
   pending,
   failed,
+  delivered,
   seen,
 }: {
   pending?: boolean;
   failed?: boolean;
+  delivered?: boolean;
   seen?: boolean;
 }) {
   if (failed) {
@@ -130,34 +132,39 @@ function StatusTicks({
       </svg>
     );
   }
+  if (seen || delivered) {
+    return (
+      <svg
+        aria-label={seen ? "Seen" : "Delivered"}
+        viewBox="0 0 18 12"
+        className={[
+          "h-3 w-[14px]",
+          seen ? "text-[var(--z-accent)]" : "text-white/70",
+        ].join(" ")}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      >
+        <path strokeLinecap="round" strokeLinejoin="round" d="m1.5 6.5 3 3 6-7" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="m6.5 6.5 3 3 6-7"
+          className={seen ? "z-msg-tick-pop" : undefined}
+        />
+      </svg>
+    );
+  }
   return (
     <svg
-      aria-label={seen ? "Seen" : "Sent"}
-      viewBox="0 0 18 12"
-      className={[
-        "h-3 w-[14px]",
-        seen ? "text-[var(--z-success)]" : "text-white/70",
-      ].join(" ")}
+      aria-label="Sent"
+      viewBox="0 0 12 12"
+      className="h-3 w-3 text-white/70"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
     >
       <path strokeLinecap="round" strokeLinejoin="round" d="m1.5 6.5 3 3 6-7" />
-      {seen ? (
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="m6.5 6.5 3 3 6-7"
-          className="z-msg-tick-pop"
-        />
-      ) : (
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="m6.5 6.5 3 3 6-7"
-          opacity="0.45"
-        />
-      )}
     </svg>
   );
 }
@@ -310,9 +317,11 @@ function MessageBubble({
   isLastInGroup,
   animate,
   showSeen,
+  showDelivered,
   onOpenMedia,
   onRetry,
-  onCopy,
+  onOpenActions,
+  onReactEmoji,
 }: {
   m: LocalMessage;
   showAvatar: boolean;
@@ -322,12 +331,15 @@ function MessageBubble({
   isLastInGroup: boolean;
   animate: boolean;
   showSeen: boolean;
+  showDelivered?: boolean;
   onOpenMedia?: (url: string) => void;
   onRetry?: (m: LocalMessage) => void;
-  onCopy?: (text: string) => void;
+  onOpenActions?: (m: LocalMessage) => void;
+  onReactEmoji?: (m: LocalMessage, emoji: string) => void;
 }) {
   const own = m.isOwn;
   const type = m.type ?? "TEXT";
+  const longPressRef = useRef<number | null>(null);
   const media = type === "GIF" || type === "IMAGE" ? mediaUrl(m.mediaUrl) : null;
   const isMedia =
     type === "GIF" ||
@@ -378,6 +390,69 @@ function MessageBubble({
     ].join(" ");
   })();
 
+  function clearLongPress() {
+    if (longPressRef.current != null) {
+      window.clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    }
+  }
+
+  function openActions() {
+    onOpenActions?.(m);
+  }
+
+  if (type === "SYSTEM" || type === "CALL") {
+    return (
+      <div
+        className={[
+          "z-msg-row flex justify-center",
+          animate ? "z-msg-row-in-other" : "",
+          isLastInGroup ? "mb-2.5" : "mb-1",
+        ].join(" ")}
+      >
+        <p className="max-w-[85%] px-3 py-1 text-center text-[12px] leading-snug text-[var(--z-muted)]">
+          {displayText || (type === "CALL" ? "Call" : "System")}
+        </p>
+      </div>
+    );
+  }
+
+  if (m.deletedForAll) {
+    const unsentLabel = own
+      ? "You unsent a message"
+      : `${senderName} unsent a message`;
+    return (
+      <div
+        className={[
+          "z-msg-row flex",
+          own ? "justify-end" : "justify-start",
+          animate ? (own ? "z-msg-row-in-own" : "z-msg-row-in-other") : "",
+          isLastInGroup ? "mb-2.5" : "mb-0.5",
+        ].join(" ")}
+      >
+        {!own ? <div className="w-8 shrink-0" /> : null}
+        <p className="max-w-[min(78%,440px)] rounded-[16px] border border-dashed border-[var(--z-border)] px-3.5 py-2 text-[13px] italic text-[var(--z-muted)]">
+          {unsentLabel}
+        </p>
+      </div>
+    );
+  }
+
+  const replyPreview = m.replyTo;
+  const reactionGroups = (() => {
+    const map = new Map<string, { emoji: string; count: number; mine: boolean }>();
+    for (const r of m.reactions ?? []) {
+      const cur = map.get(r.emoji);
+      if (cur) {
+        cur.count += 1;
+        if (r.isOwn) cur.mine = true;
+      } else {
+        map.set(r.emoji, { emoji: r.emoji, count: 1, mine: Boolean(r.isOwn) });
+      }
+    }
+    return [...map.values()];
+  })();
+
   return (
     <div
       className={[
@@ -404,9 +479,35 @@ function MessageBubble({
         </div>
       ) : null}
 
+      <div className="flex max-w-[min(78%,440px)] flex-col">
+      {replyPreview ? (
+        <div
+          className={[
+            "mb-0.5 truncate rounded-t-[12px] border-l-2 border-[var(--z-accent)] bg-[var(--z-surface-soft)] px-2.5 py-1 text-[11px] leading-snug text-[var(--z-muted)]",
+            own ? "self-end" : "self-start",
+          ].join(" ")}
+        >
+          <span className="font-semibold">
+            {replyPreview.sender?.username ?? "Message"}
+          </span>
+          <span className="ml-1 opacity-90">
+            {replyPreview.unavailable
+              ? "Original message unavailable"
+              : replyPreview.text?.trim() ||
+                (replyPreview.type === "IMAGE"
+                  ? "Photo"
+                  : replyPreview.type === "GIF"
+                    ? "GIF"
+                    : replyPreview.type === "VOICE"
+                      ? "Voice message"
+                      : "Message")}
+          </span>
+        </div>
+      ) : null}
+
       <div
         className={[
-          "z-msg-bubble group relative max-w-[min(78%,440px)] text-[15px] leading-[1.35]",
+          "z-msg-bubble group relative text-[15px] leading-[1.35]",
           clusterClass,
           isTexty ? "px-3.5 py-2" : "overflow-hidden p-0.5",
           isTexty
@@ -420,16 +521,32 @@ function MessageBubble({
           m.pending ? "z-msg-bubble-pending" : "",
         ].join(" ")}
         onContextMenu={(e) => {
-          const text = m.decryptedText ?? m.text;
-          if (!text || isEncryptedPayload(text)) return;
           e.preventDefault();
-          onCopy?.(text);
+          openActions();
         }}
-        onDoubleClick={() => {
-          const text = m.decryptedText ?? m.text;
-          if (text && !isEncryptedPayload(text)) onCopy?.(text);
+        onTouchStart={() => {
+          clearLongPress();
+          longPressRef.current = window.setTimeout(() => {
+            longPressRef.current = null;
+            openActions();
+          }, 480);
         }}
+        onTouchEnd={clearLongPress}
+        onTouchMove={clearLongPress}
+        onTouchCancel={clearLongPress}
+        onDoubleClick={() => openActions()}
       >
+        {m.forwardedFromId ? (
+          <p
+            className={[
+              "mb-0.5 text-[11px] font-medium",
+              own && isTexty ? "text-white/75" : "text-[var(--z-muted)]",
+              isMedia ? "px-3 pt-2" : "",
+            ].join(" ")}
+          >
+            Forwarded
+          </p>
+        ) : null}
         {showSenderName && !own ? (
           <p className="mb-0.5 px-0.5 text-[11px] font-semibold text-[var(--z-accent)]">
             {senderName}
@@ -571,6 +688,20 @@ function MessageBubble({
               : "",
           ].join(" ")}
         >
+          {m.editedAt ? (
+            <span
+              className={[
+                "text-[10px] leading-none",
+                own && isTexty
+                  ? "text-white/65"
+                  : isMedia
+                    ? "text-white/80"
+                    : "text-[var(--z-muted)]",
+              ].join(" ")}
+            >
+              Edited
+            </span>
+          ) : null}
           <span
             className={[
               "text-[10px] tabular-nums leading-none",
@@ -587,10 +718,40 @@ function MessageBubble({
             <StatusTicks
               pending={m.pending}
               failed={m.failed}
+              delivered={showDelivered || showSeen}
               seen={showSeen}
             />
           ) : null}
         </div>
+      </div>
+
+      {reactionGroups.length > 0 ? (
+        <div
+          className={[
+            "mt-0.5 flex flex-wrap gap-1",
+            own ? "justify-end" : "justify-start",
+          ].join(" ")}
+        >
+          {reactionGroups.map((g) => (
+            <button
+              key={g.emoji}
+              type="button"
+              className={[
+                "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[12px] leading-none",
+                g.mine
+                  ? "border-[var(--z-accent)] bg-[var(--z-accent-soft)]"
+                  : "border-[var(--z-border)] bg-[var(--z-surface)]",
+              ].join(" ")}
+              onClick={() => onReactEmoji?.(m, g.emoji)}
+            >
+              <span>{g.emoji}</span>
+              {g.count > 1 ? (
+                <span className="text-[10px] text-[var(--z-muted)]">{g.count}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
       </div>
     </div>
   );
@@ -601,6 +762,7 @@ export function MessageList({
   otherUser,
   isGroup = false,
   peerLastReadAt,
+  peerLastDeliveredAt,
   peerTyping,
   embedded = false,
   hasMore,
@@ -609,11 +771,14 @@ export function MessageList({
   header,
   encryptionOn = false,
   onRetry,
+  onOpenActions,
+  onReactEmoji,
 }: {
   messages: LocalMessage[];
   otherUser?: OtherUser | null;
   isGroup?: boolean;
   peerLastReadAt?: string | null;
+  peerLastDeliveredAt?: string | null;
   peerTyping?: boolean;
   embedded?: boolean;
   hasMore?: boolean;
@@ -622,6 +787,8 @@ export function MessageList({
   header?: ReactNode;
   encryptionOn?: boolean;
   onRetry?: (m: LocalMessage) => void;
+  onOpenActions?: (m: LocalMessage) => void;
+  onReactEmoji?: (m: LocalMessage, emoji: string) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -632,7 +799,6 @@ export function MessageList({
   const [stickyDay, setStickyDay] = useState<string | null>(null);
   const [showJump, setShowJump] = useState(false);
   const [seenExact, setSeenExact] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(0);
   const lastId = messages[messages.length - 1]?.id;
   const firstId = messages[0]?.id;
@@ -641,13 +807,6 @@ export function MessageList({
     const t = window.setInterval(() => setNowTick((n) => n + 1), 60_000);
     return () => window.clearInterval(t);
   }, []);
-
-  function copyText(text: string, id: string) {
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopiedId(id);
-      window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1200);
-    });
-  }
 
   useEffect(() => {
     if (!stickToBottom.current) return;
@@ -681,6 +840,9 @@ export function MessageList({
   })();
 
   const readAtMs = peerLastReadAt ? new Date(peerLastReadAt).getTime() : 0;
+  const deliveredAtMs = peerLastDeliveredAt
+    ? new Date(peerLastDeliveredAt).getTime()
+    : 0;
 
   function updateStickyDay() {
     const el = scrollerRef.current;
@@ -786,11 +948,18 @@ export function MessageList({
               const showSenderName = Boolean(isGroup && !m.isOwn && isFirstInGroup);
               const peer: ChatUser | OtherUser | null | undefined =
                 m.sender ?? otherUser;
+              const createdMs = new Date(m.createdAt).getTime();
               const showSeen =
                 m.isOwn &&
                 m.id === lastOwnId &&
                 readAtMs > 0 &&
-                new Date(m.createdAt).getTime() <= readAtMs;
+                createdMs <= readAtMs;
+              const showDelivered =
+                m.isOwn &&
+                m.id === lastOwnId &&
+                !showSeen &&
+                deliveredAtMs > 0 &&
+                createdMs <= deliveredAtMs;
               const key = m.clientId ?? m.id;
               const animate =
                 !booted.current ||
@@ -828,28 +997,26 @@ export function MessageList({
                     isLastInGroup={isLastInGroup}
                     animate={animate}
                     showSeen={showSeen}
+                    showDelivered={showDelivered}
                     onOpenMedia={setLightbox}
                     onRetry={onRetry}
-                    onCopy={(text) => copyText(text, key)}
+                    onOpenActions={onOpenActions}
+                    onReactEmoji={onReactEmoji}
                   />
-                  {copiedId === key ? (
-                    <p className="mb-1 pr-1 text-right text-[10px] font-medium text-[var(--z-muted)]">
-                      Copied
-                    </p>
-                  ) : null}
                   {showSeen && peerLastReadAt ? (
                     <button
                       type="button"
-                      className="z-msg-seen mb-2 pr-1 text-right text-[11px] font-medium text-[var(--z-muted)] hover:text-[var(--z-text)]"
+                      className="z-msg-seen mb-2 block w-full pr-1 text-right text-[11px] font-medium text-[var(--z-muted)] hover:text-[var(--z-text)]"
                       onClick={() => setSeenExact((v) => !v)}
                       title="Toggle exact time"
                     >
-                      {formatSeenLabel(
-                        peerLastReadAt,
-                        seenExact,
-                      )}
+                      {formatSeenLabel(peerLastReadAt, seenExact)}
                       <span className="sr-only">{nowTick}</span>
                     </button>
+                  ) : showDelivered ? (
+                    <p className="z-msg-seen mb-2 pr-1 text-right text-[11px] font-medium text-[var(--z-muted)]">
+                      Delivered
+                    </p>
                   ) : null}
                 </div>
               );

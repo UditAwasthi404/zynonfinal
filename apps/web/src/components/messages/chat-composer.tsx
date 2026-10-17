@@ -13,10 +13,15 @@ const EMOJIS = [
 ];
 
 export type ComposerSend =
-  | { type: "TEXT"; text: string }
-  | { type: "GIF"; mediaUrl: string; text?: string }
-  | { type: "IMAGE"; mediaUrl: string; text?: string }
-  | { type: "VOICE"; mediaUrl: string; durationMs: number };
+  | { type: "TEXT"; text: string; replyToId?: string; vanishMode?: boolean }
+  | { type: "GIF"; mediaUrl: string; text?: string; vanishMode?: boolean }
+  | { type: "IMAGE"; mediaUrl: string; text?: string; vanishMode?: boolean }
+  | {
+      type: "VOICE";
+      mediaUrl: string;
+      durationMs: number;
+      vanishMode?: boolean;
+    };
 
 function ComposerIcon({
   name,
@@ -86,11 +91,17 @@ export function ChatComposer({
   onSend,
   onTyping,
   disabled,
+  replyTo = null,
+  onCancelReply,
+  vanishMode = false,
 }: {
   conversationId: string;
   onSend: (payload: ComposerSend) => void;
   onTyping?: (typing: boolean) => void;
   disabled?: boolean;
+  replyTo?: { id: string; username: string; text: string } | null;
+  onCancelReply?: () => void;
+  vanishMode?: boolean;
 }) {
   const [text, setText] = useState("");
   const [panel, setPanel] = useState<"none" | "emoji" | "gif">("none");
@@ -202,7 +213,12 @@ export function ChatComposer({
     }
     setTyping(false);
     if (idleTimer.current) window.clearTimeout(idleTimer.current);
-    onSend({ type: "TEXT", text: value });
+    onSend({
+      type: "TEXT",
+      text: value,
+      replyToId: replyTo?.id,
+      vanishMode: vanishMode || undefined,
+    });
     requestAnimationFrame(() => {
       inputRef.current?.focus();
       resizeInput();
@@ -219,6 +235,7 @@ export function ChatComposer({
       onSend({
         type: isGif ? "GIF" : "IMAGE",
         mediaUrl: res.url,
+        vanishMode: vanishMode || undefined,
       });
     } catch (err) {
       setRecError(
@@ -268,6 +285,7 @@ export function ChatComposer({
               type: "VOICE",
               mediaUrl: res.url,
               durationMs,
+              vanishMode: vanishMode || undefined,
             });
           })
           .catch((err) => {
@@ -390,7 +408,11 @@ export function ChatComposer({
                       : "",
                   ].join(" ")}
                   onClick={() => {
-                    onSend({ type: "GIF", mediaUrl: g.url });
+                    onSend({
+                      type: "GIF",
+                      mediaUrl: g.url,
+                      vanishMode: vanishMode || undefined,
+                    });
                     setPanel("none");
                   }}
                 >
@@ -414,6 +436,41 @@ export function ChatComposer({
             Powered by GIPHY
           </p>
         </div>
+      ) : null}
+
+      {replyTo ? (
+        <div className="mb-2 flex items-start gap-2 rounded-[14px] border border-[var(--z-border)] bg-[var(--z-bg)] px-3 py-2">
+          <div className="min-w-0 flex-1 border-l-2 border-[var(--z-accent)] pl-2.5">
+            <p className="text-[12px] font-semibold text-[var(--z-accent)]">
+              Replying to {replyTo.username}
+            </p>
+            <p className="truncate text-[12px] text-[var(--z-muted)]">
+              {replyTo.text || "Message"}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="z-icon-btn !h-7 !w-7 shrink-0"
+            aria-label="Cancel reply"
+            onClick={() => onCancelReply?.()}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+      ) : null}
+
+      {vanishMode ? (
+        <p className="mb-2 text-center text-[11px] font-medium text-[var(--z-muted)]">
+          Vanish mode on — new messages may disappear after viewing
+        </p>
       ) : null}
 
       {recError ? (

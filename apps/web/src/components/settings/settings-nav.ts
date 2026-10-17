@@ -162,6 +162,16 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
         description: "Camera, mic, and notifications access",
       },
       {
+        href: "/settings/linked-devices",
+        title: "Linked devices",
+        description: "Devices synced for encrypted chats",
+      },
+      {
+        href: "/settings/encrypted-backup",
+        title: "Encrypted backup",
+        description: "Recovery key for message backups",
+      },
+      {
         href: "/settings/archiving-and-downloading",
         title: "Archiving and downloading",
         description: "Download your information",

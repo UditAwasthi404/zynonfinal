@@ -17,13 +17,19 @@ import {
   isRealtimeConnected,
   onRealtime,
 } from "@/lib/socket";
-import type { ChatMessage, ConversationThread } from "@/lib/types";
+import type {
+  ChatMessage,
+  ConversationThread,
+  InboxThread,
+  PresenceState,
+} from "@/lib/types";
 import { useChatEncryption } from "@/hooks/use-chat-encryption";
 import { useAuth } from "@/providers/auth-provider";
 import {
   ChatComposer,
   type ComposerSend,
 } from "@/components/messages/chat-composer";
+import { MessageActionsSheet } from "@/components/messages/message-actions";
 import {
   MessageList,
   type LocalMessage,
@@ -46,7 +52,43 @@ type SendBody = {
   text?: string;
   mediaUrl?: string;
   durationMs?: number;
+  replyToId?: string;
+  vanishMode?: boolean;
 };
+
+type ReplyTarget = { id: string; username: string; text: string };
+
+type ActiveCall = {
+  id: string;
+  kind: "AUDIO" | "VIDEO";
+  status: string;
+};
+
+function formatPresenceSubtitle(
+  presence: PresenceState | null,
+  fallback: string,
+) {
+  if (!presence) return fallback;
+  if (presence.online) return "Active now";
+  const mins = Math.floor(
+    (Date.now() - new Date(presence.lastSeenAt).getTime()) / 60000,
+  );
+  if (mins < 1) return "Active just now";
+  if (mins < 60) return `Active ${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `Active ${hours}h ago`;
+  return fallback;
+}
+
+function replyPreviewText(m: LocalMessage) {
+  const raw = m.decryptedText ?? m.text;
+  if (raw?.trim()) return raw.trim().slice(0, 120);
+  if (m.type === "IMAGE") return "Photo";
+  if (m.type === "GIF") return "GIF";
+  if (m.type === "VOICE") return "Voice message";
+  if (m.type === "POST_SHARE") return "Shared a post";
+  return "Message";
+}
 
 function mergeMessage(prev: LocalMessage[], msg: LocalMessage): LocalMessage[] {
   const normalized: LocalMessage = {
@@ -141,8 +183,24 @@ export function ConversationView({
   const [live, setLive] = useState(false);
   const [peerTyping, setPeerTyping] = useState(false);
   const [peerLastReadAt, setPeerLastReadAt] = useState<string | null>(null);
+  const [peerLastDeliveredAt, setPeerLastDeliveredAt] = useState<string | null>(
+    null,
+  );
+  const [peerPresence, setPeerPresence] = useState<PresenceState | null>(null);
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+  const [actionMsg, setActionMsg] = useState<LocalMessage | null>(null);
+  const [vanishMode, setVanishMode] = useState(false);
+  const [activeCall, setActiveCall] = useState<ActiveCall | null>(null);
+  const [forwardOpen, setForwardOpen] = useState(false);
+  const [forwardTargets, setForwardTargets] = useState<InboxThread[]>([]);
+  const [securityCode, setSecurityCode] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [archived, setArchived] = useState(false);
+  const [disappearAfterSec, setDisappearAfterSec] = useState<number | null>(
+    null,
+  );
   const loadGen = useRef(0);
   const conversationIdRef = useRef(conversationId);
   conversationIdRef.current = conversationId;
@@ -157,14 +215,6 @@ export function ConversationView({
 
   const { enabled: encryptionOn, encryptOutgoing, decryptMessage, decryptMany } =
     useChatEncryption(thread);
-
-  useEffect(() => {
-    try {
-      setMuted(window.localStorage.getItem(`zynon.mute.${conversationId}`) === "1");
-    } catch {
-      setMuted(false);
-    }
-  }, [conversationId]);
 
   const upsertMessage = useCallback(
     (msg: LocalMessage) => {
@@ -200,6 +250,16 @@ export function ConversationView({
 
         setThread(data);
         setNextCursor(data.nextCursor);
+        setVanishMode(Boolean(data.vanishMode));
+        setDisappearAfterSec(data.disappearAfterSec ?? null);
+        setPinned(Boolean(data.pinnedAt));
+        setArchived(Boolean(data.archivedAt));
+        setMuted(
+          Boolean(
+            data.mutedUntil &&
+              new Date(data.mutedUntil).getTime() > Date.now(),
+          ),
+        );
         if (data.peerLastReadAt) {
           setPeerLastReadAt((prev) => {
             if (!prev) return data.peerLastReadAt ?? null;
@@ -208,6 +268,34 @@ export function ConversationView({
               ? data.peerLastReadAt!
               : prev;
           });
+        }
+        if (data.peerLastDeliveredAt) {
+          setPeerLastDeliveredAt((prev) => {
+            if (!prev) return data.peerLastDeliveredAt ?? null;
+            return new Date(data.peerLastDeliveredAt!).getTime() >
+              new Date(prev).getTime()
+              ? data.peerLastDeliveredAt!
+              : prev;
+          });
+        }
+
+        if (!silent) {
+          void api.markDelivered(requestedId).catch(() => undefined);
+          const sock = getRealtimeSocket();
+          sock?.emit("message:delivered", { conversationId: requestedId });
+          const otherId = data.otherUser?.id;
+          if (otherId) {
+            void api
+              .getPresence([otherId])
+              .then((rows) => {
+                if (requestedId !== conversationIdRef.current) return;
+                const row = rows.find((r) => r.userId === otherId);
+                if (row) setPeerPresence(row);
+              })
+              .catch(() => undefined);
+          } else {
+            setPeerPresence(null);
+          }
         }
 
         const confirmed = await decryptMany(normalizeMessages(data.messages));
@@ -320,6 +408,13 @@ export function ConversationView({
     if (!user) return;
     setPeerTyping(false);
     setPeerLastReadAt(null);
+    setPeerLastDeliveredAt(null);
+    setPeerPresence(null);
+    setReplyTo(null);
+    setActionMsg(null);
+    setActiveCall(null);
+    setForwardOpen(false);
+    setSecurityCode(null);
     // Instant paint from localStorage
     const warm = cachePeek<ConversationThread>(
       MsgKeys.thread(conversationId),
@@ -329,6 +424,18 @@ export function ConversationView({
       setMessages(normalizeMessages(warm.messages));
       setNextCursor(warm.nextCursor);
       if (warm.peerLastReadAt) setPeerLastReadAt(warm.peerLastReadAt);
+      if (warm.peerLastDeliveredAt) {
+        setPeerLastDeliveredAt(warm.peerLastDeliveredAt);
+      }
+      setVanishMode(Boolean(warm.vanishMode));
+      setDisappearAfterSec(warm.disappearAfterSec ?? null);
+      setPinned(Boolean(warm.pinnedAt));
+      setArchived(Boolean(warm.archivedAt));
+      setMuted(
+        Boolean(
+          warm.mutedUntil && new Date(warm.mutedUntil).getTime() > Date.now(),
+        ),
+      );
       setLoading(false);
     } else {
       setNextCursor(null);
@@ -338,6 +445,16 @@ export function ConversationView({
     }
     void load();
   }, [user?.id, conversationId, load, user]);
+
+  // Presence heartbeat while chat is open
+  useEffect(() => {
+    if (!user?.id) return;
+    void api.presenceHeartbeat().catch(() => undefined);
+    const t = window.setInterval(() => {
+      void api.presenceHeartbeat().catch(() => undefined);
+    }, 40_000);
+    return () => window.clearInterval(t);
+  }, [user?.id, conversationId]);
 
   const userIdRef = useRef(user?.id);
   const loadRef = useRef(load);
@@ -422,9 +539,119 @@ export function ConversationView({
       });
     };
 
+    const onDelivered = (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        deliveredAt?: string;
+        userId?: string;
+      };
+      if (!payload?.conversationId || !payload.deliveredAt) return;
+      if (payload.conversationId !== conversationIdRef.current) return;
+      if (payload.userId && payload.userId === userIdRef.current) return;
+      setPeerLastDeliveredAt((prev) => {
+        if (!prev) return payload.deliveredAt!;
+        return new Date(payload.deliveredAt!).getTime() >
+          new Date(prev).getTime()
+          ? payload.deliveredAt!
+          : prev;
+      });
+    };
+
+    const onPresence = (...args: unknown[]) => {
+      const payload = args[0] as PresenceState | undefined;
+      if (!payload?.userId) return;
+      const otherId = threadRef.current?.otherUser?.id;
+      if (!otherId || payload.userId !== otherId) return;
+      setPeerPresence(payload);
+    };
+
+    const onReaction = (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        messageId?: string;
+        reactions?: ChatMessage["reactions"];
+      };
+      if (!payload?.conversationId || !payload.messageId) return;
+      if (payload.conversationId !== conversationIdRef.current) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === payload.messageId
+            ? { ...m, reactions: payload.reactions ?? m.reactions }
+            : m,
+        ),
+      );
+    };
+
+    const onUnsent = (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        messageId?: string;
+      };
+      if (!payload?.conversationId || !payload.messageId) return;
+      if (payload.conversationId !== conversationIdRef.current) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === payload.messageId
+            ? {
+                ...m,
+                deletedForAll: true,
+                text: null,
+                mediaUrl: null,
+                decryptedText: undefined,
+              }
+            : m,
+        ),
+      );
+    };
+
+    const onUpdated = (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        message?: ChatMessage;
+      };
+      if (!payload?.conversationId || !payload.message) return;
+      if (payload.conversationId !== conversationIdRef.current) return;
+      upsertMessage({
+        ...payload.message,
+        isOwn: userIdRef.current
+          ? payload.message.senderId === userIdRef.current
+          : Boolean(payload.message.isOwn),
+      });
+    };
+
+    const onCallUpdate = (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        call?: { id: string; kind?: "AUDIO" | "VIDEO"; status: string };
+      };
+      if (!payload?.conversationId || !payload.call) return;
+      if (payload.conversationId !== conversationIdRef.current) return;
+      const status = payload.call.status.toUpperCase();
+      if (
+        status === "ENDED" ||
+        status === "DECLINED" ||
+        status === "MISSED" ||
+        status === "FAILED"
+      ) {
+        setActiveCall(null);
+        return;
+      }
+      setActiveCall({
+        id: payload.call.id,
+        kind: payload.call.kind === "VIDEO" ? "VIDEO" : "AUDIO",
+        status: payload.call.status,
+      });
+    };
+
     const offNew = onRealtime("message:new", onNew);
     const offTyping = onRealtime("typing", onTyping);
     const offRead = onRealtime("message:read", onRead);
+    const offDelivered = onRealtime("message:delivered", onDelivered);
+    const offPresence = onRealtime("presence:update", onPresence);
+    const offReaction = onRealtime("message:reaction", onReaction);
+    const offUnsent = onRealtime("message:unsent", onUnsent);
+    const offUpdated = onRealtime("message:updated", onUpdated);
+    const offCall = onRealtime("call:update", onCallUpdate);
     const offConnect = onRealtime("connect", syncLive);
     const offDisconnect = onRealtime("disconnect", syncLive);
     sock?.connect();
@@ -433,6 +660,12 @@ export function ConversationView({
       offNew();
       offTyping();
       offRead();
+      offDelivered();
+      offPresence();
+      offReaction();
+      offUnsent();
+      offUpdated();
+      offCall();
       offConnect();
       offDisconnect();
       if (typingClearRef.current) window.clearTimeout(typingClearRef.current);
@@ -454,10 +687,18 @@ export function ConversationView({
 
       void (async () => {
         const clientId = `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const replyToId =
+          payload.type === "TEXT" ? payload.replyToId : undefined;
+        const vanish =
+          "vanishMode" in payload && payload.vanishMode
+            ? true
+            : vanishMode || undefined;
         const body: SendBody = {
           conversationId,
           clientId,
           type: payload.type,
+          replyToId,
+          vanishMode: vanish,
         };
         let plainText: string | undefined;
         if (payload.type === "TEXT") {
@@ -497,6 +738,8 @@ export function ConversationView({
           decryptedText: plainText,
           mediaUrl: body.mediaUrl ?? null,
           durationMs: body.durationMs ?? null,
+          replyToId: replyToId ?? null,
+          vanishMode: Boolean(vanish),
           createdAt: new Date().toISOString(),
           senderId: user.id,
           sender: {
@@ -509,6 +752,7 @@ export function ConversationView({
           pending: true,
           retryPayload,
         });
+        setReplyTo(null);
         setError(null);
 
         const sock = getRealtimeSocket();
@@ -539,6 +783,9 @@ export function ConversationView({
             text: body.text,
             mediaUrl: body.mediaUrl,
             durationMs: body.durationMs,
+            clientId,
+            replyToId: body.replyToId,
+            vanishMode: body.vanishMode,
           });
 
         if (sock?.connected && payload.type === "TEXT") {
@@ -551,6 +798,8 @@ export function ConversationView({
                 text: body.text,
                 clientId,
                 type: "TEXT",
+                replyToId: body.replyToId,
+                vanishMode: body.vanishMode,
               },
               (err: Error | null, ack?: SendAck) => {
                 if (err || !ack?.ok || !ack.message) {
@@ -580,7 +829,7 @@ export function ConversationView({
           });
       })();
     },
-    [thread, user, conversationId, upsertMessage, encryptOutgoing],
+    [thread, user, conversationId, upsertMessage, encryptOutgoing, vanishMode],
   );
 
   async function onAccept() {
@@ -645,16 +894,22 @@ export function ConversationView({
     );
   }
 
+  const myMember = thread.members?.find((m) => m.id === user.id);
+  const canManageGroup =
+    isGroup &&
+    (myMember?.role === "OWNER" || myMember?.role === "ADMIN");
+
   const subtitle = peerTyping ? (
     <span className="z-msg-typing-label text-[var(--z-accent)]">
       {isGroup ? "Someone is typing…" : "typing…"}
     </span>
   ) : isGroup ? (
     `${memberCount} member${memberCount === 1 ? "" : "s"}`
-  ) : thread.otherUser ? (
-    `@${thread.otherUser.username}`
   ) : (
-    "Chat"
+    formatPresenceSubtitle(
+      peerPresence,
+      thread.otherUser ? `@${thread.otherUser.username}` : "Chat",
+    )
   );
 
   const sharedMedia = messages.filter(
@@ -665,7 +920,9 @@ export function ConversationView({
 
   function retryFailed(m: LocalMessage) {
     if (!m.retryPayload || !m.failed) return;
-    setMessages((prev) => prev.filter((x) => x.clientId !== m.clientId && x.id !== m.id));
+    setMessages((prev) =>
+      prev.filter((x) => x.clientId !== m.clientId && x.id !== m.id),
+    );
     const p = m.retryPayload;
     if (p.type === "TEXT" && p.text) sendMessage({ type: "TEXT", text: p.text });
     else if (p.type === "VOICE" && p.mediaUrl && p.durationMs != null) {
@@ -676,6 +933,31 @@ export function ConversationView({
       });
     } else if ((p.type === "IMAGE" || p.type === "GIF") && p.mediaUrl) {
       sendMessage({ type: p.type, mediaUrl: p.mediaUrl, text: p.text });
+    }
+  }
+
+  async function startCall(kind: "AUDIO" | "VIDEO") {
+    try {
+      const call = await api.startCall(conversationId, kind);
+      setActiveCall({
+        id: call.id,
+        kind,
+        status: call.status || "RINGING",
+      });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not start call");
+    }
+  }
+
+  async function openForwardPicker() {
+    try {
+      const rows = await api.listInbox();
+      setForwardTargets(rows.filter((t) => t.id !== conversationId));
+      setForwardOpen(true);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Could not load conversations",
+      );
     }
   }
 
@@ -724,14 +1006,77 @@ export function ConversationView({
               className="!h-9 !w-9 ring-2 ring-[var(--z-accent-soft)]"
             />
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold leading-4">
+              <p className="flex items-center gap-1 truncate text-sm font-semibold leading-4">
                 {otherName || "Chat"}
+                {encryptionOn ? (
+                  <span title="End-to-end encrypted" aria-label="Encrypted">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="inline h-3.5 w-3.5 text-[var(--z-muted)]"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    >
+                      <rect x="5" y="11" width="14" height="10" rx="2" />
+                      <path
+                        strokeLinecap="round"
+                        d="M8 11V8a4 4 0 0 1 8 0v3"
+                      />
+                    </svg>
+                  </span>
+                ) : null}
               </p>
               <p className="truncate text-xs text-[var(--z-muted)]">
                 {subtitle}
               </p>
             </div>
           </button>
+
+          {canReply && !isGroup ? (
+            <>
+              <button
+                type="button"
+                className="z-icon-btn !h-9 !w-9"
+                aria-label="Audio call"
+                onClick={() => void startCall("AUDIO")}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M6.5 4.5c.8-.8 2.1-.7 2.8.2l1.2 1.6c.6.8.5 1.9-.2 2.6l-.8.8a12.4 12.4 0 0 0 5.1 5.1l.8-.8c.7-.7 1.8-.8 2.6-.2l1.6 1.2c.9.7 1 2 .2 2.8l-1 1.1c-.7.8-1.8 1.1-2.8.8C10.3 18.2 5.8 13.7 4 7.9c-.3-1 .0-2.1.8-2.8l.7-.6z"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="z-icon-btn !h-9 !w-9"
+                aria-label="Video call"
+                onClick={() => void startCall("VIDEO")}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                >
+                  <rect x="3" y="7" width="12" height="10" rx="2" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="m15 10.5 5-2.5v8l-5-2.5"
+                  />
+                </svg>
+              </button>
+            </>
+          ) : null}
 
           <button
             type="button"
@@ -753,6 +1098,25 @@ export function ConversationView({
             </svg>
           </button>
         </header>
+
+        {activeCall ? (
+          <div className="shrink-0 border-b border-[var(--z-border)] bg-[var(--z-accent-soft)] px-3 py-2 text-center text-[12px] font-medium text-[var(--z-text)]">
+            {activeCall.kind === "VIDEO" ? "Video" : "Audio"} call{" "}
+            {activeCall.status.toLowerCase()}…
+            <button
+              type="button"
+              className="ml-3 font-semibold text-[var(--z-danger)]"
+              onClick={() => {
+                void api
+                  .endCall(conversationId, activeCall.id)
+                  .catch(() => undefined);
+                setActiveCall(null);
+              }}
+            >
+              End
+            </button>
+          </div>
+        ) : null}
 
         {thread.isRequest && !thread.isRequester ? (
           <div className="z-enter mx-4 mt-3 shrink-0 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-3 shadow-[var(--z-shadow-soft)]">
@@ -795,12 +1159,21 @@ export function ConversationView({
           isGroup={isGroup}
           encryptionOn={encryptionOn}
           peerLastReadAt={peerLastReadAt}
+          peerLastDeliveredAt={peerLastDeliveredAt}
           peerTyping={peerTyping}
           embedded
           hasMore={Boolean(nextCursor)}
           loadingMore={loadingMore}
           onLoadMore={() => void loadOlder()}
           onRetry={retryFailed}
+          onOpenActions={setActionMsg}
+          onReactEmoji={(m, emoji) => {
+            void api.reactToMessage(m.id, emoji).catch((err) => {
+              setError(
+                err instanceof ApiError ? err.message : "Could not react",
+              );
+            });
+          }}
           header={
             <div className="z-msg-hero flex flex-col items-center px-2 pb-6 pt-6">
               <Avatar
@@ -844,6 +1217,9 @@ export function ConversationView({
             conversationId={conversationId}
             onSend={sendMessage}
             onTyping={emitTyping}
+            replyTo={replyTo}
+            onCancelReply={() => setReplyTo(null)}
+            vanishMode={vanishMode}
           />
         ) : (
           <p className="border-t border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-4 text-center text-sm text-[var(--z-muted)]">
@@ -916,26 +1292,199 @@ export function ConversationView({
                   onClick={() => {
                     const next = !muted;
                     setMuted(next);
-                    try {
-                      window.localStorage.setItem(
-                        `zynon.mute.${conversationId}`,
-                        next ? "1" : "0",
-                      );
-                    } catch {
-                      /* ignore */
-                    }
+                    const mutedUntil = next
+                      ? new Date(
+                          Date.now() + 7 * 24 * 60 * 60 * 1000,
+                        ).toISOString()
+                      : null;
+                    void api
+                      .updateThreadPrefs(conversationId, { mutedUntil })
+                      .catch(() => setMuted(!next));
                   }}
                 >
                   <span>Mute notifications</span>
                   <span className="text-xs font-medium text-[var(--z-muted)]">
-                    {muted ? "On" : "Off"}
+                    {muted ? "1 week" : "Off"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
+                  onClick={() => {
+                    const next = !pinned;
+                    setPinned(next);
+                    void api
+                      .updateThreadPrefs(conversationId, { pinned: next })
+                      .catch(() => setPinned(!next));
+                  }}
+                >
+                  <span>Pin chat</span>
+                  <span className="text-xs font-medium text-[var(--z-muted)]">
+                    {pinned ? "On" : "Off"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
+                  onClick={() => {
+                    const next = !archived;
+                    setArchived(next);
+                    void api
+                      .updateThreadPrefs(conversationId, { archived: next })
+                      .catch(() => setArchived(!next));
+                  }}
+                >
+                  <span>Archive</span>
+                  <span className="text-xs font-medium text-[var(--z-muted)]">
+                    {archived ? "On" : "Off"}
+                  </span>
+                </button>
+                <div className="rounded-[10px] px-3 py-2.5">
+                  <p className="mb-2 text-sm">Disappearing messages</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { label: "Off", value: null },
+                        { label: "24h", value: 86400 },
+                        { label: "7d", value: 604800 },
+                        { label: "90d", value: 7776000 },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        className="z-chip"
+                        data-active={disappearAfterSec === opt.value}
+                        onClick={() => {
+                          setDisappearAfterSec(opt.value);
+                          void api
+                            .setDisappear(conversationId, opt.value)
+                            .catch(() =>
+                              setDisappearAfterSec(
+                                thread.disappearAfterSec ?? null,
+                              ),
+                            );
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
+                  onClick={() => {
+                    const next = !vanishMode;
+                    setVanishMode(next);
+                    void api
+                      .setVanish(conversationId, next)
+                      .catch(() => setVanishMode(!next));
+                  }}
+                >
+                  <span>Vanish mode</span>
+                  <span className="text-xs font-medium text-[var(--z-muted)]">
+                    {vanishMode ? "On" : "Off"}
                   </span>
                 </button>
                 {encryptionOn ? (
-                  <p className="rounded-[10px] bg-[var(--z-accent-soft)] px-3 py-2.5 text-xs leading-relaxed text-[var(--z-muted)]">
-                    🔒 End-to-end encrypted. Only people in this chat can read
-                    these messages.
-                  </p>
+                  <>
+                    <p className="rounded-[10px] bg-[var(--z-accent-soft)] px-3 py-2.5 text-xs leading-relaxed text-[var(--z-muted)]">
+                      🔒 End-to-end encrypted. Only people in this chat can read
+                      these messages.
+                    </p>
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
+                      onClick={() => {
+                        void api
+                          .getSecurityCode(conversationId)
+                          .then((res) => setSecurityCode(res.code))
+                          .catch((err) =>
+                            setError(
+                              err instanceof ApiError
+                                ? err.message
+                                : "Could not load security code",
+                            ),
+                          );
+                      }}
+                    >
+                      <span>Security code</span>
+                      <span className="text-xs font-medium text-[var(--z-muted)]">
+                        View
+                      </span>
+                    </button>
+                  </>
+                ) : null}
+                {isGroup && canManageGroup ? (
+                  <>
+                    <button
+                      type="button"
+                      className="block w-full rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
+                      onClick={() => {
+                        const username = window
+                          .prompt("Username to add")
+                          ?.trim()
+                          .replace(/^@/, "");
+                        if (!username) return;
+                        void api
+                          .addGroupMembers(conversationId, [username])
+                          .then((data) => setThread(data))
+                          .catch((err) =>
+                            setError(
+                              err instanceof ApiError
+                                ? err.message
+                                : "Could not add member",
+                            ),
+                          );
+                      }}
+                    >
+                      Add member
+                    </button>
+                    <button
+                      type="button"
+                      className="block w-full rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
+                      onClick={() => {
+                        const title = window
+                          .prompt("Group name", thread.title ?? "")
+                          ?.trim();
+                        if (!title) return;
+                        void api
+                          .renameGroup(conversationId, title)
+                          .then((data) => setThread(data))
+                          .catch((err) =>
+                            setError(
+                              err instanceof ApiError
+                                ? err.message
+                                : "Could not rename",
+                            ),
+                          );
+                      }}
+                    >
+                      Rename group
+                    </button>
+                  </>
+                ) : null}
+                {isGroup ? (
+                  <button
+                    type="button"
+                    className="block w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
+                    onClick={() => {
+                      if (!window.confirm("Leave this group?")) return;
+                      void api
+                        .leaveGroup(conversationId)
+                        .then(() => router.push("/messages"))
+                        .catch((err) =>
+                          setError(
+                            err instanceof ApiError
+                              ? err.message
+                              : "Could not leave group",
+                          ),
+                        );
+                    }}
+                  >
+                    Leave group
+                  </button>
                 ) : null}
                 {!isGroup && thread.otherUser ? (
                   <Link
@@ -990,25 +1539,62 @@ export function ConversationView({
                   <ul>
                     {thread.members.map((m) => (
                       <li key={m.id}>
-                        <Link
-                          href={`/${m.username}`}
-                          className="flex items-center gap-3 rounded-[var(--z-radius-sm)] px-2 py-2 transition-colors hover:bg-[var(--z-hover)]"
-                        >
-                          <Avatar
-                            src={m.avatarUrl}
-                            name={m.fullName || m.username}
-                            size="sm"
-                            className="!h-9 !w-9"
-                          />
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">
-                              {m.fullName || m.username}
-                            </p>
-                            <p className="truncate text-xs text-[var(--z-muted)]">
-                              @{m.username}
-                            </p>
-                          </div>
-                        </Link>
+                        <div className="flex items-center gap-2 px-2 py-2">
+                          <Link
+                            href={`/${m.username}`}
+                            className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--z-radius-sm)] transition-colors hover:bg-[var(--z-hover)]"
+                          >
+                            <Avatar
+                              src={m.avatarUrl}
+                              name={m.fullName || m.username}
+                              size="sm"
+                              className="!h-9 !w-9"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium">
+                                {m.fullName || m.username}
+                                {m.role && m.role !== "MEMBER" ? (
+                                  <span className="ml-1 text-[10px] font-semibold uppercase text-[var(--z-muted)]">
+                                    {m.role}
+                                  </span>
+                                ) : null}
+                              </p>
+                              <p className="truncate text-xs text-[var(--z-muted)]">
+                                @{m.username}
+                              </p>
+                            </div>
+                          </Link>
+                          {canManageGroup && m.id !== user.id ? (
+                            <button
+                              type="button"
+                              className="shrink-0 text-xs font-medium text-[var(--z-danger)]"
+                              onClick={() => {
+                                if (
+                                  !window.confirm(
+                                    `Remove @${m.username} from the group?`,
+                                  )
+                                ) {
+                                  return;
+                                }
+                                void api
+                                  .removeGroupMember(
+                                    conversationId,
+                                    m.username,
+                                  )
+                                  .then(() => void load({ silent: true }))
+                                  .catch((err) =>
+                                    setError(
+                                      err instanceof ApiError
+                                        ? err.message
+                                        : "Could not remove",
+                                    ),
+                                  );
+                              }}
+                            >
+                              Remove
+                            </button>
+                          ) : null}
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -1017,6 +1603,165 @@ export function ConversationView({
             </div>
           </aside>
         </>
+      ) : null}
+
+      {actionMsg ? (
+        <MessageActionsSheet
+          message={actionMsg}
+          onClose={() => setActionMsg(null)}
+          onReact={(emoji) => {
+            void api.reactToMessage(actionMsg.id, emoji).catch((err) => {
+              setError(
+                err instanceof ApiError ? err.message : "Could not react",
+              );
+            });
+          }}
+          onReply={() => {
+            setReplyTo({
+              id: actionMsg.id,
+              username:
+                actionMsg.sender?.username ||
+                (actionMsg.isOwn ? "You" : "Message"),
+              text: replyPreviewText(actionMsg),
+            });
+          }}
+          onCopy={() => {
+            const text = actionMsg.decryptedText ?? actionMsg.text;
+            if (text) void navigator.clipboard.writeText(text);
+          }}
+          onUnsend={() => {
+            if (!window.confirm("Unsend this message for everyone?")) return;
+            void api
+              .unsendMessage(actionMsg.id)
+              .then(() => {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === actionMsg.id
+                      ? {
+                          ...m,
+                          deletedForAll: true,
+                          text: null,
+                          mediaUrl: null,
+                          decryptedText: undefined,
+                        }
+                      : m,
+                  ),
+                );
+              })
+              .catch((err) =>
+                setError(
+                  err instanceof ApiError ? err.message : "Could not unsend",
+                ),
+              );
+          }}
+          onForward={() => {
+            void openForwardPicker();
+          }}
+        />
+      ) : null}
+
+      {forwardOpen && actionMsg ? (
+        <div className="fixed inset-0 z-[250] flex items-end justify-center sm:items-center sm:p-4">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/45"
+            aria-label="Close"
+            onClick={() => setForwardOpen(false)}
+          />
+          <div className="relative z-10 flex max-h-[70vh] w-full max-w-sm flex-col overflow-hidden rounded-t-[20px] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] sm:rounded-[16px]">
+            <div className="border-b border-[var(--z-border)] px-4 py-3">
+              <p className="text-center text-sm font-semibold">Forward to</p>
+            </div>
+            <ul className="min-h-0 flex-1 overflow-y-auto">
+              {forwardTargets.length === 0 ? (
+                <li className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
+                  No other chats yet
+                </li>
+              ) : (
+                forwardTargets.map((t) => {
+                  const name =
+                    t.kind === "GROUP"
+                      ? t.title || "Group"
+                      : t.otherUser?.fullName?.trim() ||
+                        t.otherUser?.username ||
+                        "Chat";
+                  return (
+                    <li key={t.id}>
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[var(--z-hover)]"
+                        onClick={() => {
+                          void api
+                            .forwardMessages([actionMsg.id], [t.id])
+                            .then(() => {
+                              setForwardOpen(false);
+                              setActionMsg(null);
+                            })
+                            .catch((err) =>
+                              setError(
+                                err instanceof ApiError
+                                  ? err.message
+                                  : "Could not forward",
+                              ),
+                            );
+                        }}
+                      >
+                        <Avatar
+                          src={
+                            t.kind === "GROUP"
+                              ? t.members?.[0]?.avatarUrl ?? null
+                              : t.otherUser?.avatarUrl ?? null
+                          }
+                          name={name}
+                          size="sm"
+                          className="!h-9 !w-9"
+                        />
+                        <span className="truncate text-sm font-medium">
+                          {name}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+            <button
+              type="button"
+              className="border-t border-[var(--z-border)] px-4 py-3 text-center text-sm font-semibold"
+              onClick={() => setForwardOpen(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {securityCode ? (
+        <div className="fixed inset-0 z-[250] flex items-center justify-center p-4">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/45"
+            aria-label="Close"
+            onClick={() => setSecurityCode(null)}
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-[16px] border border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow)]">
+            <h2 className="text-center text-base font-semibold">
+              Security code
+            </h2>
+            <p className="mt-3 break-all text-center font-mono text-sm tracking-wide text-[var(--z-text)]">
+              {securityCode}
+            </p>
+            <p className="mt-3 text-center text-xs text-[var(--z-muted)]">
+              Compare this code with the other person to verify encryption.
+            </p>
+            <Button
+              className="mt-4 w-full"
+              onClick={() => setSecurityCode(null)}
+            >
+              Done
+            </Button>
+          </div>
+        </div>
       ) : null}
     </div>
   );

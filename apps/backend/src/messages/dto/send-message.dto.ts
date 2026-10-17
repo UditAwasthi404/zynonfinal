@@ -12,6 +12,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+// IsBoolean already imported above for markRead / vanishMode
 import { MessageType } from '@prisma/client';
 
 export class SendMessageDto {
@@ -60,6 +61,19 @@ export class SendInConversationDto {
   @IsOptional()
   @IsString()
   sharedStoryId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  clientId?: string;
+
+  @IsOptional()
+  @IsString()
+  replyToId?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  vanishMode?: boolean;
 }
 
 export class SharePostDto {

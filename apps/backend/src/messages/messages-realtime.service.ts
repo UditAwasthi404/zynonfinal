@@ -115,6 +115,91 @@ export class MessagesRealtimeService {
     if (!nsp) return;
     nsp.to(userRoom(recipientId)).emit('message:read', payload);
   }
+
+  emitReaction(
+    recipientId: string,
+    payload: {
+      conversationId: string;
+      messageId: string;
+      userId: string;
+      emoji: string | null;
+    },
+  ) {
+    const nsp = this.nsp;
+    if (!nsp) return;
+    nsp.to(userRoom(recipientId)).emit('message:reaction', payload);
+  }
+
+  emitMessageUpdated(
+    recipientId: string,
+    payload: {
+      conversationId: string;
+      message: Record<string, unknown>;
+    },
+  ) {
+    const nsp = this.nsp;
+    if (!nsp) return;
+    nsp.to(userRoom(recipientId)).emit('message:updated', payload);
+  }
+
+  emitMessageUnsent(
+    recipientId: string,
+    payload: { conversationId: string; messageId: string },
+  ) {
+    const nsp = this.nsp;
+    if (!nsp) return;
+    nsp.to(userRoom(recipientId)).emit('message:unsent', payload);
+  }
+
+  emitDelivered(
+    recipientId: string,
+    payload: {
+      conversationId: string;
+      userId: string;
+      deliveredAt: string;
+    },
+  ) {
+    const nsp = this.nsp;
+    if (!nsp) return;
+    nsp.to(userRoom(recipientId)).emit('message:delivered', payload);
+  }
+
+  emitPresence(
+    recipientId: string,
+    payload: {
+      userId: string;
+      online: boolean;
+      lastSeenAt: string;
+    },
+  ) {
+    const nsp = this.nsp;
+    if (!nsp) return;
+    nsp.to(userRoom(recipientId)).emit('presence:update', payload);
+  }
+
+  emitCall(
+    recipientId: string,
+    payload: {
+      conversationId: string;
+      call: Record<string, unknown>;
+    },
+  ) {
+    const nsp = this.nsp;
+    if (!nsp) return;
+    nsp.to(userRoom(recipientId)).emit('call:update', payload);
+  }
+
+  emitThreadUpdated(
+    recipientId: string,
+    payload: {
+      conversationId: string;
+      patch: Record<string, unknown>;
+    },
+  ) {
+    const nsp = this.nsp;
+    if (!nsp) return;
+    nsp.to(userRoom(recipientId)).emit('thread:updated', payload);
+  }
 }
 
 function userRoom(userId: string) {

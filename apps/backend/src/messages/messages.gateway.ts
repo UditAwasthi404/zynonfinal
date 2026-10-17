@@ -14,6 +14,7 @@ import {
 import { MessageType, UserStatus } from '@prisma/client';
 import type { Server, Socket } from 'socket.io';
 import { PrismaService } from '../prisma/prisma.service';
+import { MessagesFeaturesService } from './messages-features.service';
 import { MessagesRealtimeService } from './messages-realtime.service';
 import type { MessagesService } from './messages.service';
 import { MESSAGES_SERVICE } from './messages.tokens';
@@ -33,6 +34,8 @@ type SendPayload = {
   sharedPostId?: string;
   sharedStoryId?: string;
   clientId?: string;
+  replyToId?: string;
+  vanishMode?: boolean;
 };
 
 @WebSocketGateway({
@@ -58,6 +61,7 @@ export class MessagesGateway
     private readonly prisma: PrismaService,
     @Inject(MESSAGES_SERVICE)
     private readonly messagesService: MessagesService,
+    private readonly features: MessagesFeaturesService,
     private readonly realtime: MessagesRealtimeService,
   ) {}
 
@@ -101,6 +105,7 @@ export class MessagesGateway
       client.data.userId = user.id;
       await client.join(userRoom(user.id));
       this.logger.debug(`WS joined ${userRoom(user.id)}`);
+      void this.features.presenceHeartbeat(user.id).catch(() => undefined);
     } catch (err) {
       this.rejectAuth(
         client,
@@ -115,8 +120,11 @@ export class MessagesGateway
     client.disconnect(true);
   }
 
-  handleDisconnect(_client: Socket) {
-    // no-op
+  handleDisconnect(client: Socket) {
+    const userId = client.data?.userId as string | undefined;
+    if (userId) {
+      void this.features.presenceOffline(userId).catch(() => undefined);
+    }
   }
 
   @SubscribeMessage('typing')
@@ -181,6 +189,9 @@ export class MessagesGateway
           durationMs: body.durationMs,
           sharedPostId: body.sharedPostId,
           sharedStoryId: body.sharedStoryId,
+          clientId: body.clientId,
+          replyToId: body.replyToId,
+          vanishMode: body.vanishMode,
         },
       );
       return {
@@ -195,6 +206,54 @@ export class MessagesGateway
           : 'Could not send';
       return { ok: false as const, error, clientId: body.clientId };
     }
+  }
+
+  @SubscribeMessage('presence:heartbeat')
+  async handlePresence(@ConnectedSocket() client: Socket) {
+    const userId = client.data?.userId as string | undefined;
+    if (!userId) return { ok: false as const };
+    await this.features.presenceHeartbeat(userId);
+    return { ok: true as const };
+  }
+
+  @SubscribeMessage('message:delivered')
+  async handleDelivered(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { conversationId?: string },
+  ) {
+    const userId = client.data?.userId as string | undefined;
+    if (!userId || !body?.conversationId) return { ok: false as const };
+    try {
+      await this.features.markDelivered(userId, body.conversationId);
+      return { ok: true as const };
+    } catch {
+      return { ok: false as const };
+    }
+  }
+
+  @SubscribeMessage('call:signal')
+  async handleCallSignal(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    body: {
+      conversationId?: string;
+      targetUserId?: string;
+      signal?: unknown;
+    },
+  ) {
+    const userId = client.data?.userId as string | undefined;
+    if (!userId || !body?.conversationId || !body.targetUserId) {
+      return { ok: false as const };
+    }
+    this.realtime.emitCall(body.targetUserId, {
+      conversationId: body.conversationId,
+      call: {
+        type: 'signal',
+        fromUserId: userId,
+        signal: body.signal,
+      },
+    });
+    return { ok: true as const };
   }
 }
 

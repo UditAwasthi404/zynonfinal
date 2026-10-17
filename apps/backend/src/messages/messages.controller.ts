@@ -1,8 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -25,13 +27,33 @@ import {
   SharePostDto,
   ShareStoryDto,
 } from './dto/send-message.dto';
+import {
+  DisappearDto,
+  EditMessageDto,
+  EncryptedBackupDto,
+  ForwardDto,
+  GroupMembersDto,
+  GroupRenameDto,
+  GroupRoleDto,
+  LinkedDeviceDto,
+  PresenceQueryDto,
+  ReactDto,
+  StartCallDto,
+  ThemeDto,
+  ThreadPrefsDto,
+  VanishDto,
+} from './dto/message-features.dto';
+import { MessagesFeaturesService } from './messages-features.service';
 import { MessagesService } from './messages.service';
 
 @Controller('messages')
 @UseGuards(JwtAuthGuard)
 @SkipThrottle()
 export class MessagesController {
-  constructor(private readonly messagesService: MessagesService) {}
+  constructor(
+    private readonly messagesService: MessagesService,
+    private readonly features: MessagesFeaturesService,
+  ) {}
 
   @Get('inbox')
   inbox(@CurrentUser() user: AuthUser) {
@@ -49,12 +71,52 @@ export class MessagesController {
   }
 
   @Get('gifs')
-  gifs(
-    @Query('q') q?: string,
-    @Query('kind') kind?: string,
-  ) {
+  gifs(@Query('q') q?: string, @Query('kind') kind?: string) {
     const mode = kind === 'sticker' ? 'sticker' : 'gif';
     return this.messagesService.searchGifs(q ?? '', mode);
+  }
+
+  @Get('presence')
+  presence(@CurrentUser() user: AuthUser, @Query() query: PresenceQueryDto) {
+    return this.features.getPresence(user.id, query.userIds ?? []);
+  }
+
+  @Post('presence/heartbeat')
+  heartbeat(@CurrentUser() user: AuthUser) {
+    return this.features.presenceHeartbeat(user.id);
+  }
+
+  @Post('presence/offline')
+  offline(@CurrentUser() user: AuthUser) {
+    return this.features.presenceOffline(user.id);
+  }
+
+  @Get('devices')
+  devices(@CurrentUser() user: AuthUser) {
+    return this.features.listLinkedDevices(user.id);
+  }
+
+  @Post('devices')
+  registerDevice(@CurrentUser() user: AuthUser, @Body() dto: LinkedDeviceDto) {
+    return this.features.registerLinkedDevice(user.id, dto);
+  }
+
+  @Delete('devices/:deviceId')
+  revokeDevice(
+    @CurrentUser() user: AuthUser,
+    @Param('deviceId') deviceId: string,
+  ) {
+    return this.features.revokeLinkedDevice(user.id, deviceId);
+  }
+
+  @Get('backup')
+  backup(@CurrentUser() user: AuthUser) {
+    return this.features.getEncryptedBackup(user.id);
+  }
+
+  @Post('backup')
+  saveBackup(@CurrentUser() user: AuthUser, @Body() dto: EncryptedBackupDto) {
+    return this.features.upsertEncryptedBackup(user.id, dto);
   }
 
   @Post('groups')
@@ -72,13 +134,44 @@ export class MessagesController {
     return this.messagesService.shareStory(user.id, dto);
   }
 
+  @Post('forward')
+  forward(@CurrentUser() user: AuthUser, @Body() dto: ForwardDto) {
+    return this.features.forwardMessages(
+      user.id,
+      dto.messageIds,
+      dto.conversationIds,
+    );
+  }
+
   @Post()
   send(@CurrentUser() user: AuthUser, @Body() dto: SendMessageDto) {
-    return this.messagesService.sendToUsername(
-      user.id,
-      dto.username,
-      dto.text,
-    );
+    return this.messagesService.sendToUsername(user.id, dto.username, dto.text);
+  }
+
+  @Post('msg/:messageId/react')
+  react(
+    @CurrentUser() user: AuthUser,
+    @Param('messageId') messageId: string,
+    @Body() dto: ReactDto,
+  ) {
+    return this.features.react(user.id, messageId, dto.emoji);
+  }
+
+  @Delete('msg/:messageId')
+  unsend(
+    @CurrentUser() user: AuthUser,
+    @Param('messageId') messageId: string,
+  ) {
+    return this.features.unsend(user.id, messageId);
+  }
+
+  @Patch('msg/:messageId')
+  edit(
+    @CurrentUser() user: AuthUser,
+    @Param('messageId') messageId: string,
+    @Body() dto: EditMessageDto,
+  ) {
+    return this.features.editMessage(user.id, messageId, dto.text);
   }
 
   @Post(':conversationId/media')
@@ -121,7 +214,148 @@ export class MessagesController {
       durationMs: dto.durationMs,
       sharedPostId: dto.sharedPostId,
       sharedStoryId: dto.sharedStoryId,
+      clientId: dto.clientId,
+      replyToId: dto.replyToId,
+      vanishMode: dto.vanishMode,
     });
+  }
+
+  @Post(':conversationId/delivered')
+  delivered(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+  ) {
+    return this.features.markDelivered(user.id, conversationId);
+  }
+
+  @Patch(':conversationId/prefs')
+  prefs(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: ThreadPrefsDto,
+  ) {
+    return this.features.updateThreadPrefs(user.id, conversationId, dto);
+  }
+
+  @Post(':conversationId/disappear')
+  disappear(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: DisappearDto,
+  ) {
+    return this.features.setDisappear(
+      user.id,
+      conversationId,
+      dto.disappearAfterSec,
+    );
+  }
+
+  @Post(':conversationId/vanish')
+  vanish(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: VanishDto,
+  ) {
+    return this.features.setVanish(user.id, conversationId, dto.on);
+  }
+
+  @Post(':conversationId/theme')
+  theme(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: ThemeDto,
+  ) {
+    return this.features.setTheme(user.id, conversationId, dto.theme ?? null);
+  }
+
+  @Get(':conversationId/security-code')
+  securityCode(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+  ) {
+    return this.features.securityCode(user.id, conversationId);
+  }
+
+  @Post(':conversationId/members')
+  addMembers(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: GroupMembersDto,
+  ) {
+    return this.features.groupAddMembers(user.id, conversationId, dto.usernames);
+  }
+
+  @Delete(':conversationId/members/:username')
+  removeMember(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Param('username') username: string,
+  ) {
+    return this.features.groupRemoveMember(user.id, conversationId, username);
+  }
+
+  @Post(':conversationId/members/role')
+  setRole(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: GroupRoleDto,
+  ) {
+    return this.features.groupSetRole(
+      user.id,
+      conversationId,
+      dto.username,
+      dto.role,
+    );
+  }
+
+  @Post(':conversationId/leave')
+  leave(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+  ) {
+    return this.features.groupLeave(user.id, conversationId);
+  }
+
+  @Patch(':conversationId/title')
+  rename(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: GroupRenameDto,
+  ) {
+    return this.features.groupRename(user.id, conversationId, dto.title);
+  }
+
+  @Post(':conversationId/calls')
+  startCall(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: StartCallDto,
+  ) {
+    return this.features.startCall(user.id, conversationId, dto.kind);
+  }
+
+  @Post(':conversationId/calls/:callId/answer')
+  answerCall(
+    @CurrentUser() user: AuthUser,
+    @Param('callId') callId: string,
+  ) {
+    return this.features.answerCall(user.id, callId);
+  }
+
+  @Post(':conversationId/calls/:callId/decline')
+  declineCall(
+    @CurrentUser() user: AuthUser,
+    @Param('callId') callId: string,
+  ) {
+    return this.features.declineCall(user.id, callId);
+  }
+
+  @Post(':conversationId/calls/:callId/end')
+  endCall(
+    @CurrentUser() user: AuthUser,
+    @Param('callId') callId: string,
+  ) {
+    return this.features.endCall(user.id, callId);
   }
 
   @Post(':conversationId/e2e-keys')

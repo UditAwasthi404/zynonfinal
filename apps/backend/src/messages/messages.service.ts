@@ -45,12 +45,30 @@ const sharedStorySelect = {
   user: { select: userCard },
 } as const;
 
+const replyPreviewSelect = {
+  id: true,
+  type: true,
+  text: true,
+  mediaUrl: true,
+  senderId: true,
+  deletedForAll: true,
+  sender: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
+} as const;
+
 const messageSelect = {
   id: true,
   type: true,
   text: true,
   mediaUrl: true,
   durationMs: true,
+  clientId: true,
+  replyToId: true,
+  forwardedFromId: true,
+  deletedAt: true,
+  deletedForAll: true,
+  editedAt: true,
+  expiresAt: true,
+  vanishMode: true,
   sharedPostId: true,
   sharedStoryId: true,
   createdAt: true,
@@ -58,6 +76,14 @@ const messageSelect = {
   sender: { select: userCard },
   sharedPost: { select: sharedPostSelect },
   sharedStory: { select: sharedStorySelect },
+  replyTo: { select: replyPreviewSelect },
+  reactions: {
+    select: {
+      emoji: true,
+      userId: true,
+      user: { select: { id: true, username: true, avatarUrl: true } },
+    },
+  },
 } as const;
 
 export type AppendMessageInput = {
@@ -67,6 +93,10 @@ export type AppendMessageInput = {
   durationMs?: number | null;
   sharedPostId?: string | null;
   sharedStoryId?: string | null;
+  clientId?: string | null;
+  replyToId?: string | null;
+  vanishMode?: boolean;
+  forwardedFromId?: string | null;
 };
 
 @Injectable()
@@ -207,13 +237,18 @@ export class MessagesService {
     const rows = await this.prisma.message.findMany({
       where: {
         conversationId,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
         ...(cursorMsg
           ? {
-              OR: [
-                { createdAt: { lt: cursorMsg.createdAt } },
+              AND: [
                 {
-                  createdAt: cursorMsg.createdAt,
-                  id: { lt: cursorMsg.id },
+                  OR: [
+                    { createdAt: { lt: cursorMsg.createdAt } },
+                    {
+                      createdAt: cursorMsg.createdAt,
+                      id: { lt: cursorMsg.id },
+                    },
+                  ],
                 },
               ],
             }
@@ -257,6 +292,7 @@ export class MessagesService {
       avatarUrl: string | null;
     }) | null;
     let peerLastReadAt: Date | null = null;
+    let peerLastDeliveredAt: Date | null = null;
 
     if (conversation.kind === ConversationKind.DIRECT) {
       const otherId =
@@ -272,8 +308,23 @@ export class MessagesService {
         conversation.userLowId === userId
           ? conversation.userHighLastReadAt
           : conversation.userLowLastReadAt;
+      peerLastDeliveredAt =
+        conversation.userLowId === userId
+          ? conversation.userHighLastDeliveredAt
+          : conversation.userLowLastDeliveredAt;
+    } else {
+      const peerReads = members
+        .filter((m) => m.userId !== userId && m.lastReadAt)
+        .map((m) => m.lastReadAt!.getTime());
+      const peerDeliv = members
+        .filter((m) => m.userId !== userId && m.lastDeliveredAt)
+        .map((m) => m.lastDeliveredAt!.getTime());
+      if (peerReads.length) peerLastReadAt = new Date(Math.max(...peerReads));
+      if (peerDeliv.length)
+        peerLastDeliveredAt = new Date(Math.max(...peerDeliv));
     }
 
+    const myMembership = members.find((m) => m.userId === userId);
     const wraps =
       (conversation.e2eKeyWraps as Record<string, string> | null) ?? null;
 
@@ -288,8 +339,17 @@ export class MessagesService {
       members: members.map((m) => ({
         ...m.user,
         role: m.role,
+        lastReadAt: m.lastReadAt,
+        lastDeliveredAt: m.lastDeliveredAt,
       })),
       peerLastReadAt,
+      peerLastDeliveredAt,
+      disappearAfterSec: conversation.disappearAfterSec ?? null,
+      vanishMode: conversation.vanishMode,
+      theme: conversation.theme ?? null,
+      mutedUntil: myMembership?.mutedUntil ?? null,
+      pinnedAt: myMembership?.pinnedAt ?? null,
+      archivedAt: myMembership?.archivedAt ?? null,
       e2eKeyWrap: wraps?.[userId] ?? null,
       messages,
       nextCursor: hasMore ? (page[0]?.id ?? null) : null,
@@ -881,6 +941,24 @@ export class MessagesService {
       throw new BadRequestException('mediaUrl required');
     }
 
+    const convMeta = await this.prisma.conversation.findUniqueOrThrow({
+      where: { id: conversationId },
+      select: {
+        kind: true,
+        userLowId: true,
+        userHighId: true,
+        disappearAfterSec: true,
+        vanishMode: true,
+      },
+    });
+
+    let expiresAt: Date | null = null;
+    const vanish = Boolean(input.vanishMode || convMeta.vanishMode);
+    if (!vanish && convMeta.disappearAfterSec && convMeta.disappearAfterSec > 0) {
+      // Countdown starts on send; refine to "on seen" later via markRead
+      expiresAt = new Date(Date.now() + convMeta.disappearAfterSec * 1000);
+    }
+
     const message = await this.prisma.$transaction(async (tx) => {
       const created = await tx.message.create({
         data: {
@@ -892,25 +970,30 @@ export class MessagesService {
           durationMs,
           sharedPostId,
           sharedStoryId,
+          clientId: input.clientId || null,
+          replyToId: input.replyToId || null,
+          forwardedFromId: input.forwardedFromId || null,
+          vanishMode: vanish,
+          expiresAt,
         },
         select: messageSelect,
-      });
-
-      const conv = await tx.conversation.findUniqueOrThrow({
-        where: { id: conversationId },
       });
 
       const updateData: {
         lastMessageAt: Date;
         userLowLastReadAt?: Date;
         userHighLastReadAt?: Date;
+        userLowLastDeliveredAt?: Date;
+        userHighLastDeliveredAt?: Date;
       } = { lastMessageAt: created.createdAt };
 
-      if (conv.kind === ConversationKind.DIRECT) {
-        if (conv.userLowId === userId) {
+      if (convMeta.kind === ConversationKind.DIRECT) {
+        if (convMeta.userLowId === userId) {
           updateData.userLowLastReadAt = created.createdAt;
-        } else if (conv.userHighId === userId) {
+          updateData.userLowLastDeliveredAt = created.createdAt;
+        } else if (convMeta.userHighId === userId) {
           updateData.userHighLastReadAt = created.createdAt;
+          updateData.userHighLastDeliveredAt = created.createdAt;
         }
       }
 
@@ -921,10 +1004,13 @@ export class MessagesService {
 
       await tx.conversationMember.updateMany({
         where: { conversationId, userId },
-        data: { lastReadAt: created.createdAt },
+        data: {
+          lastReadAt: created.createdAt,
+          lastDeliveredAt: created.createdAt,
+        },
       });
 
-      return { created, conv };
+      return { created };
     });
 
     const participants = await this.participantIds(conversationId);
@@ -932,17 +1018,8 @@ export class MessagesService {
     this.realtime.emitNewMessage(participants, {
       conversationId,
       message: {
-        id: dto.id,
-        type: dto.type,
-        text: dto.text,
-        mediaUrl: dto.mediaUrl,
-        durationMs: dto.durationMs,
-        sharedPostId: dto.sharedPostId,
-        sharedPost: dto.sharedPost,
-        sharedStoryId: dto.sharedStoryId,
-        sharedStory: dto.sharedStory,
+        ...dto,
         createdAt: dto.createdAt,
-        senderId: dto.senderId,
         sender: dto.sender!,
       },
     });
@@ -966,6 +1043,14 @@ export class MessagesService {
       text: string | null;
       mediaUrl: string | null;
       durationMs: number | null;
+      clientId?: string | null;
+      replyToId?: string | null;
+      forwardedFromId?: string | null;
+      deletedAt?: Date | null;
+      deletedForAll?: boolean;
+      editedAt?: Date | null;
+      expiresAt?: Date | null;
+      vanishMode?: boolean;
       sharedPostId: string | null;
       sharedStoryId?: string | null;
       createdAt: Date;
@@ -1001,9 +1086,29 @@ export class MessagesService {
           avatarUrl: string | null;
         };
       } | null;
+      replyTo?: {
+        id: string;
+        type: MessageType;
+        text: string | null;
+        mediaUrl: string | null;
+        senderId: string;
+        deletedForAll: boolean;
+        sender: {
+          id: string;
+          username: string;
+          fullName: string | null;
+          avatarUrl: string | null;
+        };
+      } | null;
+      reactions?: {
+        emoji: string;
+        userId: string;
+        user: { id: string; username: string; avatarUrl: string | null };
+      }[];
     },
     viewerId: string,
   ) {
+    const deleted = Boolean(m.deletedForAll || m.deletedAt);
     const storyPreview = m.sharedStory
       ? {
           id: m.sharedStory.id,
@@ -1029,21 +1134,48 @@ export class MessagesService {
     return {
       id: m.id,
       type: m.type,
-      text: m.text,
-      mediaUrl: m.mediaUrl,
+      text: deleted ? null : m.text,
+      mediaUrl: deleted ? null : m.mediaUrl,
       durationMs: m.durationMs,
-      sharedPostId: m.sharedPostId,
-      sharedPost: m.sharedPost
+      clientId: m.clientId ?? null,
+      replyToId: m.replyToId ?? null,
+      replyTo: m.replyTo
         ? {
-            id: m.sharedPost.id,
-            imageUrl: m.sharedPost.imageUrl,
-            mediaType: m.sharedPost.mediaType ?? 'IMAGE',
-            caption: m.sharedPost.caption,
-            author: m.sharedPost.user,
+            id: m.replyTo.id,
+            type: m.replyTo.type,
+            text: m.replyTo.deletedForAll
+              ? null
+              : m.replyTo.text,
+            mediaUrl: m.replyTo.deletedForAll ? null : m.replyTo.mediaUrl,
+            unavailable: m.replyTo.deletedForAll,
+            sender: m.replyTo.sender,
           }
         : null,
-      sharedStoryId: m.sharedStoryId ?? null,
-      sharedStory: storyPreview,
+      forwardedFromId: m.forwardedFromId ?? null,
+      deletedForAll: deleted,
+      editedAt: m.editedAt ?? null,
+      expiresAt: m.expiresAt ?? null,
+      vanishMode: Boolean(m.vanishMode),
+      sharedPostId: deleted ? null : m.sharedPostId,
+      sharedPost:
+        deleted || !m.sharedPost
+          ? null
+          : {
+              id: m.sharedPost.id,
+              imageUrl: m.sharedPost.imageUrl,
+              mediaType: m.sharedPost.mediaType ?? 'IMAGE',
+              caption: m.sharedPost.caption,
+              author: m.sharedPost.user,
+            },
+      sharedStoryId: deleted ? null : (m.sharedStoryId ?? null),
+      sharedStory: deleted ? null : storyPreview,
+      reactions: (m.reactions ?? []).map((r) => ({
+        emoji: r.emoji,
+        userId: r.userId,
+        username: r.user.username,
+        avatarUrl: r.user.avatarUrl,
+        isOwn: r.userId === viewerId,
+      })),
       createdAt: m.createdAt,
       senderId: m.senderId,
       sender: m.sender,
