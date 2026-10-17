@@ -47,6 +47,38 @@ export function CallOverlay({
     }
   }, [call.remoteStream, call.kind]);
 
+  // Soft ringtone while incoming / outbound ringing (no media yet for callee).
+  useEffect(() => {
+    if (!ringing) return;
+    let ctx: AudioContext | null = null;
+    let timer: number | undefined;
+    let stopped = false;
+    try {
+      ctx = new AudioContext();
+      const beep = () => {
+        if (stopped || !ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = call.role === "callee" ? 880 : 660;
+        gain.gain.value = 0.04;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      };
+      beep();
+      timer = window.setInterval(beep, 1400);
+    } catch {
+      /* autoplay / AudioContext may be blocked */
+    }
+    return () => {
+      stopped = true;
+      if (timer) window.clearInterval(timer);
+      void ctx?.close();
+    };
+  }, [ringing, call.role]);
+
   return (
     <div className="fixed inset-0 z-[280] flex flex-col bg-[#0b0d14] text-white">
       <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center">

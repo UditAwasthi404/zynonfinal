@@ -25,6 +25,8 @@ export function useMessagesCall(
   const peerCache = useRef<Record<string, CallPeerInfo>>({});
   const resolvePeerRef = useRef(resolvePeer);
   resolvePeerRef.current = resolvePeer;
+  const viewerIdRef = useRef(viewerId);
+  viewerIdRef.current = viewerId;
 
   const teardownMedia = useCallback(() => {
     handleRef.current?.close();
@@ -36,10 +38,21 @@ export function useMessagesCall(
     setCall(null);
   }, [teardownMedia]);
 
+  const resolvePeerInfo = useCallback((conversationId: string): CallPeerInfo => {
+    return (
+      peerCache.current[conversationId] ??
+      resolvePeerRef.current?.(conversationId) ?? {
+        name: "Incoming call",
+        avatarUrl: null,
+      }
+    );
+  }, []);
+
   const attachMedia = useCallback(
     async (
       next: CallOverlayState,
       role: "caller" | "callee",
+      offerImmediately: boolean,
     ) => {
       teardownMedia();
       try {
@@ -48,6 +61,7 @@ export function useMessagesCall(
           callId: next.callId,
           kind: next.kind,
           polite: role === "callee",
+          offerImmediately,
         });
         handleRef.current = handle;
         setCall({
@@ -55,9 +69,11 @@ export function useMessagesCall(
           localStream: handle.localStream,
           remoteStream: handle.remoteStream,
         });
+        return handle;
       } catch {
         setCall({ ...next, status: "FAILED" });
         window.setTimeout(() => clearCall(), 1500);
+        return null;
       }
     },
     [clearCall, teardownMedia],
@@ -76,7 +92,7 @@ export function useMessagesCall(
       kind: "AUDIO" | "VIDEO",
       peer: CallPeerInfo,
     ) => {
-      if (!viewerId) return;
+      if (!viewerIdRef.current) return;
       rememberPeer(conversationId, peer);
       const created = await api.startCall(conversationId, kind);
       const next: CallOverlayState = {
@@ -88,20 +104,28 @@ export function useMessagesCall(
         peerName: peer.name,
         peerAvatar: peer.avatarUrl,
       };
+      // Preview local camera/mic while ringing; offer only after ACTIVE.
       setCall(next);
-      await attachMedia(next, "caller");
+      await attachMedia(next, "caller", false);
     },
-    [attachMedia, rememberPeer, viewerId],
+    [attachMedia, rememberPeer],
   );
 
   const answerCall = useCallback(async () => {
     const current = callRef.current;
     if (!current || current.role !== "callee") return;
-    await api.answerCall(current.conversationId, current.callId);
+    // Create PC first so we can accept the caller's offer, then mark ACTIVE.
     const next = { ...current, status: "ACTIVE" };
     setCall(next);
-    await attachMedia(next, "callee");
-  }, [attachMedia]);
+    const handle = await attachMedia(next, "callee", false);
+    try {
+      await api.answerCall(current.conversationId, current.callId);
+    } catch {
+      handle?.close();
+      clearCall();
+      throw new Error("Could not answer call");
+    }
+  }, [attachMedia, clearCall]);
 
   const declineCall = useCallback(async () => {
     const current = callRef.current;
@@ -138,56 +162,114 @@ export function useMessagesCall(
           initiatorId?: string;
         };
       };
-      if (!payload?.conversationId || !payload.call) return;
-      const status = payload.call.status.toUpperCase();
+      if (!payload?.conversationId || !payload.call?.id) return;
+      const me = viewerIdRef.current;
+      const status = String(payload.call.status || "").toUpperCase();
+      const callId = payload.call.id;
+      const initiatorId = payload.call.initiatorId;
+      const existing = callRef.current;
+
       if (
         status === "ENDED" ||
         status === "DECLINED" ||
         status === "MISSED" ||
         status === "FAILED"
       ) {
-        if (callRef.current?.callId === payload.call.id) clearCall();
+        if (existing?.callId === callId) clearCall();
         return;
       }
 
-      const existing = callRef.current;
-      if (existing && existing.callId === payload.call.id) {
-        setCall({ ...existing, status: payload.call.status });
+      if (status === "ACTIVE") {
+        if (existing?.callId === callId) {
+          setCall((prev) =>
+            prev && prev.callId === callId
+              ? { ...prev, status: payload.call!.status }
+              : prev,
+          );
+          // Caller: fire offer now that callee is answering / PC is up.
+          if (existing.role === "caller") {
+            window.setTimeout(() => {
+              void handleRef.current?.startOffering();
+            }, 250);
+          }
+        }
         return;
       }
 
-      // Incoming ring for callee
-      if (
-        status === "RINGING" &&
-        payload.call.initiatorId &&
-        payload.call.initiatorId !== viewerId
-      ) {
-        const resolved =
-          peerCache.current[payload.conversationId] ??
-          resolvePeerRef.current?.(payload.conversationId) ?? {
-            name: "Incoming call",
-            avatarUrl: null,
-          };
+      if (status === "RINGING") {
+        // Already showing this call
+        if (existing?.callId === callId) {
+          setCall((prev) =>
+            prev && prev.callId === callId
+              ? { ...prev, status: payload.call!.status }
+              : prev,
+          );
+          return;
+        }
+        // Outbound call we already started locally
+        if (existing?.role === "caller" && existing.callId === callId) {
+          return;
+        }
+        // Incoming: anyone who didn't initiate
+        if (initiatorId && me && initiatorId === me) {
+          return;
+        }
+        if (existing && existing.status.toUpperCase() === "ACTIVE") {
+          return;
+        }
+        const peer = resolvePeerInfo(payload.conversationId);
         setCall({
           conversationId: payload.conversationId,
-          callId: payload.call.id,
+          callId,
           kind: payload.call.kind === "VIDEO" ? "VIDEO" : "AUDIO",
           status: payload.call.status,
           role: "callee",
-          peerName: resolved.name,
-          peerAvatar: resolved.avatarUrl,
+          peerName: peer.name,
+          peerAvatar: peer.avatarUrl,
         });
-      } else if (
-        status === "ACTIVE" &&
-        existing &&
-        existing.callId === payload.call.id
-      ) {
-        setCall({ ...existing, status: "ACTIVE" });
+        try {
+          if (
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted" &&
+            document.visibilityState === "hidden"
+          ) {
+            new Notification("Incoming call", {
+              body: peer.name,
+              tag: `call-${callId}`,
+            });
+          }
+        } catch {
+          /* ignore */
+        }
+        // Enrich peer name if inbox wasn't loaded (e.g. user on feed).
+        if (peer.name === "Incoming call") {
+          void api
+            .getConversation(payload.conversationId, { markRead: false })
+            .then((thread) => {
+              const name =
+                thread.kind === "GROUP"
+                  ? thread.title || "Group"
+                  : thread.otherUser?.fullName?.trim() ||
+                    thread.otherUser?.username ||
+                    "Incoming call";
+              const avatarUrl =
+                thread.kind === "GROUP"
+                  ? thread.members?.[0]?.avatarUrl ?? null
+                  : thread.otherUser?.avatarUrl ?? null;
+              peerCache.current[payload.conversationId!] = { name, avatarUrl };
+              setCall((prev) =>
+                prev && prev.callId === callId
+                  ? { ...prev, peerName: name, peerAvatar: avatarUrl }
+                  : prev,
+              );
+            })
+            .catch(() => undefined);
+        }
       }
     };
 
     return onRealtime("call:update", onCallUpdate);
-  }, [viewerId, clearCall]);
+  }, [viewerId, clearCall, resolvePeerInfo]);
 
   useEffect(() => () => teardownMedia(), [teardownMedia]);
 

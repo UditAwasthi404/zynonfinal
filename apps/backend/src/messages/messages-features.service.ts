@@ -849,9 +849,14 @@ export class MessagesFeaturesService {
     );
 
     const payload = callToDto(call);
-    await this.emitToConversationPeers(conversationId, (peerId) => {
-      this.realtime.emitCall(peerId, { conversationId, call: payload });
-    });
+    // Notify everyone except the initiator (they already show outbound UI).
+    await this.emitToConversationPeers(
+      conversationId,
+      (peerId) => {
+        this.realtime.emitCall(peerId, { conversationId, call: payload });
+      },
+      userId,
+    );
 
     return payload;
   }
@@ -1218,7 +1223,25 @@ export class MessagesFeaturesService {
       },
       select: { userId: true },
     });
-    return members.map((m) => m.userId);
+    if (members.length > 0) {
+      return members.map((m) => m.userId);
+    }
+
+    // Legacy DIRECT: members row may be missing until first write path.
+    const conv = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { kind: true, userLowId: true, userHighId: true },
+    });
+    if (
+      conv?.kind === ConversationKind.DIRECT &&
+      conv.userLowId &&
+      conv.userHighId
+    ) {
+      return [conv.userLowId, conv.userHighId].filter(
+        (id) => id !== exceptUserId,
+      );
+    }
+    return [];
   }
 
   private async requireParticipant(userId: string, conversationId: string) {

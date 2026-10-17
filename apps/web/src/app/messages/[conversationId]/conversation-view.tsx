@@ -34,10 +34,10 @@ import {
   MessageList,
   type LocalMessage,
 } from "@/components/messages/message-list";
-import { useMessagesUi } from "@/components/messages/messages-context";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
+import { useCall } from "@/providers/call-provider";
 
 type SendAck = {
   ok: boolean;
@@ -172,7 +172,7 @@ export function ConversationView({
     call: shellCall,
     startCall: shellStartCall,
     endCall: shellEndCall,
-  } = useMessagesUi();
+  } = useCall();
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);

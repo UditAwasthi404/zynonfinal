@@ -15,6 +15,8 @@ export type WebRtcCallHandle = {
   localStream: MediaStream;
   remoteStream: MediaStream;
   pc: RTCPeerConnection;
+  /** Caller should invoke once the call is ACTIVE so the callee’s PC exists. */
+  startOffering: () => Promise<void>;
   close: () => void;
 };
 
@@ -32,7 +34,10 @@ export async function createWebRtcCall(opts: {
   conversationId: string;
   callId: string;
   kind: "AUDIO" | "VIDEO";
+  /** Callee = polite (answer offers). Caller = impolite (creates offers). */
   polite: boolean;
+  /** If false, caller waits for startOffering() after call becomes ACTIVE. */
+  offerImmediately?: boolean;
 }): Promise<WebRtcCallHandle> {
   const localStream = await navigator.mediaDevices.getUserMedia({
     audio: true,
@@ -48,7 +53,9 @@ export async function createWebRtcCall(opts: {
 
   pc.ontrack = (ev) => {
     for (const track of ev.streams[0]?.getTracks() ?? [ev.track]) {
-      remoteStream.addTrack(track);
+      if (![...remoteStream.getTracks()].some((t) => t.id === track.id)) {
+        remoteStream.addTrack(track);
+      }
     }
   };
 
@@ -61,23 +68,7 @@ export async function createWebRtcCall(opts: {
 
   let makingOffer = false;
   let ignoreOffer = false;
-
-  pc.onnegotiationneeded = async () => {
-    if (!opts.polite) {
-      try {
-        makingOffer = true;
-        await pc.setLocalDescription(await pc.createOffer());
-        emitSignal(opts.conversationId, opts.callId, {
-          type: "offer",
-          sdp: pc.localDescription?.sdp,
-        });
-      } catch {
-        /* ignore */
-      } finally {
-        makingOffer = false;
-      }
-    }
-  };
+  const pendingIce: RTCIceCandidateInit[] = [];
 
   async function handleSignal(signal: CallSignal) {
     try {
@@ -92,13 +83,29 @@ export async function createWebRtcCall(opts: {
           type: "answer",
           sdp: pc.localDescription?.sdp,
         });
+        for (const c of pendingIce.splice(0)) {
+          try {
+            await pc.addIceCandidate(c);
+          } catch {
+            /* ignore */
+          }
+        }
       } else if (signal.type === "answer" && signal.sdp) {
-        await pc.setRemoteDescription({ type: "answer", sdp: signal.sdp });
-      } else if (signal.type === "ice" && signal.candidate) {
+        if (pc.signalingState === "have-local-offer") {
+          await pc.setRemoteDescription({ type: "answer", sdp: signal.sdp });
+        }
+      } else if (signal.type === "ice") {
+        if (!signal.candidate) return;
+        if (!pc.remoteDescription) {
+          pendingIce.push(signal.candidate);
+          return;
+        }
         try {
           await pc.addIceCandidate(signal.candidate);
         } catch {
-          if (!ignoreOffer) throw new Error("ICE failed");
+          if (!ignoreOffer) {
+            /* remote may have closed */
+          }
         }
       }
     } catch {
@@ -118,8 +125,9 @@ export async function createWebRtcCall(opts: {
   const sock = getRealtimeSocket();
   sock?.on("call:signal", onSignal);
 
-  // Caller (impolite) kicks off offer immediately
-  if (!opts.polite) {
+  async function startOffering() {
+    if (opts.polite) return;
+    if (pc.signalingState !== "stable") return;
     try {
       makingOffer = true;
       await pc.setLocalDescription(await pc.createOffer());
@@ -132,15 +140,24 @@ export async function createWebRtcCall(opts: {
     }
   }
 
+  if (!opts.polite && opts.offerImmediately) {
+    await startOffering();
+  }
+
   return {
     localStream,
     remoteStream,
     pc,
+    startOffering,
     close: () => {
       sock?.off("call:signal", onSignal);
       for (const t of localStream.getTracks()) t.stop();
       for (const t of remoteStream.getTracks()) t.stop();
-      pc.close();
+      try {
+        pc.close();
+      } catch {
+        /* ignore */
+      }
     },
   };
 }

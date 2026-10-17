@@ -27,12 +27,11 @@ import {
 import type { ChatMessage, InboxThread } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
-import { CallOverlay } from "@/components/messages/call-overlay";
 import { MessagesUiProvider } from "@/components/messages/messages-context";
 import { NewGroupModal } from "@/components/messages/new-group-modal";
 import { NewMessageModal } from "@/components/messages/new-message-modal";
 import { Avatar } from "@/components/profile/avatar";
-import { useMessagesCall } from "@/hooks/use-messages-call";
+import { useCall } from "@/providers/call-provider";
 
 function formatTime(iso: string) {
   const d = new Date(iso);
@@ -595,34 +594,34 @@ export function MessagesShell({
 
   const openGroup = useCallback(() => setGroupOpen(true), []);
 
-  const resolveCallPeer = useCallback(
-    (conversationId: string) => {
-      const t = threads.find((row) => row.id === conversationId);
-      if (!t) return null;
-      if (t.kind === "GROUP") {
-        return {
-          name: t.title || "Group",
-          avatarUrl: t.members?.[0]?.avatarUrl ?? null,
-        };
-      }
-      return {
-        name:
-          t.otherUser?.fullName?.trim() ||
-          t.otherUser?.username ||
-          "Chat",
-        avatarUrl: t.otherUser?.avatarUrl ?? null,
-      };
-    },
-    [threads],
-  );
-
   const {
     call,
     startCall,
     answerCall,
     declineCall,
     endCall,
-  } = useMessagesCall(user?.id, resolveCallPeer);
+    rememberPeer,
+  } = useCall();
+
+  // Seed call peer cache from inbox so incoming rings show the right name.
+  useEffect(() => {
+    for (const t of threads) {
+      if (t.kind === "GROUP") {
+        rememberPeer(t.id, {
+          name: t.title || "Group",
+          avatarUrl: t.members?.[0]?.avatarUrl ?? null,
+        });
+      } else {
+        rememberPeer(t.id, {
+          name:
+            t.otherUser?.fullName?.trim() ||
+            t.otherUser?.username ||
+            "Chat",
+          avatarUrl: t.otherUser?.avatarUrl ?? null,
+        });
+      }
+    }
+  }, [threads, rememberPeer]);
 
   const uiValue = useMemo(
     () => ({
@@ -948,14 +947,6 @@ export function MessagesShell({
           onClose={() => setComposeOpen(false)}
         />
         <NewGroupModal open={groupOpen} onClose={() => setGroupOpen(false)} />
-        {call ? (
-          <CallOverlay
-            call={call}
-            onAnswer={() => void answerCall()}
-            onDecline={() => void declineCall()}
-            onEnd={() => void endCall()}
-          />
-        ) : null}
       </MessagesUiProvider>
     </AppShell>
   );
