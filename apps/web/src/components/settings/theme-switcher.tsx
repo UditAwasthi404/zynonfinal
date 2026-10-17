@@ -3,31 +3,39 @@
 import { useTheme, type ThemeMode } from "@/providers/theme-provider";
 
 const options: { id: ThemeMode; label: string; hint: string }[] = [
-  { id: "light", label: "Light", hint: "Default" },
-  { id: "dark", label: "Dark", hint: "Low light" },
+  { id: "light", label: "Light", hint: "Bright background" },
+  { id: "dark", label: "Dark", hint: "Dimmed for low light" },
 ];
 
 export function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
 
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div
+      className="grid grid-cols-2 gap-2"
+      role="radiogroup"
+      aria-label="Theme"
+    >
       {options.map((opt) => {
         const active = theme === opt.id;
         return (
           <button
             key={opt.id}
             type="button"
+            role="radio"
+            aria-checked={active}
             onClick={() => setTheme(opt.id)}
             className={[
-              "rounded-[var(--z-radius-sm)] border px-3 py-3 text-left transition-colors",
+              "rounded-[12px] border px-3.5 py-3.5 text-left transition-colors",
               active
-                ? "border-[var(--z-accent)] bg-[var(--z-accent-soft)]"
-                : "border-[var(--z-border)] bg-[var(--z-surface)] hover:bg-[var(--z-hover)]",
+                ? "border-[var(--z-accent)] bg-[var(--z-accent-soft)] ring-1 ring-[var(--z-accent)]/30"
+                : "border-[var(--z-border)] bg-[var(--z-bg)] hover:bg-[var(--z-hover)]",
             ].join(" ")}
           >
-            <p className="text-sm font-medium">{opt.label}</p>
-            <p className="mt-0.5 text-xs text-[var(--z-muted)]">{opt.hint}</p>
+            <p className="text-sm font-semibold">{opt.label}</p>
+            <p className="mt-0.5 text-xs leading-snug text-[var(--z-muted)]">
+              {opt.hint}
+            </p>
           </button>
         );
       })}

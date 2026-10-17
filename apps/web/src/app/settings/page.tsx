@@ -4,183 +4,52 @@ import Link from "next/link";
 import {
   SettingsCard,
   SettingsLinkRow,
+  SettingsSection,
 } from "@/components/settings/settings-page";
+import { SETTINGS_NAV } from "@/components/settings/settings-nav";
 import { ThemeSwitcher } from "@/components/settings/theme-switcher";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar } from "@/components/profile/avatar";
-
-/** Mobile-only full index (desktop uses the settings sidebar). */
-function MobileSettingsIndex() {
-  return (
-    <div className="space-y-5 lg:hidden">
-      <div>
-        <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-          How you use Zynon
-        </p>
-        <SettingsCard>
-          <SettingsLinkRow href="/settings/saved" title="Saved" />
-          <SettingsLinkRow href="/settings/archive" title="Archive" />
-          <SettingsLinkRow href="/settings/your-activity" title="Your activity" />
-          <SettingsLinkRow href="/settings/notifications" title="Notifications" />
-          <SettingsLinkRow
-            href="/settings/time-management"
-            title="Time management"
-          />
-        </SettingsCard>
-      </div>
-
-      <div>
-        <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-          Who can see your content
-        </p>
-        <SettingsCard>
-          <SettingsLinkRow
-            href="/settings/account-privacy"
-            title="Account privacy"
-          />
-          <SettingsLinkRow href="/settings/close-friends" title="Close Friends" />
-          <SettingsLinkRow href="/settings/blocked" title="Blocked" />
-          <SettingsLinkRow href="/settings/story" title="Story" />
-          <SettingsLinkRow href="/settings/comments" title="Comments" />
-          <SettingsLinkRow
-            href="/settings/sharing-and-remixes"
-            title="Sharing and remixes"
-          />
-        </SettingsCard>
-      </div>
-
-      <div>
-        <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-          How others can interact with you
-        </p>
-        <SettingsCard>
-          <SettingsLinkRow
-            href="/settings/messages-and-story-replies"
-            title="Messages and story replies"
-          />
-          <SettingsLinkRow
-            href="/settings/tags-and-mentions"
-            title="Tags and mentions"
-          />
-          <SettingsLinkRow href="/settings/restricted" title="Restricted" />
-          <SettingsLinkRow
-            href="/settings/limit-interactions"
-            title="Limit interactions"
-          />
-          <SettingsLinkRow href="/settings/hidden-words" title="Hidden Words" />
-          <SettingsLinkRow
-            href="/settings/follow-and-invite"
-            title="Follow and invite friends"
-          />
-          <SettingsLinkRow
-            href="/settings/follow-requests"
-            title="Follow requests"
-          />
-        </SettingsCard>
-      </div>
-
-      <div>
-        <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-          What you see
-        </p>
-        <SettingsCard>
-          <SettingsLinkRow href="/settings/favorites" title="Favorites" />
-          <SettingsLinkRow
-            href="/settings/muted-accounts"
-            title="Muted accounts"
-          />
-          <SettingsLinkRow
-            href="/settings/content-preferences"
-            title="Content preferences"
-          />
-          <SettingsLinkRow
-            href="/settings/like-and-share-counts"
-            title="Like and share counts"
-          />
-        </SettingsCard>
-      </div>
-
-      <div>
-        <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-          Your app and media
-        </p>
-        <SettingsCard>
-          <SettingsLinkRow
-            href="/settings/device-permissions"
-            title="Device permissions"
-          />
-          <SettingsLinkRow
-            href="/settings/archiving-and-downloading"
-            title="Archiving and downloading"
-          />
-          <SettingsLinkRow href="/settings/accessibility" title="Accessibility" />
-          <SettingsLinkRow href="/settings/language" title="Language" />
-          <SettingsLinkRow
-            href="/settings/data-usage"
-            title="Data usage and media quality"
-          />
-          <SettingsLinkRow
-            href="/settings/website-permissions"
-            title="Website permissions"
-          />
-        </SettingsCard>
-      </div>
-
-      <div>
-        <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-          More info and support
-        </p>
-        <SettingsCard>
-          <SettingsLinkRow href="/settings/help" title="Help" />
-          <SettingsLinkRow
-            href="/settings/privacy-center"
-            title="Privacy Center"
-          />
-          <SettingsLinkRow
-            href="/settings/account-status"
-            title="Account Status"
-          />
-          <SettingsLinkRow href="/settings/about" title="About" />
-        </SettingsCard>
-      </div>
-    </div>
-  );
-}
 
 export default function SettingsHubPage() {
   const { user } = useAuth();
 
   return (
-    <div className="mx-auto max-w-xl space-y-6">
-      <header>
-        <h1 className="z-page-title">Settings</h1>
-        <p className="z-page-sub">Privacy, appearance, and account</p>
+    <div className="mx-auto max-w-xl space-y-7">
+      <header className="border-b border-[var(--z-border)] pb-5">
+        <h1 className="font-display text-2xl font-semibold tracking-[-0.03em]">
+          Settings
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--z-muted)]">
+          Manage privacy, notifications, appearance, and your account in one
+          place. Each section explains what it controls.
+        </p>
       </header>
 
-      <div id="appearance">
-        <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-          Appearance
-        </p>
+      <SettingsSection
+        title="Appearance"
+        description="How Zynon looks on this device"
+      >
         <SettingsCard>
-          <div className="px-4 py-4">
-            <p className="text-[15px] font-medium">Theme</p>
-            <p className="mt-1 mb-3 text-sm text-[var(--z-muted)]">
-              Light or dark appearance.
+          <div className="px-4 py-4 sm:px-5" id="appearance">
+            <p className="text-[15px] font-semibold">Theme</p>
+            <p className="mt-1 mb-3 text-sm leading-relaxed text-[var(--z-muted)]">
+              Choose light or dark. Applies immediately on this browser.
             </p>
             <ThemeSwitcher />
           </div>
         </SettingsCard>
-      </div>
+      </SettingsSection>
 
       {user ? (
-        <div>
-          <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-            Account
-          </p>
+        <SettingsSection
+          title="Account"
+          description="Password, security, and personal details"
+        >
           <SettingsCard>
             <Link
               href="/accounts"
-              className="flex items-center gap-3 px-4 py-4 hover:bg-[var(--z-hover)]"
+              className="group flex items-center gap-3 px-4 py-4 hover:bg-[var(--z-hover)] sm:px-5"
             >
               <Avatar
                 src={user.avatarUrl}
@@ -188,23 +57,45 @@ export default function SettingsHubPage() {
                 size="md"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">Accounts Center</p>
-                <p className="text-sm text-[var(--z-muted)]">
-                  Password, security, and personal details
+                <p className="text-[15px] font-semibold">Accounts Center</p>
+                <p className="mt-0.5 text-sm text-[var(--z-muted)]">
+                  @{user.username} · password, security, personal details
                 </p>
               </div>
-              <span className="text-[var(--z-muted)]">›</span>
+              <span
+                className="text-[var(--z-muted)] transition-transform group-hover:translate-x-0.5"
+                aria-hidden
+              >
+                ›
+              </span>
             </Link>
           </SettingsCard>
-        </div>
+        </SettingsSection>
       ) : null}
 
-      <p className="hidden text-sm text-[var(--z-muted)] lg:block">
-        Pick a section from the sidebar to manage privacy, notifications, and
-        more.
+      <p className="rounded-[14px] border border-dashed border-[var(--z-border)] bg-[var(--z-surface-soft)] px-4 py-3 text-sm leading-relaxed text-[var(--z-muted)]">
+        Browse by category below. On larger screens you can also jump from the
+        sidebar.
       </p>
 
-      <MobileSettingsIndex />
+      {SETTINGS_NAV.map((group) => (
+        <SettingsSection
+          key={group.id}
+          title={group.title}
+          description={group.description}
+        >
+          <SettingsCard>
+            {group.items.map((item) => (
+              <SettingsLinkRow
+                key={item.href}
+                href={item.href}
+                title={item.title}
+                description={item.description}
+              />
+            ))}
+          </SettingsCard>
+        </SettingsSection>
+      ))}
     </div>
   );
 }

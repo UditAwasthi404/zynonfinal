@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   SettingsCard,
+  SettingsHint,
   SettingsPage,
   SettingsRowToggle,
 } from "@/components/settings/settings-page";
@@ -50,11 +51,11 @@ export default function AccountPrivacyPage() {
         />
       </SettingsCard>
 
-      {error ? <p className="mt-3 text-sm text-[var(--z-danger)]">{error}</p> : null}
+      {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
 
-      <div className="mt-6 space-y-3 text-sm text-[var(--z-muted)]">
+      <SettingsHint>
         <p className="font-semibold text-[var(--z-text)]">What this means</p>
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="mt-2 list-disc space-y-2 pl-5">
           <li>
             <strong className="text-[var(--z-text)]">Public:</strong> Anyone
             can follow you and see your posts, followers, and following lists.
@@ -66,11 +67,9 @@ export default function AccountPrivacyPage() {
           <li>
             Switching to public automatically accepts pending follow requests.
           </li>
-          <li>
-            Existing followers stay when you switch to private.
-          </li>
+          <li>Existing followers stay when you switch to private.</li>
         </ul>
-      </div>
+      </SettingsHint>
 
       {(confirmPrivate || confirmPublic) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
