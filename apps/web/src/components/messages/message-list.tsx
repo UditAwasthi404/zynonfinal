@@ -21,6 +21,13 @@ export type LocalMessage = ChatMessage & {
   clientId?: string;
   /** Cleared plaintext after E2E decrypt */
   decryptedText?: string;
+  /** Original send payload so failed messages can retry */
+  retryPayload?: {
+    type: "TEXT" | "GIF" | "IMAGE" | "VOICE";
+    text?: string;
+    mediaUrl?: string;
+    durationMs?: number;
+  };
 };
 
 type OtherUser = {
@@ -60,6 +67,38 @@ function formatBubbleTime(iso: string) {
   });
 }
 
+function formatSeenLabel(iso: string, exact: boolean) {
+  if (exact) {
+    return `Seen ${new Date(iso).toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    })}`;
+  }
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return "Seen just now";
+  if (mins < 60) return `Seen ${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `Seen ${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Seen yesterday";
+  if (days < 7) {
+    return `Seen ${new Date(iso).toLocaleDateString(undefined, { weekday: "short" })}`;
+  }
+  return `Seen ${new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  })}`;
+}
+
+function formatDuration(ms: number) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
 function StatusTicks({
   pending,
   failed,
@@ -97,7 +136,7 @@ function StatusTicks({
       viewBox="0 0 18 12"
       className={[
         "h-3 w-[14px]",
-        seen ? "text-white" : "text-white/70",
+        seen ? "text-[var(--z-success)]" : "text-white/70",
       ].join(" ")}
       fill="none"
       stroke="currentColor"
@@ -111,8 +150,120 @@ function StatusTicks({
           d="m6.5 6.5 3 3 6-7"
           className="z-msg-tick-pop"
         />
-      ) : null}
+      ) : (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="m6.5 6.5 3 3 6-7"
+          opacity="0.45"
+        />
+      )}
     </svg>
+  );
+}
+
+function VoicePlayer({
+  src,
+  durationMs,
+  own,
+}: {
+  src: string;
+  durationMs?: number | null;
+  own?: boolean;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [duration, setDuration] = useState(durationMs ?? 0);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onTime = () => {
+      if (!audio.duration || Number.isNaN(audio.duration)) return;
+      setProgress(audio.currentTime / audio.duration);
+      setDuration(audio.duration * 1000);
+    };
+    const onEnded = () => {
+      setPlaying(false);
+      setProgress(0);
+    };
+    audio.addEventListener("timeupdate", onTime);
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("loadedmetadata", onTime);
+    return () => {
+      audio.removeEventListener("timeupdate", onTime);
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("loadedmetadata", onTime);
+    };
+  }, []);
+
+  return (
+    <div
+      className={[
+        "flex min-w-[180px] items-center gap-2 rounded-[16px] px-2 py-1.5",
+        own ? "text-white" : "text-[var(--z-text)]",
+      ].join(" ")}
+    >
+      <audio ref={audioRef} src={src} preload="metadata" />
+      <button
+        type="button"
+        className={[
+          "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+          own ? "bg-white/20" : "bg-[var(--z-accent-soft)] text-[var(--z-accent)]",
+        ].join(" ")}
+        aria-label={playing ? "Pause" : "Play"}
+        onClick={() => {
+          const audio = audioRef.current;
+          if (!audio) return;
+          if (playing) {
+            audio.pause();
+            setPlaying(false);
+          } else {
+            void audio.play().then(() => setPlaying(true)).catch(() => undefined);
+          }
+        }}
+      >
+        {playing ? (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+            <rect x="6" y="5" width="4" height="14" rx="1" />
+            <rect x="14" y="5" width="4" height="14" rx="1" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+            <path d="M8 5v14l11-7L8 5z" />
+          </svg>
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div
+          className={[
+            "h-1 overflow-hidden rounded-full",
+            own ? "bg-white/25" : "bg-[var(--z-border)]",
+          ].join(" ")}
+        >
+          <div
+            className={[
+              "h-full rounded-full transition-[width]",
+              own ? "bg-white" : "bg-[var(--z-accent)]",
+            ].join(" ")}
+            style={{ width: `${Math.round(progress * 100)}%` }}
+          />
+        </div>
+        <p
+          className={[
+            "mt-1 text-[10px] tabular-nums",
+            own ? "text-white/75" : "text-[var(--z-muted)]",
+          ].join(" ")}
+        >
+          {formatDuration(
+            playing || progress > 0
+              ? Math.max(0, duration * (1 - progress))
+              : duration || durationMs || 0,
+          )}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -160,6 +311,8 @@ function MessageBubble({
   animate,
   showSeen,
   onOpenMedia,
+  onRetry,
+  onCopy,
 }: {
   m: LocalMessage;
   showAvatar: boolean;
@@ -170,6 +323,8 @@ function MessageBubble({
   animate: boolean;
   showSeen: boolean;
   onOpenMedia?: (url: string) => void;
+  onRetry?: (m: LocalMessage) => void;
+  onCopy?: (text: string) => void;
 }) {
   const own = m.isOwn;
   const type = m.type ?? "TEXT";
@@ -264,6 +419,16 @@ function MessageBubble({
           m.failed ? "z-msg-bubble-failed" : "",
           m.pending ? "z-msg-bubble-pending" : "",
         ].join(" ")}
+        onContextMenu={(e) => {
+          const text = m.decryptedText ?? m.text;
+          if (!text || isEncryptedPayload(text)) return;
+          e.preventDefault();
+          onCopy?.(text);
+        }}
+        onDoubleClick={() => {
+          const text = m.decryptedText ?? m.text;
+          if (text && !isEncryptedPayload(text)) onCopy?.(text);
+        }}
       >
         {showSenderName && !own ? (
           <p className="mb-0.5 px-0.5 text-[11px] font-semibold text-[var(--z-accent)]">
@@ -287,24 +452,11 @@ function MessageBubble({
         ) : null}
 
         {type === "VOICE" ? (
-          <div className="flex items-center gap-2 py-0.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/20">
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                className="h-4 w-4"
-                fill="currentColor"
-              >
-                <path d="M8 5v14l11-7L8 5z" />
-              </svg>
-            </span>
-            <audio
-              controls
-              src={mediaUrl(m.mediaUrl)}
-              className="max-w-[200px] flex-1"
-              preload="metadata"
-            />
-          </div>
+          <VoicePlayer
+            src={mediaUrl(m.mediaUrl)}
+            durationMs={m.durationMs}
+            own={own}
+          />
         ) : null}
 
         {type === "POST_SHARE" && m.sharedPost ? (
@@ -393,15 +545,17 @@ function MessageBubble({
         ) : null}
 
         {m.failed ? (
-          <p
+          <button
+            type="button"
             className={[
-              "mt-1 text-[11px] font-medium",
+              "mt-1 text-left text-[11px] font-semibold underline-offset-2 hover:underline",
               isTexty ? "" : "px-3 pb-2",
               own && isTexty ? "text-white/90" : "text-[var(--z-danger)]",
             ].join(" ")}
+            onClick={() => onRetry?.(m)}
           >
-            Failed to send · tap to retry later
-          </p>
+            Not delivered. Tap to retry
+          </button>
         ) : null}
 
         {/* meta strip — always for own / media; hover for peer text */}
@@ -454,6 +608,7 @@ export function MessageList({
   onLoadMore,
   header,
   encryptionOn = false,
+  onRetry,
 }: {
   messages: LocalMessage[];
   otherUser?: OtherUser | null;
@@ -466,6 +621,7 @@ export function MessageList({
   onLoadMore?: () => void;
   header?: ReactNode;
   encryptionOn?: boolean;
+  onRetry?: (m: LocalMessage) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -474,8 +630,24 @@ export function MessageList({
   const booted = useRef(false);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [stickyDay, setStickyDay] = useState<string | null>(null);
+  const [showJump, setShowJump] = useState(false);
+  const [seenExact, setSeenExact] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState(0);
   const lastId = messages[messages.length - 1]?.id;
   const firstId = messages[0]?.id;
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNowTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  function copyText(text: string, id: string) {
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1200);
+    });
+  }
 
   useEffect(() => {
     if (!stickToBottom.current) return;
@@ -544,6 +716,7 @@ export function MessageList({
             if (!el) return;
             const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
             stickToBottom.current = distance < 100;
+            setShowJump(distance > el.clientHeight * 0.85);
             updateStickyDay();
             if (el.scrollTop < 56 && hasMore && !loadingMore) {
               (el as HTMLDivElement & { __prevHeight?: number }).__prevHeight =
@@ -656,11 +829,27 @@ export function MessageList({
                     animate={animate}
                     showSeen={showSeen}
                     onOpenMedia={setLightbox}
+                    onRetry={onRetry}
+                    onCopy={(text) => copyText(text, key)}
                   />
-                  {showSeen ? (
-                    <p className="z-msg-seen mb-2 pr-1 text-right text-[11px] font-medium text-[var(--z-muted)]">
-                      Seen
+                  {copiedId === key ? (
+                    <p className="mb-1 pr-1 text-right text-[10px] font-medium text-[var(--z-muted)]">
+                      Copied
                     </p>
+                  ) : null}
+                  {showSeen && peerLastReadAt ? (
+                    <button
+                      type="button"
+                      className="z-msg-seen mb-2 pr-1 text-right text-[11px] font-medium text-[var(--z-muted)] hover:text-[var(--z-text)]"
+                      onClick={() => setSeenExact((v) => !v)}
+                      title="Toggle exact time"
+                    >
+                      {formatSeenLabel(
+                        peerLastReadAt,
+                        seenExact,
+                      )}
+                      <span className="sr-only">{nowTick}</span>
+                    </button>
                   ) : null}
                 </div>
               );
@@ -668,15 +857,46 @@ export function MessageList({
           )}
 
           {peerTyping ? (
-            <TypingDots name={otherUser?.username} avatar={otherUser} />
+            <TypingDots
+              name={
+                isGroup
+                  ? "Someone"
+                  : otherUser?.fullName?.trim() || otherUser?.username
+              }
+              avatar={otherUser}
+            />
           ) : null}
           {encryptionOn ? (
-            <p className="pb-2 pt-1 text-center text-[11px] text-[var(--z-muted)]">
-              🔒 Messages in this chat are end-to-end encrypted
+            <p className="mx-auto mb-2 max-w-xs rounded-full bg-[var(--z-accent-soft)] px-3 py-1.5 text-center text-[11px] leading-snug text-[var(--z-muted)]">
+              🔒 Messages and calls are end-to-end encrypted. Only people in this
+              chat can read them.
             </p>
           ) : null}
           <div ref={bottomRef} className="h-1" />
         </div>
+
+        {showJump ? (
+          <button
+            type="button"
+            className="absolute bottom-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-text)] shadow-[var(--z-shadow)] transition-transform hover:scale-105"
+            aria-label="Jump to latest"
+            onClick={() => {
+              stickToBottom.current = true;
+              setShowJump(false);
+              bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+            }}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        ) : null}
       </div>
 
       <MediaLightbox src={lightbox} onClose={() => setLightbox(null)} />

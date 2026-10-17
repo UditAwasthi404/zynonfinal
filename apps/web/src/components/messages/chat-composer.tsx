@@ -99,6 +99,7 @@ export function ChatComposer({
   const [gifs, setGifs] = useState<GifItem[]>([]);
   const [gifLoading, setGifLoading] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [recError, setRecError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -110,6 +111,39 @@ export function ChatComposer({
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const startedAt = useRef(0);
+  const cancelRec = useRef(false);
+  const draftKey = `zynon.draft.${conversationId}`;
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(draftKey);
+      setText(saved ?? "");
+    } catch {
+      setText("");
+    }
+    requestAnimationFrame(resizeInput);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId]);
+
+  useEffect(() => {
+    try {
+      if (text.trim()) window.localStorage.setItem(draftKey, text);
+      else window.localStorage.removeItem(draftKey);
+    } catch {
+      /* ignore */
+    }
+  }, [text, draftKey]);
+
+  useEffect(() => {
+    if (!recording) {
+      setRecSeconds(0);
+      return;
+    }
+    const t = window.setInterval(() => {
+      setRecSeconds(Math.floor((Date.now() - startedAt.current) / 1000));
+    }, 250);
+    return () => window.clearInterval(t);
+  }, [recording]);
 
   function setTyping(next: boolean) {
     if (typingRef.current === next) return;
@@ -161,6 +195,11 @@ export function ChatComposer({
     const value = text.trim();
     if (!value || disabled) return;
     setText("");
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      /* ignore */
+    }
     setTyping(false);
     if (idleTimer.current) window.clearTimeout(idleTimer.current);
     onSend({ type: "TEXT", text: value });
@@ -205,10 +244,16 @@ export function ChatComposer({
       };
       rec.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (cancelRec.current) {
+          cancelRec.current = false;
+          setRecording(false);
+          return;
+        }
         const blob = new Blob(chunks.current, { type: mime });
         const durationMs = Date.now() - startedAt.current;
         if (blob.size < 500 || durationMs < 400) {
           setRecording(false);
+          setRecError("Hold a bit longer to record");
           return;
         }
         const file = new File(
@@ -232,6 +277,7 @@ export function ChatComposer({
           })
           .finally(() => setRecording(false));
       };
+      cancelRec.current = false;
       mediaRecorder.current = rec;
       startedAt.current = Date.now();
       rec.start();
@@ -241,7 +287,8 @@ export function ChatComposer({
     }
   }
 
-  function stopRecording() {
+  function stopRecording(opts?: { cancel?: boolean }) {
+    cancelRec.current = Boolean(opts?.cancel);
     mediaRecorder.current?.stop();
     mediaRecorder.current = null;
   }
@@ -376,10 +423,20 @@ export function ChatComposer({
       ) : null}
 
       {recording ? (
-        <p className="mb-2 flex items-center justify-center gap-2 text-xs font-medium text-[var(--z-danger)]">
+        <div className="mb-2 flex items-center justify-center gap-3 text-xs font-medium text-[var(--z-danger)]">
           <span className="z-msg-rec-dot h-2 w-2 rounded-full bg-[var(--z-danger)]" />
-          Recording… tap stop when done
-        </p>
+          <span className="tabular-nums">
+            Recording {Math.floor(recSeconds / 60)}:
+            {(recSeconds % 60).toString().padStart(2, "0")}
+          </span>
+          <button
+            type="button"
+            className="rounded-full px-2 py-0.5 text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]"
+            onClick={() => stopRecording({ cancel: true })}
+          >
+            Cancel
+          </button>
+        </div>
       ) : null}
 
       <form

@@ -521,9 +521,20 @@ export function MessagesShell({
                     {query.trim()
                       ? "Try another name or preview text."
                       : tab === "inbox" && filter === "all"
-                        ? "Start a conversation from the compose button."
-                        : null}
+                        ? "Send a private message to a friend or group."
+                        : tab === "requests"
+                          ? "Message requests from people you don’t follow show up here."
+                          : null}
                   </p>
+                  {tab === "inbox" && filter === "all" && !query.trim() ? (
+                    <button
+                      type="button"
+                      onClick={() => openCompose()}
+                      className="mt-4 inline-flex h-9 items-center rounded-full bg-[var(--z-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--z-accent-hover)]"
+                    >
+                      Send message
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <ul>
@@ -587,6 +598,11 @@ export function MessagesShell({
                                     · {(t.members?.length ?? 0) || "group"}
                                   </span>
                                 ) : null}
+                                {tab === "requests" || t.status === "REQUESTED" ? (
+                                  <span className="ml-1.5 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent)]">
+                                    Request
+                                  </span>
+                                ) : null}
                               </p>
                               {time ? (
                                 <span
@@ -630,15 +646,16 @@ export function MessagesShell({
               )}
             </div>
 
-            <footer className="hidden shrink-0 items-center gap-2 border-t border-[var(--z-border)] px-4 py-2 text-[11px] text-[var(--z-muted)] md:flex">
-              <span
-                className={[
-                  "inline-block h-1.5 w-1.5 rounded-full",
-                  socketLive ? "bg-[var(--z-success)]" : "bg-[var(--z-muted)]",
-                ].join(" ")}
-              />
-              {socketLive ? "Live updates" : "Reconnecting…"}
-            </footer>
+            {!socketLive ? (
+              <div className="shrink-0 border-t border-[var(--z-border)] bg-[var(--z-surface-soft)] px-4 py-2 text-center text-[11px] font-medium text-[var(--z-muted)]">
+                Connecting… Messages will send when you’re back online.
+              </div>
+            ) : (
+              <footer className="hidden shrink-0 items-center gap-2 border-t border-[var(--z-border)] px-4 py-2 text-[11px] text-[var(--z-muted)] md:flex">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--z-success)]" />
+                Live updates
+              </footer>
+            )}
           </section>
 
           <section className="flex min-w-0 flex-1 flex-col bg-[var(--z-bg)]">

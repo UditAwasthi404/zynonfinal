@@ -28,6 +28,7 @@ import {
   MessageList,
   type LocalMessage,
 } from "@/components/messages/message-list";
+import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 
@@ -141,6 +142,7 @@ export function ConversationView({
   const [peerTyping, setPeerTyping] = useState(false);
   const [peerLastReadAt, setPeerLastReadAt] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
   const loadGen = useRef(0);
   const conversationIdRef = useRef(conversationId);
   conversationIdRef.current = conversationId;
@@ -155,6 +157,14 @@ export function ConversationView({
 
   const { enabled: encryptionOn, encryptOutgoing, decryptMessage, decryptMany } =
     useChatEncryption(thread);
+
+  useEffect(() => {
+    try {
+      setMuted(window.localStorage.getItem(`zynon.mute.${conversationId}`) === "1");
+    } catch {
+      setMuted(false);
+    }
+  }, [conversationId]);
 
   const upsertMessage = useCallback(
     (msg: LocalMessage) => {
@@ -464,6 +474,21 @@ export function ConversationView({
           body.durationMs = payload.durationMs;
         }
 
+        const retryPayload =
+          payload.type === "TEXT"
+            ? { type: "TEXT" as const, text: payload.text }
+            : payload.type === "VOICE"
+              ? {
+                  type: "VOICE" as const,
+                  mediaUrl: payload.mediaUrl,
+                  durationMs: payload.durationMs,
+                }
+              : {
+                  type: payload.type,
+                  mediaUrl: payload.mediaUrl,
+                  text: payload.text,
+                };
+
         upsertMessage({
           id: clientId,
           clientId,
@@ -482,6 +507,7 @@ export function ConversationView({
           },
           isOwn: true,
           pending: true,
+          retryPayload,
         });
         setError(null);
 
@@ -500,7 +526,7 @@ export function ConversationView({
           setMessages((prev) =>
             prev.map((m) =>
               m.clientId === clientId
-                ? { ...m, pending: false, failed: true }
+                ? { ...m, pending: false, failed: true, retryPayload }
                 : m,
             ),
           );
@@ -620,23 +646,47 @@ export function ConversationView({
   }
 
   const subtitle = peerTyping ? (
-    <span className="z-msg-typing-label text-[var(--z-accent)]">typing…</span>
+    <span className="z-msg-typing-label text-[var(--z-accent)]">
+      {isGroup ? "Someone is typing…" : "typing…"}
+    </span>
   ) : isGroup ? (
     `${memberCount} member${memberCount === 1 ? "" : "s"}`
-  ) : live ? (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="z-msg-rec-dot inline-block h-1.5 w-1.5 rounded-full bg-[var(--z-success)]" />
-      Active now
-    </span>
   ) : thread.otherUser ? (
     `@${thread.otherUser.username}`
   ) : (
     "Chat"
   );
 
+  const sharedMedia = messages.filter(
+    (m) =>
+      (m.type === "IMAGE" || m.type === "GIF" || m.type === "POST_SHARE") &&
+      (m.mediaUrl || m.sharedPost?.imageUrl),
+  );
+
+  function retryFailed(m: LocalMessage) {
+    if (!m.retryPayload || !m.failed) return;
+    setMessages((prev) => prev.filter((x) => x.clientId !== m.clientId && x.id !== m.id));
+    const p = m.retryPayload;
+    if (p.type === "TEXT" && p.text) sendMessage({ type: "TEXT", text: p.text });
+    else if (p.type === "VOICE" && p.mediaUrl && p.durationMs != null) {
+      sendMessage({
+        type: "VOICE",
+        mediaUrl: p.mediaUrl,
+        durationMs: p.durationMs,
+      });
+    } else if ((p.type === "IMAGE" || p.type === "GIF") && p.mediaUrl) {
+      sendMessage({ type: p.type, mediaUrl: p.mediaUrl, text: p.text });
+    }
+  }
+
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
+        {!live ? (
+          <div className="shrink-0 border-b border-[var(--z-border)] bg-[var(--z-surface-soft)] px-3 py-1.5 text-center text-[11px] font-medium text-[var(--z-muted)]">
+            Waiting for network… Cached messages stay available.
+          </div>
+        ) : null}
         <header
           className="z-msg-header flex h-14 shrink-0 items-center gap-3 px-3 sm:px-4"
           data-elevated="true"
@@ -750,6 +800,7 @@ export function ConversationView({
           hasMore={Boolean(nextCursor)}
           loadingMore={loadingMore}
           onLoadMore={() => void loadOlder()}
+          onRetry={retryFailed}
           header={
             <div className="z-msg-hero flex flex-col items-center px-2 pb-6 pt-6">
               <Avatar
@@ -857,38 +908,113 @@ export function ConversationView({
               ) : null}
             </div>
 
-            {isGroup && thread.members?.length ? (
-              <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--z-border)] px-2 py-2">
-                <p className="px-2 py-2 text-xs font-medium uppercase tracking-wide text-[var(--z-muted)]">
-                  Members
-                </p>
-                <ul>
-                  {thread.members.map((m) => (
-                    <li key={m.id}>
-                      <Link
-                        href={`/${m.username}`}
-                        className="flex items-center gap-3 rounded-[var(--z-radius-sm)] px-2 py-2 transition-colors hover:bg-[var(--z-hover)]"
-                      >
-                        <Avatar
-                          src={m.avatarUrl}
-                          name={m.fullName || m.username}
-                          size="sm"
-                          className="!h-9 !w-9"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">
-                            {m.fullName || m.username}
-                          </p>
-                          <p className="truncate text-xs text-[var(--z-muted)]">
-                            @{m.username}
-                          </p>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+            <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--z-border)]">
+              <div className="space-y-1 px-3 py-3">
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
+                  onClick={() => {
+                    const next = !muted;
+                    setMuted(next);
+                    try {
+                      window.localStorage.setItem(
+                        `zynon.mute.${conversationId}`,
+                        next ? "1" : "0",
+                      );
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                >
+                  <span>Mute notifications</span>
+                  <span className="text-xs font-medium text-[var(--z-muted)]">
+                    {muted ? "On" : "Off"}
+                  </span>
+                </button>
+                {encryptionOn ? (
+                  <p className="rounded-[10px] bg-[var(--z-accent-soft)] px-3 py-2.5 text-xs leading-relaxed text-[var(--z-muted)]">
+                    🔒 End-to-end encrypted. Only people in this chat can read
+                    these messages.
+                  </p>
+                ) : null}
+                {!isGroup && thread.otherUser ? (
+                  <Link
+                    href={`/settings/blocked`}
+                    className="block rounded-[10px] px-3 py-2.5 text-sm text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
+                  >
+                    Block @{thread.otherUser.username}
+                  </Link>
+                ) : null}
               </div>
-            ) : null}
+
+              {sharedMedia.length > 0 ? (
+                <div className="border-t border-[var(--z-border)] px-3 py-3">
+                  <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+                    Shared media
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {sharedMedia.slice(-12).reverse().map((m) => {
+                      const src =
+                        m.type === "POST_SHARE"
+                          ? m.sharedPost?.imageUrl
+                          : m.mediaUrl;
+                      if (!src) return null;
+                      return (
+                        <div
+                          key={m.id}
+                          className="aspect-square overflow-hidden rounded-lg bg-[var(--z-surface-soft)]"
+                        >
+                          <MediaFrame
+                            src={src}
+                            mediaType={
+                              m.type === "POST_SHARE"
+                                ? m.sharedPost?.mediaType
+                                : undefined
+                            }
+                            alt=""
+                            mode="thumb"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {isGroup && thread.members?.length ? (
+                <div className="border-t border-[var(--z-border)] px-2 py-2">
+                  <p className="px-2 py-2 text-xs font-medium uppercase tracking-wide text-[var(--z-muted)]">
+                    Members
+                  </p>
+                  <ul>
+                    {thread.members.map((m) => (
+                      <li key={m.id}>
+                        <Link
+                          href={`/${m.username}`}
+                          className="flex items-center gap-3 rounded-[var(--z-radius-sm)] px-2 py-2 transition-colors hover:bg-[var(--z-hover)]"
+                        >
+                          <Avatar
+                            src={m.avatarUrl}
+                            name={m.fullName || m.username}
+                            size="sm"
+                            className="!h-9 !w-9"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium">
+                              {m.fullName || m.username}
+                            </p>
+                            <p className="truncate text-xs text-[var(--z-muted)]">
+                              @{m.username}
+                            </p>
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
           </aside>
         </>
       ) : null}
