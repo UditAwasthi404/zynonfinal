@@ -780,7 +780,12 @@ export function ConversationView({
             vanishMode: body.vanishMode,
           });
 
-        if (sock?.connected && payload.type === "TEXT") {
+        // Socket ack path only exists on Socket.IO; Ably mode sends over HTTP.
+        if (
+          sock?.connected &&
+          sock.transport === "socket" &&
+          payload.type === "TEXT"
+        ) {
           sock
             .timeout(5000)
             .emit(

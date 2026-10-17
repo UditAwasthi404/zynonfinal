@@ -19,6 +19,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MessagesRealtimeService } from './messages-realtime.service';
 
 const EDIT_WINDOW_MS = 15 * 60 * 1000;
+/** A call still RINGING after this is treated as abandoned. */
+const STALE_RINGING_MS = 60 * 1000;
+/** An ACTIVE call older than this is treated as abandoned (no heartbeat). */
+const STALE_ACTIVE_MS = 4 * 60 * 60 * 1000;
 
 const userCard = {
   id: true,
@@ -829,7 +833,20 @@ export class MessagesFeaturesService {
       },
     });
     if (existing) {
-      throw new BadRequestException('A call is already in progress');
+      // Calls left RINGING/ACTIVE by a client that never sent /end (tab
+      // closed, signaling failed) would block every new call. Auto-close
+      // stale ones; still refuse while a genuinely live call exists.
+      const now = Date.now();
+      const stale =
+        existing.status === CallStatus.RINGING
+          ? now - existing.createdAt.getTime() > STALE_RINGING_MS ||
+            existing.initiatorId === userId
+          : now - (existing.startedAt ?? existing.createdAt).getTime() >
+            STALE_ACTIVE_MS;
+      if (!stale) {
+        throw new BadRequestException('A call is already in progress');
+      }
+      await this.closeStaleCall(existing);
     }
 
     const call = await this.prisma.callSession.create({
@@ -859,6 +876,96 @@ export class MessagesFeaturesService {
     );
 
     return payload;
+  }
+
+  /** Mark an abandoned call MISSED/ENDED and tell peers so UIs clear. */
+  private async closeStaleCall(call: {
+    id: string;
+    conversationId: string;
+    status: CallStatus;
+    startedAt: Date | null;
+  }) {
+    const endedAt = new Date();
+    const status =
+      call.status === CallStatus.RINGING ? CallStatus.MISSED : CallStatus.ENDED;
+    const durationSec =
+      call.startedAt != null
+        ? Math.max(
+            0,
+            Math.round((endedAt.getTime() - call.startedAt.getTime()) / 1000),
+          )
+        : null;
+    const res = await this.prisma.callSession.updateMany({
+      where: {
+        id: call.id,
+        status: { in: [CallStatus.RINGING, CallStatus.ACTIVE] },
+      },
+      data: { status, endedAt, durationSec },
+    });
+    if (res.count === 0) return;
+    const updated = await this.prisma.callSession.findUnique({
+      where: { id: call.id },
+    });
+    if (!updated) return;
+    const payload = callToDto(updated);
+    await this.emitToConversationPeers(call.conversationId, (peerId) => {
+      this.realtime.emitCall(peerId, {
+        conversationId: call.conversationId,
+        call: payload,
+      });
+    });
+  }
+
+  /**
+   * WebRTC signaling relay over HTTP (Socket.IO can't run on Vercel).
+   * Delivered as `call:signal` on each other member's realtime channel.
+   */
+  async relayCallSignal(
+    userId: string,
+    conversationId: string,
+    callId: string,
+    signal: Record<string, unknown>,
+  ) {
+    await this.requireParticipant(userId, conversationId);
+    const call = await this.prisma.callSession.findUnique({
+      where: { id: callId },
+      select: { id: true, conversationId: true, status: true },
+    });
+    if (!call || call.conversationId !== conversationId) {
+      throw new NotFoundException('Call not found');
+    }
+    if (
+      call.status !== CallStatus.RINGING &&
+      call.status !== CallStatus.ACTIVE
+    ) {
+      throw new BadRequestException('Call already ended');
+    }
+    await this.emitToConversationPeers(
+      conversationId,
+      (peerId) => {
+        this.realtime.emitCallSignal(peerId, {
+          conversationId,
+          callId,
+          fromUserId: userId,
+          signal,
+        });
+      },
+      userId,
+    );
+    return { ok: true as const };
+  }
+
+  /** Typing indicator over HTTP (replaces the socket `typing` emit). */
+  async sendTyping(userId: string, conversationId: string, typing: boolean) {
+    await this.requireParticipant(userId, conversationId);
+    await this.emitToConversationPeers(
+      conversationId,
+      (peerId) => {
+        this.realtime.emitTyping(peerId, { conversationId, userId, typing });
+      },
+      userId,
+    );
+    return { ok: true as const };
   }
 
   async answerCall(userId: string, callId: string) {

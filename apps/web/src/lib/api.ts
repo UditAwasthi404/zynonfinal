@@ -1,3 +1,4 @@
+import type { TokenRequest } from "ably";
 import { getApiBaseUrl } from "./api-base";
 import { getDevicePayload } from "./device";
 import { syncRealtimeAuth } from "./socket";
@@ -890,6 +891,30 @@ export const api = {
       method: "POST",
       body: { kind },
     });
+  },
+
+  /** WebRTC offer/answer/ICE relay (delivered to peers as `call:signal`). */
+  sendCallSignal(
+    conversationId: string,
+    callId: string,
+    signal: Record<string, unknown>,
+  ) {
+    return request<{ ok: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/calls/${encodeURIComponent(callId)}/signal`,
+      { method: "POST", body: { signal } },
+    );
+  },
+
+  sendTyping(conversationId: string, typing: boolean) {
+    return request<{ ok: true }>(
+      `/messages/${encodeURIComponent(conversationId)}/typing`,
+      { method: "POST", body: { typing } },
+    );
+  },
+
+  /** Ably TokenRequest (subscribe-only on `user:<me>`); 503 → no Ably on server. */
+  realtimeToken() {
+    return request<TokenRequest>("/realtime/token");
   },
 
   answerCall(conversationId: string, callId: string) {

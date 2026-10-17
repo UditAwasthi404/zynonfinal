@@ -1,9 +1,30 @@
-import { getRealtimeSocket } from "@/lib/socket";
+import { getRealtimeSocket, onRealtime, sendCallSignal } from "@/lib/socket";
 
-const ICE_SERVERS: RTCIceServer[] = [
-  { urls: "stun:stun.l.google.com:19302" },
-  { urls: "stun:stun1.l.google.com:19302" },
-];
+/** Google STUN + optional TURN (needed on many mobile / campus networks). */
+function buildIceServers(): RTCIceServer[] {
+  const servers: RTCIceServer[] = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+  ];
+  // Literal env reads so Next inlines them at build time.
+  const turnUrl = process.env.NEXT_PUBLIC_TURN_URL?.trim();
+  if (turnUrl) {
+    const urls = turnUrl
+      .split(",")
+      .map((u) => u.trim())
+      .filter(Boolean);
+    const username = process.env.NEXT_PUBLIC_TURN_USERNAME?.trim();
+    const credential = process.env.NEXT_PUBLIC_TURN_CREDENTIAL?.trim();
+    servers.push({
+      urls,
+      ...(username ? { username } : {}),
+      ...(credential ? { credential } : {}),
+    });
+  }
+  return servers;
+}
+
+const ICE_SERVERS: RTCIceServer[] = buildIceServers();
 
 export type CallSignal = {
   type: "offer" | "answer" | "ice";
@@ -28,9 +49,7 @@ function emitSignal(
   callId: string,
   signal: CallSignal,
 ) {
-  const sock = getRealtimeSocket();
-  if (!sock?.connected) return;
-  sock.emit("call:signal", { conversationId, callId, signal });
+  sendCallSignal(conversationId, callId, signal as Record<string, unknown>);
 }
 
 export async function createWebRtcCall(opts: {
@@ -130,8 +149,8 @@ export async function createWebRtcCall(opts: {
     void handleSignal(payload.signal);
   };
 
-  const sock = getRealtimeSocket();
-  sock?.on("call:signal", onSignal);
+  const offSignal = onRealtime("call:signal", onSignal);
+  getRealtimeSocket()?.connect();
 
   async function startOffering() {
     if (opts.polite) return;
@@ -209,7 +228,7 @@ export async function createWebRtcCall(opts: {
     setCameraEnabled,
     flipCamera,
     close: () => {
-      sock?.off("call:signal", onSignal);
+      offSignal();
       for (const t of localStream.getTracks()) t.stop();
       for (const t of remoteStream.getTracks()) t.stop();
       try {

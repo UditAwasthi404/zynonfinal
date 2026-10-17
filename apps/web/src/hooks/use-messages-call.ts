@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { onRealtime } from "@/lib/socket";
 import {
   createWebRtcCall,
@@ -13,6 +13,26 @@ export type CallPeerInfo = {
   name: string;
   avatarUrl?: string | null;
 };
+
+/** Start a call; turns the backend's 400 "already in progress" into a clean message. */
+async function requestStartCall(conversationId: string, kind: "AUDIO" | "VIDEO") {
+  try {
+    return await api.startCall(conversationId, kind);
+  } catch (err) {
+    if (
+      err instanceof ApiError &&
+      err.status === 400 &&
+      /already in progress/i.test(err.message)
+    ) {
+      throw new ApiError(
+        "There's already a call going on in this chat. Try again in a minute.",
+        400,
+        err.details,
+      );
+    }
+    throw err;
+  }
+}
 
 export function useMessagesCall(
   viewerId?: string,
@@ -126,7 +146,7 @@ export function useMessagesCall(
     ) => {
       if (!viewerIdRef.current) return;
       rememberPeer(conversationId, peer);
-      const created = await api.startCall(conversationId, kind);
+      const created = await requestStartCall(conversationId, kind);
       const next: CallOverlayState = {
         conversationId,
         callId: created.id,
@@ -179,8 +199,14 @@ export function useMessagesCall(
     if (!current) return;
     try {
       await api.endCall(current.conversationId, current.callId);
-    } catch {
-      /* ignore */
+    } catch (err) {
+      // 400 "Call already ended" (peer hung up first) counts as success.
+      if (
+        !(err instanceof ApiError && err.status === 400) &&
+        process.env.NODE_ENV === "development"
+      ) {
+        console.warn("[call] end failed", err);
+      }
     }
     clearCall();
   }, [clearCall]);

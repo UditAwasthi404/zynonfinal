@@ -37,10 +37,12 @@ import {
   GroupRoleDto,
   LinkedDeviceDto,
   PresenceQueryDto,
+  CallSignalDto,
   ReactDto,
   StartCallDto,
   ThemeDto,
   ThreadPrefsDto,
+  TypingDto,
   VanishDto,
 } from './dto/message-features.dto';
 import { MessagesFeaturesService } from './messages-features.service';
@@ -356,6 +358,30 @@ export class MessagesController {
     @Param('callId') callId: string,
   ) {
     return this.features.endCall(user.id, callId);
+  }
+
+  @Post(':conversationId/calls/:callId/signal')
+  signalCall(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Param('callId') callId: string,
+    @Body() dto: CallSignalDto,
+  ) {
+    return this.features.relayCallSignal(
+      user.id,
+      conversationId,
+      callId,
+      { ...dto.signal } as Record<string, unknown>,
+    );
+  }
+
+  @Post(':conversationId/typing')
+  typing(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: TypingDto,
+  ) {
+    return this.features.sendTyping(user.id, conversationId, dto.typing);
   }
 
   @Post(':conversationId/e2e-keys')

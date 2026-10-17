@@ -5,7 +5,9 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -13,6 +15,7 @@ import {
   Min,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { CallKind, ConversationRole } from '@prisma/client';
 
@@ -110,6 +113,32 @@ export class StartCallDto {
   @IsOptional()
   @IsEnum(CallKind)
   kind?: CallKind;
+}
+
+export class CallSignalPayloadDto {
+  @IsIn(['offer', 'answer', 'ice'])
+  type!: 'offer' | 'answer' | 'ice';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100_000)
+  sdp?: string;
+
+  /** RTCIceCandidateInit, or null for end-of-candidates. */
+  @IsOptional()
+  @IsObject()
+  candidate?: Record<string, unknown> | null;
+}
+
+export class CallSignalDto {
+  @ValidateNested()
+  @Type(() => CallSignalPayloadDto)
+  signal!: CallSignalPayloadDto;
+}
+
+export class TypingDto {
+  @IsBoolean()
+  typing!: boolean;
 }
 
 export class LinkedDeviceDto {
