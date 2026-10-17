@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import {
+  createEncryptedBackup,
+  restoreEncryptedBackup,
+} from "@/lib/e2e-crypto";
+import {
   SettingsCard,
   SettingsHint,
   SettingsPage,
@@ -16,7 +20,8 @@ export default function EncryptedBackupPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [passphrase, setPassphrase] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,20 +44,47 @@ export default function EncryptedBackupPage() {
     void load();
   }, [load]);
 
-  async function saveStub() {
+  async function createBackup() {
+    if (passphrase.trim().length < 8) {
+      setError("Use a passphrase of at least 8 characters");
+      return;
+    }
     setBusy(true);
     setError(null);
-    setSaved(false);
+    setStatus(null);
     try {
-      const key = `stub-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      await api.saveEncryptedBackup({ blobKey: key, sizeBytes: 0 });
-      setBlobKey(key);
-      setSizeBytes(0);
+      const { fingerprint, sizeBytes: size } =
+        await createEncryptedBackup(passphrase);
+      await api.saveEncryptedBackup({ blobKey: fingerprint, sizeBytes: size });
+      setBlobKey(fingerprint);
+      setSizeBytes(size);
       setLastBackupAt(new Date().toISOString());
-      setSaved(true);
+      setStatus("Encrypted backup created on this device");
+      setPassphrase("");
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.message : "Could not save backup",
+        err instanceof ApiError ? err.message : "Could not create backup",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restoreBackup() {
+    if (passphrase.trim().length < 8) {
+      setError("Enter the passphrase used for this backup");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const count = await restoreEncryptedBackup(passphrase);
+      setStatus(`Restored ${count} key entr${count === 1 ? "y" : "ies"}`);
+      setPassphrase("");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not restore backup",
       );
     } finally {
       setBusy(false);
@@ -62,7 +94,7 @@ export default function EncryptedBackupPage() {
   return (
     <SettingsPage
       title="Encrypted backup"
-      description="Keep a recovery key for your end-to-end encrypted chats. Keys never leave your devices unencrypted."
+      description="Lock your chat keys with a passphrase. The ciphertext stays on this device; only a fingerprint is stored on the server."
     >
       <SettingsCard>
         {loading ? (
@@ -81,7 +113,7 @@ export default function EncryptedBackupPage() {
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
-                Blob key
+                Fingerprint
               </p>
               <p className="mt-1 break-all font-mono text-xs text-[var(--z-muted)]">
                 {blobKey || "—"}
@@ -91,18 +123,38 @@ export default function EncryptedBackupPage() {
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
                 Size
               </p>
-              <p className="mt-1 text-sm">{sizeBytes} bytes</p>
+              <p className="mt-1 text-sm">
+                {sizeBytes > 0 ? `${sizeBytes.toLocaleString()} bytes` : "—"}
+              </p>
             </div>
-            <Button
-              className="mt-2"
-              disabled={busy}
-              onClick={() => void saveStub()}
-            >
-              {busy ? "Saving…" : "Save backup stub"}
-            </Button>
-            {saved ? (
+            <label className="block">
+              <span className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+                Passphrase
+              </span>
+              <input
+                type="password"
+                value={passphrase}
+                onChange={(e) => setPassphrase(e.target.value)}
+                autoComplete="new-password"
+                className="mt-1 h-10 w-full rounded-[10px] border border-[var(--z-border)] bg-[var(--z-surface-soft)] px-3 text-sm outline-none focus:border-[var(--z-accent)] focus:shadow-[0_0_0_3px_var(--z-ring)]"
+                placeholder="At least 8 characters"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button disabled={busy} onClick={() => void createBackup()}>
+                {busy ? "Working…" : "Create backup"}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void restoreBackup()}
+              >
+                Restore on this device
+              </Button>
+            </div>
+            {status ? (
               <p className="text-xs font-medium text-[var(--z-success)]">
-                Backup stub saved
+                {status}
               </p>
             ) : null}
           </div>
@@ -112,8 +164,8 @@ export default function EncryptedBackupPage() {
       {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
 
       <SettingsHint>
-        This stores a stub blob key on the server for recovery workflows. Full
-        encrypted blob upload will attach here later.
+        Your passphrase never leaves this browser. Cloud blob sync can attach
+        later; for now the encrypted package lives in local storage.
       </SettingsHint>
     </SettingsPage>
   );

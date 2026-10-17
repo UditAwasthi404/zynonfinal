@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { getDevicePayload, getOrCreateDeviceId } from "@/lib/device";
 import {
   SettingsCard,
   SettingsHint,
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 type LinkedDevice = {
   id: string;
   name: string;
+  deviceKey?: string | null;
   lastActiveAt: string;
   createdAt: string;
 };
@@ -53,13 +55,21 @@ export default function LinkedDevicesPage() {
     void load();
   }, [load]);
 
+  const thisDeviceKey =
+    typeof window !== "undefined" ? getOrCreateDeviceId() : "";
+
   async function registerThisBrowser() {
     setBusy(true);
     setError(null);
     try {
-      const platform =
-        typeof navigator !== "undefined" ? navigator.platform || "Web" : "Web";
-      await api.registerLinkedDevice(`This browser · ${platform}`.slice(0, 80));
+      const device = getDevicePayload();
+      const existing = devices.find((d) => d.deviceKey === device.deviceId);
+      if (existing) {
+        setError(null);
+        await load();
+        return;
+      }
+      await api.registerLinkedDevice(device.name, device.deviceId);
       await load();
     } catch (err) {
       setError(
@@ -129,16 +139,28 @@ export default function LinkedDevicesPage() {
                 ].join(" ")}
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{d.name}</p>
+                  <p className="truncate text-sm font-medium">
+                    {d.name}
+                    {d.deviceKey && d.deviceKey === thisDeviceKey ? (
+                      <span className="ml-2 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent)]">
+                        This device
+                      </span>
+                    ) : null}
+                  </p>
                   <p className="text-xs text-[var(--z-muted)]">
                     {formatActive(d.lastActiveAt)}
                   </p>
                 </div>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || d.deviceKey === thisDeviceKey}
                   className="shrink-0 text-sm font-medium text-[var(--z-danger)] disabled:opacity-50"
                   onClick={() => void revoke(d.id)}
+                  title={
+                    d.deviceKey === thisDeviceKey
+                      ? "Current device stays registered"
+                      : undefined
+                  }
                 >
                   Revoke
                 </button>

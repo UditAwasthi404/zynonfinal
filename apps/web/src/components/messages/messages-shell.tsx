@@ -27,10 +27,12 @@ import {
 import type { ChatMessage, InboxThread } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { CallOverlay } from "@/components/messages/call-overlay";
 import { MessagesUiProvider } from "@/components/messages/messages-context";
 import { NewGroupModal } from "@/components/messages/new-group-modal";
 import { NewMessageModal } from "@/components/messages/new-message-modal";
 import { Avatar } from "@/components/profile/avatar";
+import { useMessagesCall } from "@/hooks/use-messages-call";
 
 function formatTime(iso: string) {
   const d = new Date(iso);
@@ -78,6 +80,38 @@ function previewForMessage(m: {
   return `${m.isOwn ? "You: " : ""}${body}`;
 }
 
+const DRAFT_PREFIX = "zynon.draft.";
+
+function draftKeyFor(conversationId: string) {
+  return `${DRAFT_PREFIX}${conversationId}`;
+}
+
+function readDraft(conversationId: string): string {
+  try {
+    return window.localStorage.getItem(draftKeyFor(conversationId))?.trim() ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function isMuted(mutedUntil?: string | null) {
+  if (!mutedUntil) return false;
+  return new Date(mutedUntil).getTime() > Date.now();
+}
+
+function sortInboxThreads(threads: InboxThread[]): InboxThread[] {
+  return [...threads].sort((a, b) => {
+    const ap = a.pinnedAt ? new Date(a.pinnedAt).getTime() : 0;
+    const bp = b.pinnedAt ? new Date(b.pinnedAt).getTime() : 0;
+    if (ap && bp) return bp - ap;
+    if (ap) return -1;
+    if (bp) return 1;
+    const at = new Date(a.updatedAt || a.lastMessage?.createdAt || 0).getTime();
+    const bt = new Date(b.updatedAt || b.lastMessage?.createdAt || 0).getTime();
+    return bt - at;
+  });
+}
+
 function NewMessageIcon({ className = "" }: { className?: string }) {
   return (
     <svg
@@ -92,6 +126,38 @@ function NewMessageIcon({ className = "" }: { className?: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
+      />
+    </svg>
+  );
+}
+
+function PinIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+    >
+      <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
+    </svg>
+  );
+}
+
+function MuteIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      className={className}
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M13.5 4.5 9 8H5v8h4l4.5 3.5V4.5zM17 9l4 6M21 9l-4 6"
       />
     </svg>
   );
@@ -170,7 +236,7 @@ function patchThreadFromMessage(
   };
 
   const rest = threads.filter((_, i) => i !== idx);
-  return [next, ...rest];
+  return sortInboxThreads([next, ...rest]);
 }
 
 /** Instagram Direct–style inbox + chat stage, shared across /messages routes */
@@ -199,6 +265,9 @@ export function MessagesShell({
   const [composeTo, setComposeTo] = useState(initialComposeUsername);
   const [groupOpen, setGroupOpen] = useState(false);
   const [socketLive, setSocketLive] = useState(false);
+  const [typingById, setTypingById] = useState<Record<string, boolean>>({});
+  const [draftsById, setDraftsById] = useState<Record<string, string>>({});
+  const typingClearById = useRef<Record<string, number>>({});
 
   useEffect(() => {
     if (!initialComposeUsername) return;
@@ -226,8 +295,9 @@ export function MessagesShell({
               },
             ).catch(() => [] as InboxThread[]),
           ]);
-          setThreads(rows);
-          setCachedInbox(rows);
+          const sorted = sortInboxThreads(rows);
+          setThreads(sorted);
+          setCachedInbox(sorted);
           setRequestCount(requests.length);
           setCachedRequests(requests);
         } else {
@@ -258,7 +328,7 @@ export function MessagesShell({
     const key = tab === "inbox" ? MsgKeys.inbox : MsgKeys.requests;
     const warm = cachePeek<InboxThread[]>(key);
     if (warm) {
-      setThreads(warm);
+      setThreads(sortInboxThreads(warm));
       setLoading(false);
     } else {
       setThreads([]);
@@ -346,8 +416,96 @@ export function MessagesShell({
 
     const syncLive = () => setSocketLive(Boolean(getRealtimeSocket()?.connected));
 
+    const onTyping = (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        userId?: string;
+        typing?: boolean;
+      };
+      if (!payload?.conversationId) return;
+      if (payload.userId && payload.userId === userIdRef.current) return;
+      const id = payload.conversationId;
+      const prevTimer = typingClearById.current[id];
+      if (prevTimer) window.clearTimeout(prevTimer);
+      setTypingById((prev) => {
+        if (!payload.typing) {
+          if (!prev[id]) return prev;
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        }
+        return { ...prev, [id]: true };
+      });
+      if (payload.typing) {
+        typingClearById.current[id] = window.setTimeout(() => {
+          setTypingById((prev) => {
+            if (!prev[id]) return prev;
+            const next = { ...prev };
+            delete next[id];
+            return next;
+          });
+          delete typingClearById.current[id];
+        }, 3000);
+      } else {
+        delete typingClearById.current[id];
+      }
+    };
+
+    const onThreadUpdated = (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        patch?: {
+          mutedUntil?: string | null;
+          pinnedAt?: string | null;
+          archivedAt?: string | null;
+        };
+      };
+      if (!payload?.conversationId || !payload.patch) {
+        scheduleRefresh();
+        return;
+      }
+      setThreads((prev) => {
+        const idx = prev.findIndex((t) => t.id === payload.conversationId);
+        if (idx < 0) {
+          scheduleRefresh();
+          return prev;
+        }
+        const archivedAt = payload.patch!.archivedAt;
+        if (archivedAt) {
+          const next = prev.filter((t) => t.id !== payload.conversationId);
+          if (tabRef.current === "inbox") setCachedInbox(next);
+          return next;
+        }
+        const next = sortInboxThreads(
+          prev.map((t) =>
+            t.id === payload.conversationId
+              ? {
+                  ...t,
+                  mutedUntil:
+                    payload.patch!.mutedUntil !== undefined
+                      ? payload.patch!.mutedUntil
+                      : t.mutedUntil,
+                  pinnedAt:
+                    payload.patch!.pinnedAt !== undefined
+                      ? payload.patch!.pinnedAt
+                      : t.pinnedAt,
+                  archivedAt:
+                    payload.patch!.archivedAt !== undefined
+                      ? payload.patch!.archivedAt
+                      : t.archivedAt,
+                }
+              : t,
+          ),
+        );
+        if (tabRef.current === "inbox") setCachedInbox(next);
+        return next;
+      });
+    };
+
     const offInbox = onRealtime("inbox:updated", scheduleRefresh);
     const offNew = onRealtime("message:new", onNew);
+    const offTyping = onRealtime("typing", onTyping);
+    const offThread = onRealtime("thread:updated", onThreadUpdated);
     const offConnect = onRealtime("connect", syncLive);
     const offDisconnect = onRealtime("disconnect", () => {
       setSocketLive(false);
@@ -359,11 +517,61 @@ export function MessagesShell({
     return () => {
       offInbox();
       offNew();
+      offTyping();
+      offThread();
       offConnect();
       offDisconnect();
       window.clearTimeout(timer);
+      for (const t of Object.values(typingClearById.current)) {
+        window.clearTimeout(t);
+      }
+      typingClearById.current = {};
     };
   }, [user?.id]);
+
+  // Draft previews for inbox rows (same keys as chat-composer)
+  useEffect(() => {
+    const syncDrafts = () => {
+      const next: Record<string, string> = {};
+      for (const t of threads) {
+        const draft = readDraft(t.id);
+        if (draft) next[t.id] = draft;
+      }
+      setDraftsById(next);
+    };
+    syncDrafts();
+
+    const onDraft = (e: Event) => {
+      const detail = (e as CustomEvent<{ conversationId?: string; text?: string }>)
+        .detail;
+      if (!detail?.conversationId) {
+        syncDrafts();
+        return;
+      }
+      setDraftsById((prev) => {
+        const text = detail.text?.trim() ?? "";
+        if (!text) {
+          if (!(detail.conversationId! in prev)) return prev;
+          const next = { ...prev };
+          delete next[detail.conversationId!];
+          return next;
+        }
+        return { ...prev, [detail.conversationId!]: text };
+      });
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key?.startsWith(DRAFT_PREFIX)) return;
+      syncDrafts();
+    };
+    window.addEventListener("zynon:draft-changed", onDraft);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", syncDrafts);
+    return () => {
+      window.removeEventListener("zynon:draft-changed", onDraft);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", syncDrafts);
+    };
+  }, [threads]);
 
   // Clear unread badge for the open conversation locally + cache
   useEffect(() => {
@@ -387,14 +595,59 @@ export function MessagesShell({
 
   const openGroup = useCallback(() => setGroupOpen(true), []);
 
+  const resolveCallPeer = useCallback(
+    (conversationId: string) => {
+      const t = threads.find((row) => row.id === conversationId);
+      if (!t) return null;
+      if (t.kind === "GROUP") {
+        return {
+          name: t.title || "Group",
+          avatarUrl: t.members?.[0]?.avatarUrl ?? null,
+        };
+      }
+      return {
+        name:
+          t.otherUser?.fullName?.trim() ||
+          t.otherUser?.username ||
+          "Chat",
+        avatarUrl: t.otherUser?.avatarUrl ?? null,
+      };
+    },
+    [threads],
+  );
+
+  const {
+    call,
+    startCall,
+    answerCall,
+    declineCall,
+    endCall,
+  } = useMessagesCall(user?.id, resolveCallPeer);
+
   const uiValue = useMemo(
-    () => ({ openCompose, openGroup }),
-    [openCompose, openGroup],
+    () => ({
+      openCompose,
+      openGroup,
+      call,
+      startCall,
+      answerCall,
+      declineCall,
+      endCall,
+    }),
+    [
+      openCompose,
+      openGroup,
+      call,
+      startCall,
+      answerCall,
+      declineCall,
+      endCall,
+    ],
   );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return threads.filter((t) => {
+    const list = threads.filter((t) => {
       if (filter === "unread" && !t.unread && !(t.unreadCount > 0)) {
         return false;
       }
@@ -407,13 +660,16 @@ export function MessagesShell({
           "Chat";
       const username = t.otherUser?.username ?? "";
       const preview = t.lastMessage?.text ?? "";
+      const draft = draftsById[t.id] ?? "";
       return (
         name.toLowerCase().includes(q) ||
         username.toLowerCase().includes(q) ||
-        preview.toLowerCase().includes(q)
+        preview.toLowerCase().includes(q) ||
+        draft.toLowerCase().includes(q)
       );
     });
-  }, [threads, query, filter]);
+    return sortInboxThreads(list);
+  }, [threads, query, filter, draftsById]);
 
   if (!user) return null;
 
@@ -548,18 +804,29 @@ export function MessagesShell({
                     const avatarSrc = isGroup
                       ? t.members?.[0]?.avatarUrl ?? null
                       : t.otherUser?.avatarUrl ?? null;
-                    const preview = t.lastMessage
-                      ? previewForMessage({
-                          type: t.lastMessage.type,
-                          text: t.lastMessage.text,
-                          isOwn: t.lastMessage.isOwn,
-                        })
-                      : "No messages yet";
+                    const typing = Boolean(typingById[t.id]);
+                    const draft =
+                      t.id !== activeConversationId
+                        ? draftsById[t.id]
+                        : undefined;
+                    const preview = typing
+                      ? "Typing…"
+                      : draft
+                        ? `Draft: ${draft}`
+                        : t.lastMessage
+                          ? previewForMessage({
+                              type: t.lastMessage.type,
+                              text: t.lastMessage.text,
+                              isOwn: t.lastMessage.isOwn,
+                            })
+                          : "No messages yet";
                     const time = t.lastMessage
                       ? formatTime(t.lastMessage.createdAt)
                       : null;
                     const active = t.id === activeConversationId;
                     const unread = t.unread || (t.unreadCount ?? 0) > 0;
+                    const muted = isMuted(t.mutedUntil);
+                    const pinned = Boolean(t.pinnedAt);
 
                     return (
                       <li key={t.id}>
@@ -588,18 +855,28 @@ export function MessagesShell({
                             <div className="flex items-baseline justify-between gap-2">
                               <p
                                 className={[
-                                  "truncate text-sm leading-5",
+                                  "flex min-w-0 items-center gap-1 truncate text-sm leading-5",
                                   unread ? "font-semibold" : "font-medium",
                                 ].join(" ")}
                               >
-                                {name}
+                                <span className="truncate">{name}</span>
+                                {pinned ? (
+                                  <span title="Pinned" className="shrink-0">
+                                    <PinIcon className="h-3 w-3 text-[var(--z-muted)]" />
+                                  </span>
+                                ) : null}
+                                {muted ? (
+                                  <span title="Muted" className="shrink-0">
+                                    <MuteIcon className="h-3.5 w-3.5 text-[var(--z-muted)]" />
+                                  </span>
+                                ) : null}
                                 {isGroup ? (
-                                  <span className="ml-1 text-xs font-normal text-[var(--z-muted)]">
+                                  <span className="ml-0.5 shrink-0 text-xs font-normal text-[var(--z-muted)]">
                                     · {(t.members?.length ?? 0) || "group"}
                                   </span>
                                 ) : null}
                                 {tab === "requests" || t.status === "REQUESTED" ? (
-                                  <span className="ml-1.5 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent)]">
+                                  <span className="ml-1 shrink-0 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent)]">
                                     Request
                                   </span>
                                 ) : null}
@@ -621,14 +898,16 @@ export function MessagesShell({
                               <p
                                 className={[
                                   "min-w-0 flex-1 truncate text-[13px] leading-5",
-                                  unread
-                                    ? "text-[var(--z-text)]"
-                                    : "text-[var(--z-muted)]",
+                                  typing || draft
+                                    ? "font-medium text-[var(--z-accent)]"
+                                    : unread
+                                      ? "text-[var(--z-text)]"
+                                      : "text-[var(--z-muted)]",
                                 ].join(" ")}
                               >
                                 {preview}
                               </p>
-                              {(t.unreadCount ?? 0) > 0 ? (
+                              {(t.unreadCount ?? 0) > 0 && !typing ? (
                                 <span
                                   className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--z-accent)] px-1.5 text-[11px] font-medium text-white"
                                   title={`${t.unreadCount} unread`}
@@ -669,6 +948,14 @@ export function MessagesShell({
           onClose={() => setComposeOpen(false)}
         />
         <NewGroupModal open={groupOpen} onClose={() => setGroupOpen(false)} />
+        {call ? (
+          <CallOverlay
+            call={call}
+            onAnswer={() => void answerCall()}
+            onDecline={() => void declineCall()}
+            onEnd={() => void endCall()}
+          />
+        ) : null}
       </MessagesUiProvider>
     </AppShell>
   );

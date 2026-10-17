@@ -757,9 +757,16 @@ function MessageBubble({
   );
 }
 
+type ThreadMember = ChatUser & {
+  lastReadAt?: string | null;
+  lastDeliveredAt?: string | null;
+};
+
 export function MessageList({
   messages,
   otherUser,
+  members,
+  viewerId,
   isGroup = false,
   peerLastReadAt,
   peerLastDeliveredAt,
@@ -773,9 +780,12 @@ export function MessageList({
   onRetry,
   onOpenActions,
   onReactEmoji,
+  onSeenInfo,
 }: {
   messages: LocalMessage[];
   otherUser?: OtherUser | null;
+  members?: ThreadMember[];
+  viewerId?: string;
   isGroup?: boolean;
   peerLastReadAt?: string | null;
   peerLastDeliveredAt?: string | null;
@@ -789,6 +799,7 @@ export function MessageList({
   onRetry?: (m: LocalMessage) => void;
   onOpenActions?: (m: LocalMessage) => void;
   onReactEmoji?: (m: LocalMessage, emoji: string) => void;
+  onSeenInfo?: (m: LocalMessage) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -800,21 +811,28 @@ export function MessageList({
   const [showJump, setShowJump] = useState(false);
   const [seenExact, setSeenExact] = useState(false);
   const [nowTick, setNowTick] = useState(0);
-  const lastId = messages[messages.length - 1]?.id;
-  const firstId = messages[0]?.id;
 
   useEffect(() => {
-    const t = window.setInterval(() => setNowTick((n) => n + 1), 60_000);
+    const t = window.setInterval(() => setNowTick((n) => n + 1), 15_000);
     return () => window.clearInterval(t);
   }, []);
+
+  const visibleMessages = messages.filter((m) => {
+    if (!m.expiresAt) return true;
+    // nowTick forces re-filter when disappear/vanish timers elapse
+    void nowTick;
+    return new Date(m.expiresAt).getTime() > Date.now();
+  });
+  const lastId = visibleMessages[visibleMessages.length - 1]?.id;
+  const firstId = visibleMessages[0]?.id;
 
   useEffect(() => {
     if (!stickToBottom.current) return;
     bottomRef.current?.scrollIntoView({
-      behavior: messages.length < 3 ? "auto" : "smooth",
+      behavior: visibleMessages.length < 3 ? "auto" : "smooth",
       block: "end",
     });
-  }, [lastId, messages.length, peerTyping]);
+  }, [lastId, visibleMessages.length, peerTyping]);
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -827,13 +845,13 @@ export function MessageList({
 
   // After first paint, only brand-new messages animate
   useEffect(() => {
-    for (const m of messages) primedIds.current.add(m.clientId ?? m.id);
+    for (const m of visibleMessages) primedIds.current.add(m.clientId ?? m.id);
     booted.current = true;
-  }, [messages]);
+  }, [visibleMessages]);
 
   const lastOwnId = (() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const m = messages[i];
+    for (let i = visibleMessages.length - 1; i >= 0; i--) {
+      const m = visibleMessages[i];
       if (m?.isOwn && !m.pending && !m.failed) return m.id;
     }
     return null;
@@ -843,6 +861,17 @@ export function MessageList({
   const deliveredAtMs = peerLastDeliveredAt
     ? new Date(peerLastDeliveredAt).getTime()
     : 0;
+
+  function readersForMessage(m: LocalMessage): ThreadMember[] {
+    if (!isGroup || !members?.length) return [];
+    const createdMs = new Date(m.createdAt).getTime();
+    return members.filter((mem) => {
+      if (!mem.lastReadAt) return false;
+      if (viewerId && mem.id === viewerId) return false;
+      if (mem.id === m.senderId) return false;
+      return new Date(mem.lastReadAt).getTime() >= createdMs;
+    });
+  }
 
   function updateStickyDay() {
     const el = scrollerRef.current;
@@ -918,14 +947,14 @@ export function MessageList({
 
           {header}
 
-          {messages.length === 0 && !peerTyping ? (
+          {visibleMessages.length === 0 && !peerTyping ? (
             <p className="z-fade py-10 text-center text-sm text-[var(--z-muted)]">
               Say hello — messages appear here.
             </p>
           ) : (
-            messages.map((m, i) => {
-              const prev = messages[i - 1];
-              const next = messages[i + 1];
+            visibleMessages.map((m, i) => {
+              const prev = visibleMessages[i - 1];
+              const next = visibleMessages[i + 1];
               const showDay = !prev || !sameDay(prev.createdAt, m.createdAt);
               const gapOk = (a: LocalMessage, b: LocalMessage) =>
                 new Date(b.createdAt).getTime() -
@@ -949,11 +978,16 @@ export function MessageList({
               const peer: ChatUser | OtherUser | null | undefined =
                 m.sender ?? otherUser;
               const createdMs = new Date(m.createdAt).getTime();
-              const showSeen =
-                m.isOwn &&
-                m.id === lastOwnId &&
-                readAtMs > 0 &&
-                createdMs <= readAtMs;
+              const groupReaders =
+                isGroup && m.isOwn && m.id === lastOwnId
+                  ? readersForMessage(m)
+                  : [];
+              const showSeen = isGroup
+                ? m.isOwn && m.id === lastOwnId && groupReaders.length > 0
+                : m.isOwn &&
+                  m.id === lastOwnId &&
+                  readAtMs > 0 &&
+                  createdMs <= readAtMs;
               const showDelivered =
                 m.isOwn &&
                 m.id === lastOwnId &&
@@ -1003,12 +1037,43 @@ export function MessageList({
                     onOpenActions={onOpenActions}
                     onReactEmoji={onReactEmoji}
                   />
-                  {showSeen && peerLastReadAt ? (
+                  {showSeen && isGroup ? (
+                    <button
+                      type="button"
+                      className="z-msg-seen mb-2 flex w-full items-center justify-end gap-1 pr-1"
+                      onClick={() => onSeenInfo?.(m)}
+                      title={
+                        groupReaders.length === 1
+                          ? `Seen by ${groupReaders[0].fullName?.trim() || groupReaders[0].username}`
+                          : `Seen by ${groupReaders.length}`
+                      }
+                    >
+                      <span className="flex -space-x-1.5">
+                        {groupReaders.slice(0, 3).map((r) => (
+                          <Avatar
+                            key={r.id}
+                            src={r.avatarUrl}
+                            name={r.fullName?.trim() || r.username}
+                            size="sm"
+                            className="!h-4 !w-4 ring-2 ring-[var(--z-bg)]"
+                          />
+                        ))}
+                      </span>
+                      {groupReaders.length > 3 ? (
+                        <span className="text-[10px] font-medium text-[var(--z-muted)]">
+                          +{groupReaders.length - 3}
+                        </span>
+                      ) : null}
+                    </button>
+                  ) : showSeen && peerLastReadAt ? (
                     <button
                       type="button"
                       className="z-msg-seen mb-2 block w-full pr-1 text-right text-[11px] font-medium text-[var(--z-muted)] hover:text-[var(--z-text)]"
-                      onClick={() => setSeenExact((v) => !v)}
-                      title="Toggle exact time"
+                      onClick={() => {
+                        if (onSeenInfo) onSeenInfo(m);
+                        else setSeenExact((v) => !v);
+                      }}
+                      title="Seen details"
                     >
                       {formatSeenLabel(peerLastReadAt, seenExact)}
                       <span className="sr-only">{nowTick}</span>

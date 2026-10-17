@@ -237,23 +237,63 @@ export class MessagesGateway
     @MessageBody()
     body: {
       conversationId?: string;
-      targetUserId?: string;
-      signal?: unknown;
+      callId?: string;
+      signal?: {
+        type?: 'offer' | 'answer' | 'ice';
+        sdp?: string;
+        candidate?: unknown;
+      };
     },
   ) {
     const userId = client.data?.userId as string | undefined;
-    if (!userId || !body?.conversationId || !body.targetUserId) {
+    if (
+      !userId ||
+      !body?.conversationId ||
+      !body.callId ||
+      !body.signal?.type
+    ) {
       return { ok: false as const };
     }
-    this.realtime.emitCall(body.targetUserId, {
-      conversationId: body.conversationId,
-      call: {
-        type: 'signal',
-        fromUserId: userId,
-        signal: body.signal,
-      },
-    });
-    return { ok: true as const };
+    try {
+      const peers = await this.messagesService.participantIds(
+        body.conversationId,
+        userId,
+      );
+      if (peers.length === 0) {
+        const conv = await this.prisma.conversation.findUnique({
+          where: { id: body.conversationId },
+          select: { userLowId: true, userHighId: true },
+        });
+        if (
+          !conv ||
+          (conv.userLowId !== userId && conv.userHighId !== userId)
+        ) {
+          return { ok: false as const };
+        }
+        const other =
+          conv.userLowId === userId ? conv.userHighId : conv.userLowId;
+        if (other) {
+          this.realtime.emitCallSignal(other, {
+            conversationId: body.conversationId,
+            callId: body.callId,
+            fromUserId: userId,
+            signal: body.signal as Record<string, unknown>,
+          });
+        }
+        return { ok: true as const };
+      }
+      for (const peerId of peers) {
+        this.realtime.emitCallSignal(peerId, {
+          conversationId: body.conversationId,
+          callId: body.callId,
+          fromUserId: userId,
+          signal: body.signal as Record<string, unknown>,
+        });
+      }
+      return { ok: true as const };
+    } catch {
+      return { ok: false as const };
+    }
   }
 }
 

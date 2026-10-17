@@ -140,10 +140,15 @@ export function ChatComposer({
     try {
       if (text.trim()) window.localStorage.setItem(draftKey, text);
       else window.localStorage.removeItem(draftKey);
+      window.dispatchEvent(
+        new CustomEvent("zynon:draft-changed", {
+          detail: { conversationId, text: text.trim() },
+        }),
+      );
     } catch {
       /* ignore */
     }
-  }, [text, draftKey]);
+  }, [text, draftKey, conversationId]);
 
   useEffect(() => {
     if (!recording) {

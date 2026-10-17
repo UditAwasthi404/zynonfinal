@@ -150,7 +150,7 @@ export class MessagesService {
     const rows = await this.prisma.conversation.findMany({
       where: {
         status: ConversationStatus.ACCEPTED,
-        members: { some: { userId } },
+        members: { some: { userId, archivedAt: null } },
       },
       orderBy: [{ lastMessageAt: 'desc' }, { updatedAt: 'desc' }],
       include: {
@@ -175,7 +175,23 @@ export class MessagesService {
       },
     });
 
-    return Promise.all(rows.map((c) => this.toThreadSummary(c, userId)));
+    const prefs = await this.prisma.conversationMember.findMany({
+      where: {
+        userId,
+        conversationId: { in: rows.map((r) => r.id) },
+      },
+      select: {
+        conversationId: true,
+        mutedUntil: true,
+        pinnedAt: true,
+        archivedAt: true,
+      },
+    });
+    const prefsById = new Map(prefs.map((p) => [p.conversationId, p]));
+
+    return Promise.all(
+      rows.map((c) => this.toThreadSummary(c, userId, prefsById.get(c.id))),
+    );
   }
 
   async listRequests(userId: string) {
@@ -1441,6 +1457,11 @@ export class MessagesService {
       }[];
     },
     userId: string,
+    membership?: {
+      mutedUntil: Date | null;
+      pinnedAt: Date | null;
+      archivedAt: Date | null;
+    } | null,
   ) {
     const last = c.messages[0] ?? null;
     const unreadCount = await this.countUnread(userId, {
@@ -1475,6 +1496,9 @@ export class MessagesService {
       unread: unreadCount > 0,
       unreadCount,
       updatedAt: c.lastMessageAt ?? c.updatedAt,
+      mutedUntil: membership?.mutedUntil?.toISOString() ?? null,
+      pinnedAt: membership?.pinnedAt?.toISOString() ?? null,
+      archivedAt: membership?.archivedAt?.toISOString() ?? null,
     };
   }
 

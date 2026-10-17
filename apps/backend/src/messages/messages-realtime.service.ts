@@ -189,6 +189,20 @@ export class MessagesRealtimeService {
     nsp.to(userRoom(recipientId)).emit('call:update', payload);
   }
 
+  emitCallSignal(
+    recipientId: string,
+    payload: {
+      conversationId: string;
+      callId: string;
+      fromUserId: string;
+      signal: Record<string, unknown>;
+    },
+  ) {
+    const nsp = this.nsp;
+    if (!nsp) return;
+    nsp.to(userRoom(recipientId)).emit('call:signal', payload);
+  }
+
   emitThreadUpdated(
     recipientId: string,
     payload: {

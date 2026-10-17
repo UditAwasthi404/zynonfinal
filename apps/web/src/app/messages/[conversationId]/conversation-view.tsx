@@ -34,6 +34,7 @@ import {
   MessageList,
   type LocalMessage,
 } from "@/components/messages/message-list";
+import { useMessagesUi } from "@/components/messages/messages-context";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
@@ -57,12 +58,6 @@ type SendBody = {
 };
 
 type ReplyTarget = { id: string; username: string; text: string };
-
-type ActiveCall = {
-  id: string;
-  kind: "AUDIO" | "VIDEO";
-  status: string;
-};
 
 function formatPresenceSubtitle(
   presence: PresenceState | null,
@@ -173,6 +168,11 @@ export function ConversationView({
 }) {
   const router = useRouter();
   const { user } = useAuth();
+  const {
+    call: shellCall,
+    startCall: shellStartCall,
+    endCall: shellEndCall,
+  } = useMessagesUi();
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [messages, setMessages] = useState<LocalMessage[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -189,11 +189,14 @@ export function ConversationView({
   const [peerPresence, setPeerPresence] = useState<PresenceState | null>(null);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [actionMsg, setActionMsg] = useState<LocalMessage | null>(null);
+  const [infoMsg, setInfoMsg] = useState<LocalMessage | null>(null);
   const [vanishMode, setVanishMode] = useState(false);
-  const [activeCall, setActiveCall] = useState<ActiveCall | null>(null);
   const [forwardOpen, setForwardOpen] = useState(false);
   const [forwardTargets, setForwardTargets] = useState<InboxThread[]>([]);
-  const [securityCode, setSecurityCode] = useState<string | null>(null);
+  const [securityCode, setSecurityCode] = useState<{
+    code: string;
+    qrPayload?: string;
+  } | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -412,7 +415,7 @@ export function ConversationView({
     setPeerPresence(null);
     setReplyTo(null);
     setActionMsg(null);
-    setActiveCall(null);
+    setInfoMsg(null);
     setForwardOpen(false);
     setSecurityCode(null);
     // Instant paint from localStorage
@@ -537,6 +540,19 @@ export function ConversationView({
           ? payload.readAt!
           : prev;
       });
+      if (payload.readerId) {
+        setThread((prev) => {
+          if (!prev?.members) return prev;
+          return {
+            ...prev,
+            members: prev.members.map((m) =>
+              m.id === payload.readerId
+                ? { ...m, lastReadAt: payload.readAt! }
+                : m,
+            ),
+          };
+        });
+      }
     };
 
     const onDelivered = (...args: unknown[]) => {
@@ -619,30 +635,6 @@ export function ConversationView({
       });
     };
 
-    const onCallUpdate = (...args: unknown[]) => {
-      const payload = args[0] as {
-        conversationId?: string;
-        call?: { id: string; kind?: "AUDIO" | "VIDEO"; status: string };
-      };
-      if (!payload?.conversationId || !payload.call) return;
-      if (payload.conversationId !== conversationIdRef.current) return;
-      const status = payload.call.status.toUpperCase();
-      if (
-        status === "ENDED" ||
-        status === "DECLINED" ||
-        status === "MISSED" ||
-        status === "FAILED"
-      ) {
-        setActiveCall(null);
-        return;
-      }
-      setActiveCall({
-        id: payload.call.id,
-        kind: payload.call.kind === "VIDEO" ? "VIDEO" : "AUDIO",
-        status: payload.call.status,
-      });
-    };
-
     const offNew = onRealtime("message:new", onNew);
     const offTyping = onRealtime("typing", onTyping);
     const offRead = onRealtime("message:read", onRead);
@@ -651,7 +643,6 @@ export function ConversationView({
     const offReaction = onRealtime("message:reaction", onReaction);
     const offUnsent = onRealtime("message:unsent", onUnsent);
     const offUpdated = onRealtime("message:updated", onUpdated);
-    const offCall = onRealtime("call:update", onCallUpdate);
     const offConnect = onRealtime("connect", syncLive);
     const offDisconnect = onRealtime("disconnect", syncLive);
     sock?.connect();
@@ -665,7 +656,6 @@ export function ConversationView({
       offReaction();
       offUnsent();
       offUpdated();
-      offCall();
       offConnect();
       offDisconnect();
       if (typingClearRef.current) window.clearTimeout(typingClearRef.current);
@@ -938,11 +928,9 @@ export function ConversationView({
 
   async function startCall(kind: "AUDIO" | "VIDEO") {
     try {
-      const call = await api.startCall(conversationId, kind);
-      setActiveCall({
-        id: call.id,
-        kind,
-        status: call.status || "RINGING",
+      await shellStartCall(conversationId, kind, {
+        name: otherName || "Chat",
+        avatarUrl: headerAvatar,
       });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not start call");
@@ -962,11 +950,22 @@ export function ConversationView({
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1 overflow-hidden">
+    <div
+      className={[
+        "relative flex min-h-0 flex-1 overflow-hidden",
+        vanishMode ? "z-msg-vanish" : "",
+      ].join(" ")}
+      data-vanish={vanishMode ? "true" : undefined}
+    >
       <div className="flex min-w-0 flex-1 flex-col">
         {!live ? (
           <div className="shrink-0 border-b border-[var(--z-border)] bg-[var(--z-surface-soft)] px-3 py-1.5 text-center text-[11px] font-medium text-[var(--z-muted)]">
             Waiting for network… Cached messages stay available.
+          </div>
+        ) : null}
+        {vanishMode ? (
+          <div className="z-msg-vanish-banner shrink-0 px-3 py-1.5 text-center text-[11px] font-medium">
+            Vanish mode · Messages disappear after they’re seen
           </div>
         ) : null}
         <header
@@ -1099,19 +1098,14 @@ export function ConversationView({
           </button>
         </header>
 
-        {activeCall ? (
+        {shellCall?.conversationId === conversationId ? (
           <div className="shrink-0 border-b border-[var(--z-border)] bg-[var(--z-accent-soft)] px-3 py-2 text-center text-[12px] font-medium text-[var(--z-text)]">
-            {activeCall.kind === "VIDEO" ? "Video" : "Audio"} call{" "}
-            {activeCall.status.toLowerCase()}…
+            {shellCall.kind === "VIDEO" ? "Video" : "Audio"} call{" "}
+            {shellCall.status.toLowerCase()}…
             <button
               type="button"
               className="ml-3 font-semibold text-[var(--z-danger)]"
-              onClick={() => {
-                void api
-                  .endCall(conversationId, activeCall.id)
-                  .catch(() => undefined);
-                setActiveCall(null);
-              }}
+              onClick={() => void shellEndCall()}
             >
               End
             </button>
@@ -1156,6 +1150,8 @@ export function ConversationView({
           key={conversationId}
           messages={messages}
           otherUser={thread.otherUser}
+          members={thread.members}
+          viewerId={user?.id}
           isGroup={isGroup}
           encryptionOn={encryptionOn}
           peerLastReadAt={peerLastReadAt}
@@ -1167,6 +1163,7 @@ export function ConversationView({
           onLoadMore={() => void loadOlder()}
           onRetry={retryFailed}
           onOpenActions={setActionMsg}
+          onSeenInfo={setInfoMsg}
           onReactEmoji={(m, emoji) => {
             void api.reactToMessage(m.id, emoji).catch((err) => {
               setError(
@@ -1399,7 +1396,12 @@ export function ConversationView({
                       onClick={() => {
                         void api
                           .getSecurityCode(conversationId)
-                          .then((res) => setSecurityCode(res.code))
+                          .then((res) =>
+                            setSecurityCode({
+                              code: res.code,
+                              qrPayload: res.qrPayload,
+                            }),
+                          )
                           .catch((err) =>
                             setError(
                               err instanceof ApiError
@@ -1657,7 +1659,99 @@ export function ConversationView({
           onForward={() => {
             void openForwardPicker();
           }}
+          onInfo={() => setInfoMsg(actionMsg)}
         />
+      ) : null}
+
+      {infoMsg ? (
+        <div className="fixed inset-0 z-[250] flex items-end justify-center sm:items-center sm:p-4">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/45"
+            aria-label="Close"
+            onClick={() => setInfoMsg(null)}
+          />
+          <div className="relative z-10 flex max-h-[70vh] w-full max-w-sm flex-col overflow-hidden rounded-t-[20px] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] sm:rounded-[16px]">
+            <div className="border-b border-[var(--z-border)] px-4 py-3">
+              <p className="text-center text-sm font-semibold">Message info</p>
+            </div>
+            <ul className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+              {(() => {
+                const createdMs = new Date(infoMsg.createdAt).getTime();
+                const rows: {
+                  id: string;
+                  username: string;
+                  fullName: string | null;
+                  avatarUrl: string | null;
+                  seenAt: string;
+                }[] =
+                  isGroup && thread.members
+                    ? thread.members
+                        .filter(
+                          (m) =>
+                            m.id !== user?.id &&
+                            m.id !== infoMsg.senderId &&
+                            Boolean(m.lastReadAt) &&
+                            new Date(m.lastReadAt!).getTime() >= createdMs,
+                        )
+                        .map((m) => ({
+                          id: m.id,
+                          username: m.username,
+                          fullName: m.fullName,
+                          avatarUrl: m.avatarUrl,
+                          seenAt: m.lastReadAt!,
+                        }))
+                    : thread.otherUser &&
+                        peerLastReadAt &&
+                        createdMs <= new Date(peerLastReadAt).getTime()
+                      ? [
+                          {
+                            id: thread.otherUser.id,
+                            username: thread.otherUser.username,
+                            fullName: thread.otherUser.fullName,
+                            avatarUrl: thread.otherUser.avatarUrl,
+                            seenAt: peerLastReadAt,
+                          },
+                        ]
+                      : [];
+                if (rows.length === 0) {
+                  return (
+                    <li className="px-3 py-8 text-center text-sm text-[var(--z-muted)]">
+                      Not seen yet
+                    </li>
+                  );
+                }
+                return rows.map((m) => (
+                  <li
+                    key={m.id}
+                    className="flex items-center gap-3 rounded-[12px] px-2 py-2.5"
+                  >
+                    <Avatar
+                      src={m.avatarUrl}
+                      name={m.fullName?.trim() || m.username}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {m.fullName?.trim() || m.username}
+                      </p>
+                      <p className="truncate text-xs text-[var(--z-muted)]">
+                        {`Seen ${new Date(m.seenAt).toLocaleString()}`}
+                      </p>
+                    </div>
+                  </li>
+                ));
+              })()}
+            </ul>
+            <button
+              type="button"
+              className="border-t border-[var(--z-border)] px-4 py-3.5 text-center text-[15px] font-semibold hover:bg-[var(--z-hover)]"
+              onClick={() => setInfoMsg(null)}
+            >
+              Close
+            </button>
+          </div>
+        </div>
       ) : null}
 
       {forwardOpen && actionMsg ? (
@@ -1748,18 +1842,33 @@ export function ConversationView({
             <h2 className="text-center text-base font-semibold">
               Security code
             </h2>
-            <p className="mt-3 break-all text-center font-mono text-sm tracking-wide text-[var(--z-text)]">
-              {securityCode}
+            <p className="mt-4 text-center font-mono text-[15px] leading-7 tracking-[0.18em] text-[var(--z-text)]">
+              {(securityCode.code.match(/.{1,5}/g) ?? [securityCode.code]).join(
+                " ",
+              )}
             </p>
+            {securityCode.qrPayload ? (
+              <p className="mt-3 break-all rounded-[10px] bg-[var(--z-surface-soft)] px-3 py-2 text-center font-mono text-[10px] text-[var(--z-muted)]">
+                {securityCode.qrPayload}
+              </p>
+            ) : null}
             <p className="mt-3 text-center text-xs text-[var(--z-muted)]">
               Compare this code with the other person to verify encryption.
             </p>
-            <Button
-              className="mt-4 w-full"
-              onClick={() => setSecurityCode(null)}
-            >
-              Done
-            </Button>
+            <div className="mt-4 flex gap-2">
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onClick={() => {
+                  void navigator.clipboard.writeText(securityCode.code);
+                }}
+              >
+                Copy
+              </Button>
+              <Button className="flex-1" onClick={() => setSecurityCode(null)}>
+                Done
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}

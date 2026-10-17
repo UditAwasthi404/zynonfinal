@@ -251,3 +251,115 @@ export async function unwrapRoomKeyFromPeer(
     "decrypt",
   ]);
 }
+
+async function idbEntries(): Promise<Record<string, unknown>> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const store = tx.objectStore(IDB_STORE);
+    const req = store.openCursor();
+    const out: Record<string, unknown> = {};
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) {
+        resolve(out);
+        return;
+      }
+      out[String(cursor.key)] = cursor.value;
+      cursor.continue();
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function deriveBackupKey(passphrase: string, salt: Uint8Array) {
+  const base = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(passphrase),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
+  const saltBuf = new Uint8Array(salt);
+  return crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      salt: saltBuf,
+      iterations: 210_000,
+      hash: "SHA-256",
+    },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+const BACKUP_LOCAL_KEY = "zynon.e2e.backup.blob";
+
+/** Encrypt all IndexedDB E2E keys with a passphrase; returns fingerprint + size. */
+export async function createEncryptedBackup(passphrase: string): Promise<{
+  fingerprint: string;
+  sizeBytes: number;
+}> {
+  const entries = await idbEntries();
+  if (!entries[IDENTITY_ID]) {
+    await ensureIdentityKeyPair();
+  }
+  const payload = JSON.stringify({
+    v: 1,
+    createdAt: new Date().toISOString(),
+    entries: await idbEntries(),
+  });
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveBackupKey(passphrase, salt);
+  const ct = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(payload),
+  );
+  const blob = `ZYN1.${b64url(salt)}.${b64url(iv)}.${b64url(ct)}`;
+  try {
+    window.localStorage.setItem(BACKUP_LOCAL_KEY, blob);
+  } catch {
+    /* quota */
+  }
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(blob),
+  );
+  const fingerprint = `sha256:${b64url(digest).slice(0, 32)}`;
+  return { fingerprint, sizeBytes: blob.length };
+}
+
+/** Restore E2E keys from a local passphrase-encrypted backup blob. */
+export async function restoreEncryptedBackup(passphrase: string): Promise<number> {
+  const blob = window.localStorage.getItem(BACKUP_LOCAL_KEY);
+  if (!blob?.startsWith("ZYN1.")) {
+    throw new Error("No local encrypted backup found on this browser");
+  }
+  const parts = blob.split(".");
+  if (parts.length !== 4) throw new Error("Corrupt backup");
+  const salt = fromB64url(parts[1]);
+  const iv = fromB64url(parts[2]);
+  const ct = fromB64url(parts[3]);
+  const key = await deriveBackupKey(passphrase, salt);
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    ct,
+  );
+  const parsed = JSON.parse(new TextDecoder().decode(plain)) as {
+    entries?: Record<string, unknown>;
+  };
+  if (!parsed.entries || typeof parsed.entries !== "object") {
+    throw new Error("Invalid backup payload");
+  }
+  let count = 0;
+  for (const [k, v] of Object.entries(parsed.entries)) {
+    await idbSet(k, v);
+    count += 1;
+  }
+  return count;
+}

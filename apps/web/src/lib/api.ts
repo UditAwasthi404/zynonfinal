@@ -880,10 +880,16 @@ export const api = {
   },
 
   startCall(conversationId: string, kind: "AUDIO" | "VIDEO" = "AUDIO") {
-    return request<{ id: string; status: string }>(
-      `/messages/${encodeURIComponent(conversationId)}/calls`,
-      { method: "POST", body: { kind } },
-    );
+    return request<{
+      id: string;
+      status: string;
+      kind?: "AUDIO" | "VIDEO";
+      initiatorId?: string;
+      conversationId?: string;
+    }>(`/messages/${encodeURIComponent(conversationId)}/calls`, {
+      method: "POST",
+      body: { kind },
+    });
   },
 
   answerCall(conversationId: string, callId: string) {
@@ -909,7 +915,13 @@ export const api = {
 
   listLinkedDevices() {
     return request<
-      { id: string; name: string; lastActiveAt: string; createdAt: string }[]
+      {
+        id: string;
+        name: string;
+        deviceKey?: string | null;
+        lastActiveAt: string;
+        createdAt: string;
+      }[]
     >("/messages/devices");
   },
 

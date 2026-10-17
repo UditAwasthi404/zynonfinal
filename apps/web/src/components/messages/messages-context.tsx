@@ -1,10 +1,21 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
+import type { CallOverlayState } from "@/components/messages/call-overlay";
+import type { CallPeerInfo } from "@/hooks/use-messages-call";
 
 type MessagesUiContextValue = {
   openCompose: (username?: string) => void;
   openGroup: () => void;
+  call: CallOverlayState | null;
+  startCall: (
+    conversationId: string,
+    kind: "AUDIO" | "VIDEO",
+    peer: CallPeerInfo,
+  ) => Promise<void>;
+  answerCall: () => Promise<void>;
+  declineCall: () => Promise<void>;
+  endCall: () => Promise<void>;
 };
 
 const MessagesUiContext = createContext<MessagesUiContextValue | null>(null);

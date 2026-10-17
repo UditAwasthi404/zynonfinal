@@ -459,6 +459,40 @@ body {
   scroll-behavior: smooth;
 }
 
+.z-msg-vanish {
+  --z-msg-vanish-tint: color-mix(in srgb, #0b0d14 88%, var(--z-accent));
+}
+
+.z-msg-vanish .z-msg-stage {
+  background-color: var(--z-msg-vanish-tint);
+  background-image:
+    radial-gradient(
+      ellipse 80% 40% at 50% 0%,
+      color-mix(in srgb, var(--z-accent) 18%, transparent),
+      transparent 65%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, #000 35%, transparent),
+      transparent 40%
+    );
+}
+
+.z-msg-vanish .z-msg-header {
+  background: color-mix(in srgb, #0b0d14 78%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--z-accent) 28%, transparent);
+}
+
+.z-msg-vanish-banner {
+  background: color-mix(in srgb, var(--z-accent) 16%, #0b0d14);
+  color: color-mix(in srgb, var(--z-accent) 70%, white);
+  border-bottom: 1px solid color-mix(in srgb, var(--z-accent) 22%, transparent);
+}
+
+.z-msg-vanish .z-msg-composer {
+  background: color-mix(in srgb, #0b0d14 70%, transparent);
+}
+
 .z-msg-thread {
   border-radius: 0;
 }

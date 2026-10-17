@@ -265,6 +265,9 @@ export type InboxThread = {
   /** Unread messages from this peer (0 when caught up) */
   unreadCount: number;
   updatedAt: string;
+  mutedUntil?: string | null;
+  pinnedAt?: string | null;
+  archivedAt?: string | null;
 };
 
 export type ConversationThread = {
