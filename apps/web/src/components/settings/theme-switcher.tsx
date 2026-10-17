@@ -3,8 +3,8 @@
 import { useTheme, type ThemeMode } from "@/providers/theme-provider";
 
 const options: { id: ThemeMode; label: string; hint: string }[] = [
-  { id: "light", label: "Light", hint: "Bright background" },
-  { id: "dark", label: "Dark", hint: "Dimmed for low light" },
+  { id: "light", label: "Light", hint: "Cool slate on white" },
+  { id: "dark", label: "Dark", hint: "Slate + crimson" },
 ];
 
 export function ThemeSwitcher() {

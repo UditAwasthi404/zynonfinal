@@ -249,7 +249,7 @@ export function NewPostModal({
                 </div>
               </div>
             ) : (
-              <div className="relative flex min-h-[280px] items-center justify-center bg-[#0a0a0a] sm:min-h-[360px] lg:min-h-[440px]">
+              <div className="relative flex min-h-[280px] items-center justify-center bg-[#171923] sm:min-h-[360px] lg:min-h-[440px]">
                 {previewIsVideo ? (
                   <video
                     src={preview!}

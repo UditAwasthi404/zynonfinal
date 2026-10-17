@@ -48,8 +48,8 @@ export function MediaFrame({
   if (!url) return null;
 
   const feedClass =
-    "mx-auto max-h-[min(70dvh,640px)] min-h-[200px] w-full object-contain bg-[#0a0a0a]";
-  const gridClass = "h-full w-full object-cover bg-[#0a0a0a]";
+    "mx-auto max-h-[min(70dvh,640px)] min-h-[200px] w-full object-contain bg-[#171923]";
+  const gridClass = "h-full w-full object-cover bg-[#171923]";
 
   if (failed) {
     return (
@@ -58,7 +58,7 @@ export function MediaFrame({
           className ||
           (mode === "grid" || mode === "thumb"
             ? "flex h-full w-full items-center justify-center bg-[var(--z-surface-soft)] text-xs text-[var(--z-muted)]"
-            : "flex min-h-[200px] w-full items-center justify-center bg-[#0a0a0a] text-sm text-white/60")
+            : "flex min-h-[200px] w-full items-center justify-center bg-[#171923] text-sm text-white/60")
         }
       >
         Couldn’t load media

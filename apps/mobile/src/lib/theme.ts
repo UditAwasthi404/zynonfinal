@@ -1,14 +1,36 @@
 export const colors = {
-  bg: "#f8f9fa",
-  surface: "#ffffff",
-  soft: "#f1f3f4",
-  text: "#202124",
-  muted: "#5f6368",
-  border: "#e0e3e7",
-  accent: "#1a73e8",
-  accentSoft: "#d2e3fc",
-  danger: "#d93025",
-  white: "#ffffff",
+  bg: "#171923",
+  surface: "#2B2D42",
+  elevated: "#41445B",
+  soft: "#232536",
+  text: "#EDF2F4",
+  muted: "#8D99AE",
+  border: "#34384B",
+  accent: "#EF233C",
+  accentHover: "#FF6B81",
+  accentSoft: "#3A1F28",
+  danger: "#EF233C",
+  success: "#22C55E",
+  warning: "#F59E0B",
+  white: "#FFFFFF",
+} as const;
+
+/** Light companion of the dark slate/crimson system (web parity). */
+export const colorsLight = {
+  bg: "#F5F6F9",
+  surface: "#FFFFFF",
+  elevated: "#FFFFFF",
+  soft: "#EBEDF3",
+  text: "#171923",
+  muted: "#5C657A",
+  border: "#D8DCE6",
+  accent: "#EF233C",
+  accentHover: "#D90429",
+  accentSoft: "#FCE8EB",
+  danger: "#EF233C",
+  success: "#16A34A",
+  warning: "#D97706",
+  white: "#FFFFFF",
 } as const;
 
 export const space = {

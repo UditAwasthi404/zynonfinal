@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     width: "100%",
     aspectRatio: 1,
     borderRadius: 12,
-    backgroundColor: "#0a0a0a",
+    backgroundColor: "#171923",
   },
   placeholder: {
     aspectRatio: 1,
