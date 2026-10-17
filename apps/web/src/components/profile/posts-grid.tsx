@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import type { PostItem } from "@/lib/types";
-import { FeedPostCard } from "@/components/feed/feed-post-card";
+import { postPath } from "@/lib/post-url";
 import { MediaFrame } from "@/components/media/media-frame";
-import { Modal } from "./modal";
 
 export function PostsGrid({
   posts,
@@ -17,9 +16,10 @@ export function PostsGrid({
   onDeleted: (postId: string) => void;
   onPostUpdated?: (post: PostItem) => void;
 }) {
-  const [selected, setSelected] = useState<PostItem | null>(null);
-  // isOwnProfile reserved for grid chrome; ownership actions live in PostMenu
-  void isOwnProfile;
+  // Ownership / update callbacks kept for ProfileView API stability;
+  // detail actions live on the dedicated post page.
+  void onDeleted;
+  void onPostUpdated;
 
   if (posts.length === 0) {
     return (
@@ -50,49 +50,23 @@ export function PostsGrid({
   }
 
   return (
-    <>
-      <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-        {posts.map((post) => (
-          <button
-            key={post.id}
-            type="button"
-            onClick={() => setSelected(post)}
-            className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
-          >
-            <MediaFrame
-              src={post.imageUrl}
-              mediaType={post.mediaType}
-              alt={post.caption ?? "Post"}
-              mode="grid"
-              className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_srgb,var(--z-text)_25%,transparent)] to-transparent opacity-0 transition group-hover:opacity-100" />
-          </button>
-        ))}
-      </div>
-
-      <Modal
-        open={Boolean(selected)}
-        title="Post"
-        onClose={() => setSelected(null)}
-        wide
-      >
-        {selected ? (
-          <div className="p-2 sm:p-3">
-            <FeedPostCard
-              post={selected}
-              onUpdated={(next) => {
-                setSelected(next);
-                onPostUpdated?.(next);
-              }}
-              onRemoved={(id) => {
-                onDeleted(id);
-                setSelected(null);
-              }}
-            />
-          </div>
-        ) : null}
-      </Modal>
-    </>
+    <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+      {posts.map((post) => (
+        <Link
+          key={post.id}
+          href={postPath(post.id)}
+          className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
+        >
+          <MediaFrame
+            src={post.imageUrl}
+            mediaType={post.mediaType}
+            alt={post.caption ?? "Post"}
+            mode="grid"
+            className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_srgb,var(--z-text)_25%,transparent)] to-transparent opacity-0 transition group-hover:opacity-100" />
+        </Link>
+      ))}
+    </div>
   );
 }

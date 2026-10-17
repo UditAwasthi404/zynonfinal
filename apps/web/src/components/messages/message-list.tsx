@@ -309,7 +309,7 @@ function MessageBubble({
 
         {type === "POST_SHARE" && m.sharedPost ? (
           <Link
-            href={`/${m.sharedPost.author.username}`}
+            href={`/p/${encodeURIComponent(m.sharedPost.id)}`}
             className="block w-[220px] overflow-hidden rounded-[14px] bg-[var(--z-surface)] text-[var(--z-text)]"
           >
             <div className="aspect-square w-full bg-[var(--z-surface-soft)]">

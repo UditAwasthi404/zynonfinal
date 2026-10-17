@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@zynon/shared";
+import { postPath } from "@/lib/post-url";
 import type { FeedPage } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { useDeltaSync } from "@/hooks/use-delta-sync";
@@ -33,6 +34,16 @@ function PrefetchSentinel({ onVisible }: { onVisible: () => void }) {
     return () => io.disconnect();
   }, [onVisible]);
   return <div ref={ref} className="h-px w-full" aria-hidden />;
+}
+
+function LegacyPostRedirect() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const legacyPost = searchParams.get("post");
+    if (legacyPost) router.replace(postPath(legacyPost));
+  }, [searchParams, router]);
+  return null;
 }
 
 export function HomeFeed() {
@@ -67,6 +78,9 @@ export function HomeFeed() {
 
   return (
     <AppShell onCreate={() => setNewPostOpen(true)}>
+      <Suspense fallback={null}>
+        <LegacyPostRedirect />
+      </Suspense>
       <main className="z-main z-enter">
         <header className="z-page-header">
           <div>

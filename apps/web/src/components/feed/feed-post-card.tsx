@@ -7,6 +7,7 @@ import { ApiError, api } from "@/lib/api";
 import { patchPostInFeeds } from "@/lib/feed-cache";
 import { patchCachedPost } from "@/lib/optimistic-cache";
 import { enqueueMutation } from "@/lib/offline-mutation-queue";
+import { postPath } from "@/lib/post-url";
 import { createIdempotencyKey } from "@zynon/shared";
 import type { PostItem } from "@/lib/types";
 import { MediaFrame } from "@/components/media/media-frame";
@@ -302,12 +303,12 @@ export function FeedPostCard({
           </button>
         )}
 
-        <time
-          dateTime={post.createdAt}
-          className="mt-1.5 block px-1 text-[10px] uppercase tracking-[0.08em] text-[var(--z-muted)]"
+        <Link
+          href={postPath(post.id)}
+          className="mt-1.5 block px-1 text-[10px] uppercase tracking-[0.08em] text-[var(--z-muted)] hover:underline"
         >
-          {formatPostTime(post.createdAt)}
-        </time>
+          <time dateTime={post.createdAt}>{formatPostTime(post.createdAt)}</time>
+        </Link>
 
         {error ? (
           <p className="mt-2 px-1 text-sm text-[var(--z-danger)]">{error}</p>

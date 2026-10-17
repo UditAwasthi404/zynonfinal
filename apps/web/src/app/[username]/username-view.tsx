@@ -14,6 +14,8 @@ const RESERVED = new Set([
   "notifications",
   "search",
   "stories",
+  "p",
+  "posts",
 ]);
 
 export function UsernameView({ username }: { username: string }) {

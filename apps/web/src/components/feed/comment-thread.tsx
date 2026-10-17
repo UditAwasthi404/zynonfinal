@@ -6,6 +6,9 @@ import type { CommentItem } from "@/lib/types";
 import { Avatar } from "@/components/profile/avatar";
 import { formatPostTime } from "./comment-tree";
 
+/** Visual nest depth cap — deeper replies stay indented at this level. */
+const MAX_INDENT_DEPTH = 3;
+
 export function CommentThread({
   comments,
   depth = 0,
@@ -18,7 +21,12 @@ export function CommentThread({
   onDelete: (comment: CommentItem) => void;
 }) {
   return (
-    <ul className={depth === 0 ? "space-y-4" : "mt-3 space-y-3"}>
+    <ul
+      className={[
+        "min-w-0 space-y-4",
+        depth === 0 ? "" : "mt-3 space-y-3 border-l border-[var(--z-border)] pl-3 sm:pl-3.5",
+      ].join(" ")}
+    >
       {comments.map((c) => (
         <CommentRow
           key={c.id}
@@ -45,12 +53,15 @@ function CommentRow({
 }) {
   const [expanded, setExpanded] = useState(depth < 2);
   const replies = comment.replies ?? [];
-  const indent = Math.min(depth, 4);
+  const nestNext = depth < MAX_INDENT_DEPTH;
 
   return (
-    <li style={{ marginLeft: indent ? indent * 12 : 0 }}>
-      <div className="flex gap-2.5">
-        <Link href={`/${comment.author.username}`} className="shrink-0 pt-0.5">
+    <li className="min-w-0">
+      <div className="flex min-w-0 gap-2.5">
+        <Link
+          href={`/${comment.author.username}`}
+          className="shrink-0 pt-0.5"
+        >
           <Avatar
             src={comment.author.avatarUrl}
             name={comment.author.fullName || comment.author.username}
@@ -58,15 +69,15 @@ function CommentRow({
             className="!h-8 !w-8"
           />
         </Link>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm leading-snug">
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <p className="text-sm leading-snug break-words">
             <Link
               href={`/${comment.author.username}`}
               className="mr-1.5 font-semibold hover:underline"
             >
               {comment.author.username}
             </Link>
-            <span className="whitespace-pre-wrap break-words">
+            <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
               {comment.text}
             </span>
           </p>
@@ -95,7 +106,7 @@ function CommentRow({
           </div>
 
           {replies.length > 0 ? (
-            <div className="mt-2">
+            <div className="mt-2 min-w-0">
               <button
                 type="button"
                 className="mb-2 flex items-center gap-2 text-xs font-semibold text-[var(--z-muted)] hover:text-[var(--z-text)]"
@@ -107,12 +118,27 @@ function CommentRow({
                   : `View replies (${replies.length})`}
               </button>
               {expanded ? (
-                <CommentThread
-                  comments={replies}
-                  depth={depth + 1}
-                  onReply={onReply}
-                  onDelete={onDelete}
-                />
+                nestNext ? (
+                  <CommentThread
+                    comments={replies}
+                    depth={depth + 1}
+                    onReply={onReply}
+                    onDelete={onDelete}
+                  />
+                ) : (
+                  /* Cap indent: keep deeper replies in the same column */
+                  <ul className="mt-3 min-w-0 space-y-3">
+                    {replies.map((r) => (
+                      <CommentRow
+                        key={r.id}
+                        comment={r}
+                        depth={depth}
+                        onReply={onReply}
+                        onDelete={onDelete}
+                      />
+                    ))}
+                  </ul>
+                )
               ) : null}
             </div>
           ) : null}

@@ -1,17 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
+import { postPath } from "@/lib/post-url";
 import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { onPostUploaded } from "@/providers/upload-queue-provider";
 import { AppShell } from "@/components/layout/app-shell";
-import { FeedPostCard } from "@/components/feed/feed-post-card";
 import { MediaFrame } from "@/components/media/media-frame";
 import { NewPostModal } from "@/components/profile/new-post-modal";
-import { Modal } from "@/components/profile/modal";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingScreen } from "@/components/ui/loading-screen";
@@ -45,7 +45,6 @@ export default function ExplorePage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [newPostOpen, setNewPostOpen] = useState(false);
-  const [active, setActive] = useState<PostItem | null>(null);
   const booted = useRef(false);
 
   const load = useCallback(async (reset = false) => {
@@ -155,10 +154,9 @@ export default function ExplorePage() {
           <>
             <div className="columns-2 gap-3 sm:columns-3 lg:columns-4 xl:columns-5">
               {items.map((post) => (
-                <button
+                <Link
                   key={post.id}
-                  type="button"
-                  onClick={() => setActive(post)}
+                  href={postPath(post.id)}
                   className="group mb-3 block w-full break-inside-avoid overflow-hidden rounded-2xl bg-[var(--z-surface-soft)] text-left ring-1 ring-[var(--z-border)] transition hover:ring-[var(--z-text)]/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--z-accent)]"
                 >
                   <div
@@ -187,7 +185,7 @@ export default function ExplorePage() {
                       ) : null}
                     </div>
                   </div>
-                </button>
+                </Link>
               ))}
             </div>
             {cursor ? (
@@ -204,31 +202,6 @@ export default function ExplorePage() {
           </>
         )}
       </main>
-
-      <Modal
-        open={Boolean(active)}
-        title={active?.author ? `@${active.author.username}` : "Post"}
-        onClose={() => setActive(null)}
-        size="lg"
-        bodyClassName="!p-0"
-      >
-        {active ? (
-          <FeedPostCard
-            key={active.id}
-            post={active}
-            onUpdated={(next) => {
-              setActive(next);
-              setItems((prev) =>
-                prev.map((p) => (p.id === next.id ? next : p)),
-              );
-            }}
-            onRemoved={(id) => {
-              setActive(null);
-              setItems((prev) => prev.filter((p) => p.id !== id));
-            }}
-          />
-        ) : null}
-      </Modal>
 
       <NewPostModal
         open={newPostOpen}

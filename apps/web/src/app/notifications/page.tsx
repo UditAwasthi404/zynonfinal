@@ -49,6 +49,7 @@ function notificationCopy(n: NotificationItem) {
 
 function notificationHref(n: NotificationItem) {
   if (n.type === "FOLLOW_REQUEST") return "/settings/follow-requests";
+  if (n.postId) return `/p/${encodeURIComponent(n.postId)}`;
   if (n.actor.username) return `/${n.actor.username}`;
   return "/notifications";
 }

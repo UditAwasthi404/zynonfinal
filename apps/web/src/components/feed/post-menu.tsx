@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiError, api } from "@/lib/api";
+import { postAbsoluteUrl } from "@/lib/post-url";
 import type { PostItem } from "@/lib/types";
 import { MoreIcon } from "./post-icons";
 
@@ -43,10 +44,7 @@ export function PostMenu({
   }, [open]);
 
   async function copyLink() {
-    const origin = window.location.origin;
-    const url = post.author
-      ? `${origin}/${post.author.username}?post=${encodeURIComponent(post.id)}`
-      : `${origin}/?post=${encodeURIComponent(post.id)}`;
+    const url = postAbsoluteUrl(post.id);
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -108,7 +106,7 @@ export function PostMenu({
   const sheet =
     open && mounted
       ? createPortal(
-          <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
+          <div className="fixed inset-0 z-[240] flex items-end justify-center sm:items-center sm:p-4">
             <button
               type="button"
               className="absolute inset-0 bg-black/50 backdrop-blur-[1px]"

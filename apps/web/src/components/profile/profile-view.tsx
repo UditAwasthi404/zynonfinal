@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { postPath } from "@/lib/post-url";
 import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { PostItem, PublicProfile } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
@@ -25,6 +26,7 @@ function profilePostsKey(username: string) {
 
 export function ProfileView({ username }: { username: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<PostItem[]>([]);
@@ -64,6 +66,13 @@ export function ProfileView({ username }: { username: string }) {
       setLoading(false);
     }
   }, [username]);
+
+  useEffect(() => {
+    const legacyPost = searchParams.get("post");
+    if (legacyPost) {
+      router.replace(postPath(legacyPost));
+    }
+  }, [searchParams, router]);
 
   useEffect(() => {
     if (authLoading) return;
