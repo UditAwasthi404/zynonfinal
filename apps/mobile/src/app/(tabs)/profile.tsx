@@ -16,8 +16,9 @@ import { mediaUrl } from "@/lib/config";
 import type { PostItem, PublicProfile, StoryHighlight } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
-import { Avatar, Button, Empty, Loading } from "@/components/ui";
+import { Avatar, Button, Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
+import { ProfileSkeleton } from "@/components/skeleton";
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
@@ -48,7 +49,7 @@ export default function ProfileScreen() {
     void load();
   }, [load]);
 
-  if (loading || !profile) return <Loading />;
+  if (loading || !profile) return <ProfileSkeleton />;
 
   return (
     <View style={styles.screen}>

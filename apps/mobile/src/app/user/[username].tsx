@@ -11,8 +11,9 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "@/lib/api";
 import type { PostItem, PublicProfile } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
-import { Avatar, Button, Empty, Loading } from "@/components/ui";
+import { Avatar, Button, Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
+import { ProfileSkeleton } from "@/components/skeleton";
 
 export default function UserProfileScreen() {
   const { username } = useLocalSearchParams<{ username: string }>();
@@ -44,7 +45,7 @@ export default function UserProfileScreen() {
     void load();
   }, [load]);
 
-  if (loading) return <Loading />;
+  if (loading) return <ProfileSkeleton />;
   if (!profile) {
     return <Empty title="Profile not found" subtitle={error ?? undefined} />;
   }
