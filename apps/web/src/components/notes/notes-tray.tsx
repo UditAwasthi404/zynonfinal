@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Avatar } from "@/components/profile/avatar";
+import { NoteComposer } from "./note-composer";
 
 export function NotesTray({ compact = false }: { compact?: boolean }) {
   const [notes, setNotes] = useState<
@@ -13,14 +14,9 @@ export function NotesTray({ compact = false }: { compact?: boolean }) {
     void api.notesTray().then(setNotes).catch(() => undefined);
   }, []);
 
-  function createNote() {
-    const t = window.prompt("Your note (max 60 characters)");
-    if (!t?.trim()) return;
-    void api
-      .createNote(t.trim().slice(0, 60))
-      .then(() => api.notesTray().then(setNotes))
-      .catch(() => undefined);
-  }
+  const [composing, setComposing] = useState(false);
+  const reload = () =>
+    void api.notesTray().then(setNotes).catch(() => undefined);
 
   return (
     <div className={compact ? "mt-1" : "mb-4"}>
@@ -28,7 +24,7 @@ export function NotesTray({ compact = false }: { compact?: boolean }) {
         <button
           type="button"
           className="flex w-14 shrink-0 flex-col items-center gap-1"
-          onClick={createNote}
+          onClick={() => setComposing(true)}
           aria-label="Share your note"
         >
           <span className="relative flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-muted)]">
@@ -54,6 +50,11 @@ export function NotesTray({ compact = false }: { compact?: boolean }) {
           </div>
         ))}
       </div>
+      <NoteComposer
+        open={composing}
+        onClose={() => setComposing(false)}
+        onCreated={reload}
+      />
     </div>
   );
 }

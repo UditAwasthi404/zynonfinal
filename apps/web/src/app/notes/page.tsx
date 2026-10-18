@@ -8,6 +8,8 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyIcon } from "@/components/ui/empty-icon";
+import { NoteComposer } from "@/components/notes/note-composer";
 import { UserRowSkeleton } from "@/components/ui/skeleton";
 
 export default function NotesPage() {
@@ -17,6 +19,13 @@ export default function NotesPage() {
     Awaited<ReturnType<typeof api.notesTray>>
   >([]);
   const [ready, setReady] = useState(false);
+  const [composing, setComposing] = useState(false);
+
+  const reload = () =>
+    void api
+      .notesTray()
+      .then(setNotes)
+      .catch(() => undefined);
 
   useEffect(() => {
     if (loading) return;
@@ -48,16 +57,7 @@ export default function NotesPage() {
             <h1 className="z-page-title">Notes</h1>
             <p className="z-page-sub">Short updates for friends · 24 hours</p>
           </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              const t = window.prompt("Your note (max 60 characters)");
-              if (!t?.trim()) return;
-              void api
-                .createNote(t.trim().slice(0, 60))
-                .then(() => api.notesTray().then(setNotes));
-            }}
-          >
+          <Button size="sm" onClick={() => setComposing(true)}>
             New note
           </Button>
         </header>
@@ -66,12 +66,11 @@ export default function NotesPage() {
           <UserRowSkeleton />
         ) : notes.length === 0 ? (
           <EmptyState
+            icon={<EmptyIcon name="chat" />}
             title="No notes yet"
-            description="Share a quick note from Home — it shows in the stories row."
+            description="Share a short thought — friends see it for 24 hours."
             action={
-              <Button variant="secondary" onClick={() => router.push("/")}>
-                Go Home
-              </Button>
+              <Button onClick={() => setComposing(true)}>Leave a note</Button>
             }
           />
         ) : (
@@ -93,6 +92,11 @@ export default function NotesPage() {
           </ul>
         )}
       </main>
+      <NoteComposer
+        open={composing}
+        onClose={() => setComposing(false)}
+        onCreated={reload}
+      />
     </AppShell>
   );
 }
