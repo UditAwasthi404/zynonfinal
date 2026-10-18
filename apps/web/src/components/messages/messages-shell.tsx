@@ -37,6 +37,7 @@ import { Avatar } from "@/components/profile/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { useCall } from "@/providers/call-provider";
+import { StreakBadge } from "./streak-badge";
 
 function formatTime(iso: string) {
   const d = new Date(iso);
@@ -875,6 +876,7 @@ export function MessagesShell({
                                 ].join(" ")}
                               >
                                 <span className="truncate">{name}</span>
+                                {!isGroup ? <StreakBadge streak={t.streak} /> : null}
                                 {pinned ? (
                                   <span title="Pinned" className="shrink-0">
                                     <PinIcon className="h-3 w-3 text-[var(--z-muted)]" />

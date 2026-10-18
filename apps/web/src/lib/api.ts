@@ -24,6 +24,7 @@ import type {
   NotificationsPage,
   PostDraft,
   PostItem,
+  DmStreak,
   CollabInvite,
   PostLikersPage,
   ProfileListUser,
@@ -1179,6 +1180,12 @@ export const api = {
     const q = params.toString();
     return request<ConversationThread>(
       `/messages/${encodeURIComponent(conversationId)}${q ? `?${q}` : ""}`,
+    );
+  },
+
+  getStreak(conversationId: string) {
+    return request<{ streak: DmStreak | null }>(
+      `/messages/${encodeURIComponent(conversationId)}/streak`,
     );
   },
 

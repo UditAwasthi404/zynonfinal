@@ -38,6 +38,7 @@ import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { useCall } from "@/providers/call-provider";
+import { StreakBadge, StreakWarning } from "@/components/messages/streak-badge";
 
 type SendAck = {
   ok: boolean;
@@ -931,6 +932,39 @@ export function ConversationView({
     }
   }
 
+  // Streaks change at most once a day; re-check after a confirmed message
+  // only while there's no streak yet or it's at risk.
+  const lastConfirmedId = [...messages]
+    .reverse()
+    .find((m) => !m.pending && !m.failed)?.id;
+  const streakStale =
+    thread?.kind !== "GROUP" &&
+    thread?.status === "ACCEPTED" &&
+    (!thread?.streak || thread.streak.atRisk);
+  const streakCheckedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!streakStale || !lastConfirmedId) return;
+    if (streakCheckedFor.current === null) {
+      // Initial load already carried the streak.
+      streakCheckedFor.current = lastConfirmedId;
+      return;
+    }
+    if (streakCheckedFor.current === lastConfirmedId) return;
+    streakCheckedFor.current = lastConfirmedId;
+    const id = conversationId;
+    const t = window.setTimeout(() => {
+      void api
+        .getStreak(id)
+        .then(({ streak }) => {
+          setThread((prev) =>
+            prev && prev.id === id ? { ...prev, streak } : prev,
+          );
+        })
+        .catch(() => undefined);
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [streakStale, lastConfirmedId, conversationId]);
+
   if (!user) return null;
 
   const canReply =
@@ -1046,6 +1080,9 @@ export function ConversationView({
             Waiting for network… Cached messages stay available.
           </div>
         ) : null}
+        {!isGroup && otherName ? (
+          <StreakWarning streak={thread.streak} name={otherName} />
+        ) : null}
         {vanishMode ? (
           <div className="z-msg-vanish-banner shrink-0 px-3 py-1.5 text-center text-[11px] font-medium">
             Vanish mode · Messages disappear after they’re seen
@@ -1090,6 +1127,7 @@ export function ConversationView({
             <div className="min-w-0">
               <p className="flex items-center gap-1 truncate text-sm font-semibold leading-4">
                 {otherName || "Chat"}
+                {!isGroup ? <StreakBadge streak={thread.streak} className="ml-1" /> : null}
                 {encryptionOn ? (
                   <span title="End-to-end encrypted" aria-label="Encrypted">
                     <svg

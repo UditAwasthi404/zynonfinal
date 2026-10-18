@@ -337,6 +337,17 @@ export type ChatMessage = {
   conversationId?: string;
 };
 
+/** Snapchat-style DM streak (both people messaged on consecutive IST days). */
+export type DmStreak = {
+  count: number;
+  /** No exchange yet today: the streak ends at expiresAt. */
+  atRisk: boolean;
+  expiresAt: string;
+  hoursLeft: number;
+  /** You already sent today; waiting on them. */
+  waitingOnThem: boolean;
+};
+
 export type InboxThread = {
   id: string;
   kind?: ConversationKind;
@@ -359,6 +370,7 @@ export type InboxThread = {
   mutedUntil?: string | null;
   pinnedAt?: string | null;
   archivedAt?: string | null;
+  streak?: DmStreak | null;
 };
 
 export type ConversationThread = {
@@ -385,6 +397,7 @@ export type ConversationThread = {
   archivedAt?: string | null;
   /** My wrapped AES room key for group E2E (iv.ct) */
   e2eKeyWrap?: string | null;
+  streak?: DmStreak | null;
   messages: ChatMessage[];
   nextCursor: string | null;
 };
