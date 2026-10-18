@@ -774,6 +774,8 @@ export const api = {
     audioUrl?: string;
     /** width / height of the first media (fixed-ratio feed frames) */
     aspectRatio?: number;
+    /** Only the author's followers can see the post. */
+    followersOnly?: boolean;
     remixOfId?: string;
     scheduledAt?: string;
     distributionDial?: "REACH_NEW" | "NOTIFY_FOLLOWERS";

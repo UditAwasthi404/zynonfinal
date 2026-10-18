@@ -180,6 +180,8 @@ export type PostItem = {
   /** Why this post appears in the ranked feed (Z4) */
   rankReason?: string | null;
   isReel?: boolean;
+  /** Visible to the author's followers only. */
+  followersOnly?: boolean;
   audioTitle?: string | null;
   audioUrl?: string | null;
   /** width / height of the first media (null on older posts → 4:5 frame) */

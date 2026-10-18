@@ -342,6 +342,7 @@ export function NewPostModal({
           audioTitle: music,
           audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
           aspectRatio: chosenRatio,
+          followersOnly: audience === "followers",
         });
         setFiles([]);
         setPreviewUrl(null);
@@ -360,6 +361,7 @@ export function NewPostModal({
           audioTitle: music,
           audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
           aspectRatio: chosenRatio,
+          followersOnly: audience === "followers",
         });
       }
       onQueued?.();

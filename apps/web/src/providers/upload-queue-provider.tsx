@@ -33,6 +33,7 @@ export type UploadJob = {
   audioUrl?: string;
   /** Crop chosen in the composer (width / height); overrides measuring. */
   aspectRatio?: number;
+  followersOnly?: boolean;
   taggedUsernames?: string[];
   mode: "file" | "url";
   file?: File;
@@ -60,6 +61,7 @@ type UploadQueueContextValue = {
     audioTitle?: string;
     audioUrl?: string;
     aspectRatio?: number;
+  followersOnly?: boolean;
     taggedUsernames?: string[];
     previewUrl: string;
   }) => string;
@@ -162,6 +164,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             alsoOnFeed: next.alsoOnFeed,
             audioTitle: next.audioTitle,
             audioUrl: next.audioUrl,
+            followersOnly: next.followersOnly || undefined,
           });
 
           void api.clearDraft().catch(() => undefined);
@@ -217,6 +220,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       audioTitle?: string;
       audioUrl?: string;
       aspectRatio?: number;
+  followersOnly?: boolean;
       taggedUsernames?: string[];
       previewUrl: string;
     }) => {
@@ -244,6 +248,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         audioTitle: input.audioTitle?.trim() || undefined,
         audioUrl: input.audioUrl?.trim() || undefined,
         aspectRatio: input.aspectRatio,
+        followersOnly: input.followersOnly,
         taggedUsernames: input.taggedUsernames,
         mode: files?.length || input.file ? "file" : "url",
         file: primary,
