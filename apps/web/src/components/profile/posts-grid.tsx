@@ -131,7 +131,26 @@ export function PostsGrid({
                 mode="grid"
                 className="transition duration-200 group-hover:scale-[1.02]"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_srgb,var(--z-text)_25%,transparent)] to-transparent opacity-0 transition group-hover:opacity-100" />
+              {/* Instagram desktop hover: dim + like/comment counts. */}
+              {!selectMode ? (
+                <div
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center gap-5 bg-black/35 text-[15px] font-bold text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  aria-hidden
+                >
+                  <span className="flex items-center gap-1.5">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+                      <path d="M12 21s-7.5-4.6-9.3-9.2C1.4 8.4 3.6 5 7 5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 16.4 12 21 12 21z" />
+                    </svg>
+                    {compactCount(post.likesCount ?? 0)}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+                      <path d="M12 3a9 9 0 0 1 7.8 13.5L21 21l-4.6-1.2A9 9 0 1 1 12 3z" />
+                    </svg>
+                    {compactCount(post.commentsCount ?? 0)}
+                  </span>
+                </div>
+              ) : null}
               {selectMode ? (
                 <span
                   className={[
@@ -178,4 +197,11 @@ export function PostsGrid({
       </div>
     </div>
   );
+}
+
+/** 1234 → "1.2K", 2500000 → "2.5M" (grid hover counts). */
+function compactCount(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0).replace(/\.0$/, "")}K`;
+  return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
 }
