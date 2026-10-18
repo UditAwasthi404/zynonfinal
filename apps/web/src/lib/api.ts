@@ -24,6 +24,9 @@ import type {
   NotificationsPage,
   PostDraft,
   PostItem,
+  ChannelSummary,
+  ChannelCard,
+  ChannelDetail,
   DmStreak,
   CollabInvite,
   PostLikersPage,
@@ -659,14 +662,60 @@ export const api = {
   },
 
   listChannels() {
-    return request<
-      {
-        id: string;
-        name: string;
-        description: string | null;
-        membersCount: number;
-      }[]
-    >("/channels");
+    return request<ChannelSummary[]>("/channels");
+  },
+
+  channelsByUser(username: string) {
+    return request<ChannelCard[]>(
+      `/channels/user/${encodeURIComponent(username)}`,
+    );
+  },
+
+  channelDetail(id: string) {
+    return request<ChannelDetail>(`/channels/${encodeURIComponent(id)}`);
+  },
+
+  joinChannel(id: string) {
+    return request<{ joined: true }>(`/channels/${encodeURIComponent(id)}/join`, {
+      method: "POST",
+    });
+  },
+
+  leaveChannel(id: string) {
+    return request<{ left: true }>(`/channels/${encodeURIComponent(id)}/leave`, {
+      method: "POST",
+    });
+  },
+
+  muteChannel(id: string, muted: boolean) {
+    return request<{ muted: boolean }>(`/channels/${encodeURIComponent(id)}/mute`, {
+      method: "POST",
+      body: { muted },
+    });
+  },
+
+  deleteChannel(id: string) {
+    return request<{ deleted: true }>(`/channels/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  reactChannelMessage(messageId: string, emoji: string | null) {
+    return request<{
+      messageId: string;
+      myReaction: string | null;
+      reactions: Record<string, number>;
+    }>(`/channels/msg/${encodeURIComponent(messageId)}/react`, {
+      method: "POST",
+      body: { emoji },
+    });
+  },
+
+  deleteChannelMessage(messageId: string) {
+    return request<{ deleted: true }>(
+      `/channels/msg/${encodeURIComponent(messageId)}`,
+      { method: "DELETE" },
+    );
   },
 
   createChannel(name: string, description?: string) {
@@ -677,7 +726,7 @@ export const api = {
   },
 
   broadcastChannel(id: string, text: string) {
-    return request<{ id: string }>(
+    return request<{ id: string; text: string; createdAt: string }>(
       `/channels/${encodeURIComponent(id)}/broadcast`,
       { method: "POST", body: { text } },
     );

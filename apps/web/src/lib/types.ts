@@ -150,6 +150,50 @@ export type PostAuthor = {
 
 export type MediaKind = "IMAGE" | "VIDEO";
 
+export type ChannelOwner = {
+  id: string;
+  username: string;
+  fullName?: string | null;
+  avatarUrl: string | null;
+};
+
+export type ChannelSummary = {
+  id: string;
+  name: string;
+  description: string | null;
+  membersCount: number;
+  muted?: boolean;
+  isOwner?: boolean;
+  unreadCount?: number;
+  owner?: ChannelOwner;
+  lastMessage?: { text: string; createdAt: string } | null;
+};
+
+export type ChannelCard = {
+  id: string;
+  name: string;
+  description: string | null;
+  owner: ChannelOwner;
+  membersCount: number;
+  joined: boolean;
+  isOwner: boolean;
+  canJoin: boolean;
+};
+
+export type ChannelBroadcast = {
+  id: string;
+  text: string;
+  createdAt: string;
+  reactions: Record<string, number>;
+  myReaction: string | null;
+};
+
+export type ChannelDetail = ChannelCard & {
+  muted: boolean;
+  reactions: string[];
+  messages: ChannelBroadcast[];
+};
+
 export type CollabInvite = {
   id: string;
   postId: string;

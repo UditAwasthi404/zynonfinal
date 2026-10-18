@@ -18,6 +18,7 @@ import { Avatar } from "./avatar";
 import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
 import { HighlightsRow } from "@/components/stories/highlights-row";
+import { ProfileChannels } from "@/components/channels/profile-channels";
 import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
 import { PostsGrid } from "./posts-grid";
 import { compactCount } from "@/lib/format";
@@ -435,6 +436,10 @@ export function ProfileView({ username }: { username: string }) {
                   ♪ Add profile music — search, play, download in your browser
                 </button>
               ) : null}
+              <ProfileChannels
+                username={profile.username}
+                isOwnProfile={profile.isOwnProfile}
+              />
             </div>
           </div>
         </section>

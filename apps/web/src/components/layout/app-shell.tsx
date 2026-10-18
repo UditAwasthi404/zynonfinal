@@ -404,6 +404,7 @@ export function AppShell({
               {[
                 { href: "/settings", label: "Settings" },
                 { href: "/settings/saved", label: "Saved" },
+                { href: "/channels", label: "Channels" },
                 { href: "/notes", label: "Notes" },
                 { href: "/drafts", label: "Drafts" },
               ].map((row) => (
