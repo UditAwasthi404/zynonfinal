@@ -66,7 +66,7 @@ export function LikersModal({
               <Link
                 href={`/${u.username}`}
                 onClick={onClose}
-                className="flex items-center gap-3 rounded-[var(--z-radius)] px-2 py-2.5 hover:bg-[var(--z-surface-2)]"
+                className="flex items-center gap-3 rounded-[var(--z-radius)] px-2 py-2.5 hover:bg-[var(--z-hover)]"
               >
                 <Avatar src={u.avatarUrl} name={u.username} size="sm" />
                 <div className="min-w-0 flex-1">
