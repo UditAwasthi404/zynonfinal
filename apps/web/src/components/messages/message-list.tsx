@@ -603,6 +603,7 @@ function MessageBubble({
         {media ? (
           <button
             type="button"
+            aria-label={type === "GIF" ? "Open GIF" : "Open photo"}
             className={[
               "z-msg-media relative block max-w-full overflow-hidden rounded-[14px] bg-[var(--z-surface-soft)]",
               // Fixed-size bubble: media never sizes the chat row.

@@ -486,6 +486,7 @@ export default function SearchPage() {
                       key={post.id}
                       href={postPath(post.id)}
                       onClick={() => setPostNav(posts.map((p) => p.id))}
+                      aria-label={`Post${post.author?.username ? ` by ${post.author.username}` : ""}${post.caption ? `: ${post.caption.slice(0, 80)}` : ""}`}
                       className="relative aspect-square overflow-hidden rounded-[var(--z-radius-sm)] bg-[var(--z-surface-soft)]"
                     >
                       <MediaFrame

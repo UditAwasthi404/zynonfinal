@@ -191,6 +191,7 @@ export function PostsGrid({
               key={post.id}
               href={postPath(post.id)}
               onClick={() => setPostNav(posts.map((p) => p.id))}
+              aria-label={`${post.mediaType === "VIDEO" || post.isReel ? "Reel" : "Post"}${post.caption ? `: ${post.caption.slice(0, 80)}` : ""}${typeof post.likesCount === "number" ? `, ${post.likesCount} likes` : ""}`}
               className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
             >
               {inner}

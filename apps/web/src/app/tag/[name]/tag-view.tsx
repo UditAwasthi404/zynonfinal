@@ -74,6 +74,7 @@ export function TagView({ tag }: { tag: string }) {
                 key={post.id}
                 href={postPath(post.id)}
                 onClick={() => setPostNav(items.map((p) => p.id))}
+                aria-label={`Post${post.author?.username ? ` by ${post.author.username}` : ""}${post.caption ? `: ${post.caption.slice(0, 80)}` : ""}`}
                 className="relative aspect-square overflow-hidden bg-[var(--z-surface-soft)]"
               >
                 <MediaFrame
