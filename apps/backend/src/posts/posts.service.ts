@@ -698,41 +698,8 @@ export class PostsService {
   }
 
   async listByUsername(username: string, viewerId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { username: username.toLowerCase() },
-    });
-    if (!user || user.status !== UserStatus.ACTIVE) {
-      throw new NotFoundException('User not found');
-    }
-
-    const blocked = await this.prisma.block.findFirst({
-      where: {
-        OR: [
-          { blockerId: viewerId, blockedId: user.id },
-          { blockerId: user.id, blockedId: viewerId },
-        ],
-      },
-    });
-    if (blocked) {
-      throw new NotFoundException('User not found');
-    }
-
+    const user = await this.assertProfileViewable(username, viewerId);
     const isOwn = viewerId === user.id;
-    if (user.isPrivate && !isOwn) {
-      const follow = await this.prisma.follow.findUnique({
-        where: {
-          followerId_followingId: {
-            followerId: viewerId,
-            followingId: user.id,
-          },
-        },
-      });
-      if (!follow) {
-        throw new ForbiddenException(
-          'This account is private. Follow to see their posts.',
-        );
-      }
-    }
 
     const rows = await this.prisma.post.findMany({
       where: {
