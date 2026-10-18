@@ -242,6 +242,7 @@ model User {
   communityPosts       CommunityPost[]     @relation("CommunityPosts")
   communityPostLikes   CommunityPostLike[] @relation("CommunityPostLikes")
   liveSessions         LiveSession[]
+  postViews            PostView[]
   reelWatches          ReelWatch[]
   notesMuted           NoteMute[]
   hashtagFollows       HashtagFollow[]
@@ -473,6 +474,7 @@ model Post {
   hashtags   PostHashtag[]
   userTags   PostUserTag[]
   collabs    PostCollab[]
+  postViews   PostView[]
   reelWatches ReelWatch[]
   reports    Report[]
 
@@ -1075,6 +1077,21 @@ model ReelWatch {
   @@index([userId, watchedAt])
   @@index([postId])
   @@index([userId, postId])
+}
+
+/// One feed impression per viewer per post per IST day (creator insights).
+model PostView {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  viewerId  String
+  viewer    User     @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  dayKey    String
+  createdAt DateTime @default(now())
+
+  @@unique([postId, viewerId, dayKey])
+  @@index([postId, createdAt])
+  @@index([viewerId])
 }
 
 // ─── Z6 Notes ───────────────────────────────────────────────────────

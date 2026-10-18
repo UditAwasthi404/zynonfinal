@@ -28,6 +28,19 @@ export class InsightsController {
     return this.insights.summary(user.id, days ? Number(days) : 30);
   }
 
+  @Get('overview')
+  overview(
+    @CurrentUser() user: AuthUser,
+    @Query('days') days?: string,
+  ) {
+    return this.insights.overview(user.id, days ? Number(days) : 30);
+  }
+
+  @Post('views')
+  views(@CurrentUser() user: AuthUser, @Body() body: { ids?: unknown }) {
+    return this.insights.recordViews(user.id, body?.ids);
+  }
+
   @Get('export/:postId')
   exportPack(
     @CurrentUser() user: AuthUser,
