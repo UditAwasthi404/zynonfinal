@@ -45,22 +45,21 @@ export function ProfileView({ username }: { username: string }) {
   const load = useCallback(async () => {
     setError(null);
     try {
+      // Profile and posts in parallel (no waterfall). Posts fail for private
+      // accounts we can't view — treat that as an empty grid.
+      const postsPromise = cachedQuery(
+        profilePostsKey(username),
+        () => api.listPosts(username),
+        { ttlMs: CacheTTL.profilePosts, staleWhileRevalidate: true },
+      ).catch(() => null);
       const p = await cachedQuery(
         profileKey(username),
         () => api.getProfile(username),
         { ttlMs: CacheTTL.profile, staleWhileRevalidate: true },
       );
       setProfile(p);
-      if (p.canViewContent) {
-        const list = await cachedQuery(
-          profilePostsKey(username),
-          () => api.listPosts(username),
-          { ttlMs: CacheTTL.profilePosts, staleWhileRevalidate: true },
-        );
-        setPosts(list);
-      } else {
-        setPosts([]);
-      }
+      const list = p.canViewContent ? await postsPromise : null;
+      setPosts(list ?? []);
     } catch (err) {
       setProfile(null);
       setPosts([]);
