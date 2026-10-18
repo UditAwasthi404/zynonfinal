@@ -194,6 +194,7 @@ model User {
   following            Follow[] @relation("UserFollowing")
   followers            Follow[] @relation("UserFollowers")
   settings             UserSettings?
+  usageDays            UsageDay[]
   followRequestsSent   FollowRequest[] @relation("FollowRequestsSent")
   followRequestsRecv   FollowRequest[] @relation("FollowRequestsReceived")
   blocksCreated        Block[]         @relation("BlocksCreated")
@@ -295,6 +296,13 @@ model UserSettings {
   captionsEnabled            Boolean        @default(true)
   /// Opt-in Take a Break reminders (Wave 11)
   takeABreakReminders        Boolean        @default(false)
+  /// Nightly quiet hours, minutes after IST midnight (null = off)
+  quietScheduleStart         Int?
+  quietScheduleEnd           Int?
+  /// Optional status shown to people you chat with while quiet
+  quietStatusText            String?
+  /// Daily time limit reminder in minutes (null = off)
+  dailyLimitMinutes          Int?
   /// Opt-in AI creation assist (Wave 12)
   aiAssistEnabled            Boolean        @default(false)
   updatedAt                  DateTime       @updatedAt
@@ -1300,4 +1308,15 @@ model CommunityPostLike {
   createdAt DateTime      @default(now())
 
   @@unique([postId, userId])
+}
+
+/// Seconds of active (foreground) use per IST day — powers time management.
+model UsageDay {
+  userId    String
+  day       String
+  seconds   Int      @default(0)
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
 }

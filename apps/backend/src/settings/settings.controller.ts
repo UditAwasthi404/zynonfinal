@@ -18,6 +18,7 @@ import {
   UpdateSettingsDto,
   MuteUserDto,
   UsernameBodyDto,
+  UsagePingDto,
 } from './dto/update-settings.dto';
 import { SettingsService } from './settings.service';
 
@@ -34,6 +35,16 @@ export class SettingsController {
   @Patch()
   update(@CurrentUser() user: AuthUser, @Body() dto: UpdateSettingsDto) {
     return this.settingsService.updateSettings(user.id, dto);
+  }
+
+  @Post('usage/ping')
+  usagePing(@CurrentUser() user: AuthUser, @Body() dto: UsagePingDto) {
+    return this.settingsService.pingUsage(user.id, dto.seconds);
+  }
+
+  @Get('usage')
+  usage(@CurrentUser() user: AuthUser, @Query('days') days?: string) {
+    return this.settingsService.usageSummary(user.id, Number(days) || 7);
   }
 
   @Get('follow-requests')

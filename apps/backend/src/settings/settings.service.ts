@@ -13,6 +13,7 @@ import {
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { UpdateSettingsDto } from './dto/update-settings.dto';
+import { istDayKey, quietState } from './quiet';
 
 const audienceDefaults = {
   allowTagsFrom: AudienceOption.EVERYONE,
@@ -78,7 +79,61 @@ export class SettingsService {
       captionsEnabled: settings.captionsEnabled ?? true,
       takeABreakReminders: settings.takeABreakReminders ?? false,
       aiAssistEnabled: settings.aiAssistEnabled ?? false,
+      quietScheduleStart: settings.quietScheduleStart ?? null,
+      quietScheduleEnd: settings.quietScheduleEnd ?? null,
+      quietStatusText: settings.quietStatusText ?? null,
+      quiet: quietState(settings),
+      dailyLimitMinutes: settings.dailyLimitMinutes ?? null,
       updatedAt: settings.updatedAt,
+    };
+  }
+
+  /** Add foreground seconds to today's (IST) usage. */
+  async pingUsage(userId: string, seconds: number) {
+    const add = Math.max(1, Math.min(120, Math.round(seconds)));
+    const day = istDayKey();
+    const row = await this.prisma.usageDay.upsert({
+      where: { userId_day: { userId, day } },
+      create: { userId, day, seconds: add },
+      update: { seconds: { increment: add } },
+      select: { seconds: true },
+    });
+    const s = await this.prisma.userSettings.findUnique({
+      where: { userId },
+      select: { dailyLimitMinutes: true },
+    });
+    return {
+      day,
+      todaySeconds: row.seconds,
+      dailyLimitMinutes: s?.dailyLimitMinutes ?? null,
+    };
+  }
+
+  /** Last N IST days of usage (oldest first, zero-filled). */
+  async usageSummary(userId: string, days = 7) {
+    const n = Math.max(1, Math.min(30, days));
+    const keys: string[] = [];
+    for (let i = n - 1; i >= 0; i--) {
+      keys.push(istDayKey(new Date(Date.now() - i * 86_400_000)));
+    }
+    const [rows, s] = await Promise.all([
+      this.prisma.usageDay.findMany({
+        where: { userId, day: { in: keys } },
+        select: { day: true, seconds: true },
+      }),
+      this.prisma.userSettings.findUnique({
+        where: { userId },
+        select: { dailyLimitMinutes: true },
+      }),
+    ]);
+    const by = new Map(rows.map((r) => [r.day, r.seconds]));
+    const series = keys.map((day) => ({ day, seconds: by.get(day) ?? 0 }));
+    const total = series.reduce((a, b) => a + b.seconds, 0);
+    return {
+      days: series,
+      todaySeconds: series[series.length - 1]?.seconds ?? 0,
+      averageSeconds: Math.round(total / n),
+      dailyLimitMinutes: s?.dailyLimitMinutes ?? null,
     };
   }
 
@@ -185,6 +240,17 @@ export class SettingsService {
       settingsData.takeABreakReminders = dto.takeABreakReminders;
     if (dto.aiAssistEnabled !== undefined)
       settingsData.aiAssistEnabled = dto.aiAssistEnabled;
+    if (dto.quietScheduleStart !== undefined || dto.quietScheduleEnd !== undefined) {
+      const st = dto.quietScheduleStart ?? null;
+      const en = dto.quietScheduleEnd ?? null;
+      // Both or neither — a half-set schedule would never fire.
+      settingsData.quietScheduleStart = st !== null && en !== null && st !== en ? st : null;
+      settingsData.quietScheduleEnd = st !== null && en !== null && st !== en ? en : null;
+    }
+    if (dto.quietStatusText !== undefined)
+      settingsData.quietStatusText = dto.quietStatusText?.trim().slice(0, 80) || null;
+    if (dto.dailyLimitMinutes !== undefined)
+      settingsData.dailyLimitMinutes = dto.dailyLimitMinutes ? dto.dailyLimitMinutes : null;
     if (dto.limitInteractions === true) {
       settingsData.limitInteractionsUntil = new Date(
         Date.now() + 24 * 3600_000,

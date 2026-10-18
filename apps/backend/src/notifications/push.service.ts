@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { quietSelect, quietState } from '../settings/quiet';
 
 type ExpoMessage = {
   to: string;
@@ -23,6 +24,12 @@ export class PushService {
       data?: Record<string, string>;
     },
   ) {
+    // Quiet mode / quiet hours: keep the in-app notification, skip the buzz.
+    const settings = await this.prisma.userSettings
+      .findUnique({ where: { userId }, select: quietSelect })
+      .catch(() => null);
+    if (quietState(settings).active) return { sent: 0, quiet: true };
+
     const devices = await this.prisma.device.findMany({
       where: {
         userId,

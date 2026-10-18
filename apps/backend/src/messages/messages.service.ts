@@ -20,6 +20,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { MessagesRealtimeService } from './messages-realtime.service';
 import { streakUpdateOnSend, streakView } from './streak';
+import { quietSelect, quietState } from '../settings/quiet';
 
 const userCard = {
   id: true,
@@ -344,6 +345,22 @@ export class MessagesService {
         peerLastDeliveredAt = new Date(Math.max(...peerDeliv));
     }
 
+    // Peer's quiet mode, shown in accepted 1:1 chats only (and only when
+    // they share activity status) so strangers can't probe it.
+    let peerQuiet: ReturnType<typeof quietState> | null = null;
+    if (
+      otherUser &&
+      conversation.kind === ConversationKind.DIRECT &&
+      conversation.status === ConversationStatus.ACCEPTED
+    ) {
+      const ps = await this.prisma.userSettings.findUnique({
+        where: { userId: otherUser.id },
+        select: { ...quietSelect, showActivityStatus: true },
+      });
+      const q = quietState(ps);
+      if (q.active && ps?.showActivityStatus !== false) peerQuiet = q;
+    }
+
     const myMembership = members.find((m) => m.userId === userId);
     const wraps =
       (conversation.e2eKeyWraps as Record<string, string> | null) ?? null;
@@ -375,6 +392,7 @@ export class MessagesService {
         conversation.kind === ConversationKind.DIRECT
           ? streakView(conversation, userId)
           : null,
+      peerQuiet,
       messages,
       nextCursor: hasMore ? (page[0]?.id ?? null) : null,
     };

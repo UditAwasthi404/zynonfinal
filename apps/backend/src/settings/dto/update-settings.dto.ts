@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
@@ -101,6 +102,42 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsBoolean()
   aiAssistEnabled?: boolean;
+
+  /** Nightly quiet hours (IST minutes 0–1439); null clears. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  quietScheduleStart?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  quietScheduleEnd?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @MaxLength(80)
+  quietStatusText?: string | null;
+
+  /** Daily time limit in minutes; null/0 clears. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(600)
+  dailyLimitMinutes?: number | null;
+}
+
+export class UsagePingDto {
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  seconds!: number;
 }
 
 export class UsernameBodyDto {
