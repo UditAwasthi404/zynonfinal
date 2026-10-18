@@ -26,7 +26,13 @@ if (process.env.VERCEL_ENV === 'production') {
     (process.env.DATABASE_URL || '').replace('-pooler.', '.');
   execSync('pnpm exec prisma migrate deploy', {
     stdio: 'inherit',
-    env: { ...process.env, DATABASE_URL: directUrl },
+    // Only one production build migrates at a time; skip Prisma's advisory
+    // lock so a lock left behind by a stale pooled session can't block deploys.
+    env: {
+      ...process.env,
+      DATABASE_URL: directUrl,
+      PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK: '1',
+    },
   });
 }
 
