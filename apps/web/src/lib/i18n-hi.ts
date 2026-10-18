@@ -302,4 +302,10 @@ export const HI: Record<string, string> = {
   Stories: "स्टोरीज़",
   "Add profile music — search, play, download in your browser": "प्रोफ़ाइल म्यूज़िक जोड़ें — खोजें, चलाएँ, डाउनलोड करें",
   "Friend map": "फ़्रेंड मैप",
+  "{name} invited you to collaborate on a post": "{name} ने आपको एक पोस्ट पर कोलैब के लिए बुलाया",
+  "{name} posted in their channel: {preview}": "{name} ने अपने चैनल में पोस्ट किया: {preview}",
+  "{name} posted in their channel": "{name} ने अपने चैनल में पोस्ट किया",
+  "{name} posted in {preview}": "{name} ने पोस्ट किया — {preview}",
+  "{name} posted in your campus": "{name} ने आपके कैंपस में पोस्ट किया",
+  "Likes, comments, follows and invites": "लाइक, कमेंट, फ़ॉलो और इनवाइट",
 };

@@ -1683,6 +1683,8 @@ export const api = {
     const params = new URLSearchParams();
     if (opts?.cursor) params.set("cursor", opts.cursor);
     if (opts?.limit) params.set("limit", String(opts.limit));
+    // Web understands collab / channel / community notices.
+    params.set("include", "extended");
     const q = params.toString();
     return request<NotificationsPage>(
       `/notifications${q ? `?${q}` : ""}`,
@@ -1690,13 +1692,13 @@ export const api = {
   },
 
   notificationsUnreadCount() {
-    return request<{ count: number }>("/notifications/unread-count");
+    return request<{ count: number }>("/notifications/unread-count?include=extended");
   },
 
   markNotificationsRead(ids?: string[]) {
     return request<{ updated: number }>("/notifications/read", {
       method: "PATCH",
-      body: ids?.length ? { ids } : {},
+      body: ids?.length ? { ids, include: "extended" } : { include: "extended" },
     });
   },
 

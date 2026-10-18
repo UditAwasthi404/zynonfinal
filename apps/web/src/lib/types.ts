@@ -623,7 +623,10 @@ export type NotificationType =
   | "FOLLOW"
   | "FOLLOW_REQUEST"
   | "FOLLOW_ACCEPT"
-  | "MESSAGE";
+  | "MESSAGE"
+  | "COLLAB_INVITE"
+  | "CHANNEL_POST"
+  | "COMMUNITY_POST";
 
 export type NotificationItem = {
   id: string;
@@ -633,6 +636,8 @@ export type NotificationItem = {
   conversationId: string | null;
   messageId: string | null;
   preview: string | null;
+  /** In-app path for newer types (collab / channel / community). */
+  link?: string | null;
   readAt: string | null;
   createdAt: string;
   actor: {

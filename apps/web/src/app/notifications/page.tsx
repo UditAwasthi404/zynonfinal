@@ -51,6 +51,16 @@ function notificationCopy(n: NotificationItem, t: TFn) {
       return t("{name} requested to follow you", { name });
     case "FOLLOW_ACCEPT":
       return t("{name} accepted your follow request", { name });
+    case "COLLAB_INVITE":
+      return t("{name} invited you to collaborate on a post", { name });
+    case "CHANNEL_POST":
+      return n.preview
+        ? t("{name} posted in their channel: {preview}", { name, preview })
+        : t("{name} posted in their channel", { name });
+    case "COMMUNITY_POST":
+      return n.preview
+        ? t("{name} posted in {preview}", { name, preview })
+        : t("{name} posted in your campus", { name });
     case "MESSAGE":
       return n.preview
         ? t("{name} sent a message: {preview}", { name, preview })
@@ -60,7 +70,14 @@ function notificationCopy(n: NotificationItem, t: TFn) {
   }
 }
 
+const TYPE_BADGE: Partial<Record<NotificationItem["type"], string>> = {
+  COLLAB_INVITE: "🤝",
+  CHANNEL_POST: "📣",
+  COMMUNITY_POST: "🎓",
+};
+
 function notificationHref(n: NotificationItem) {
+  if (n.link && n.link.startsWith("/")) return n.link;
   if (n.type === "FOLLOW_REQUEST") return "/settings/follow-requests";
   if (n.conversationId) return `/messages/${n.conversationId}`;
   if (n.postId) return `/p/${encodeURIComponent(n.postId)}`;
@@ -126,7 +143,7 @@ export default function NotificationsPage() {
         <header className="z-page-header">
           <div>
             <h1 className="z-page-title">{t("Notifications")}</h1>
-            <p className="z-page-sub">{t("Likes, comments, and follows")}</p>
+            <p className="z-page-sub">{t("Likes, comments, follows and invites")}</p>
           </div>
           {items.some((n) => !n.readAt) ? (
             <Button
@@ -181,12 +198,22 @@ export default function NotificationsPage() {
                           n.readAt ? "bg-[var(--z-surface)]" : "bg-[var(--z-accent-soft)]/55",
                         ].join(" ")}
                       >
-                        <Avatar
-                          src={n.actor.avatarUrl}
-                          name={n.actor.fullName || n.actor.username}
-                          size="sm"
-                          className="!h-10 !w-10"
-                        />
+                        <span className="relative shrink-0">
+                          <Avatar
+                            src={n.actor.avatarUrl}
+                            name={n.actor.fullName || n.actor.username}
+                            size="sm"
+                            className="!h-10 !w-10"
+                          />
+                          {TYPE_BADGE[n.type] ? (
+                            <span
+                              aria-hidden
+                              className="z-notif-badge absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--z-surface)] bg-[var(--z-surface-soft)] text-[10px]"
+                            >
+                              {TYPE_BADGE[n.type]}
+                            </span>
+                          ) : null}
+                        </span>
                         <div className="min-w-0 flex-1">
                           <p className="text-sm leading-snug text-[var(--z-text)]">
                             {notificationCopy(n, t)}
