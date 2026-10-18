@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useAuth } from "@/providers/auth-provider";
+import { LoadingScreen } from "@/components/ui/loading-screen";
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -15,11 +16,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }, [loading, user, router]);
 
   if (loading || !user) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-[var(--z-bg)] text-[var(--z-muted)]">
-        Loading…
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return children;
