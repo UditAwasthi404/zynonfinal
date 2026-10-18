@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -200,7 +199,7 @@ export default function CreatePostScreen() {
   async function pick() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow photo library access to continue.");
+      toast.error("Allow photo library access to continue.");
       return;
     }
     const allowsMultiple = mode === "post";
@@ -250,7 +249,7 @@ export default function CreatePostScreen() {
         ),
       );
     } catch {
-      Alert.alert("Crop failed", "Could not crop this image.");
+      toast.error("Could not crop this image.");
     } finally {
       setBusy(false);
     }
@@ -271,7 +270,7 @@ export default function CreatePostScreen() {
   async function pickCoverStill() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow photo library access to continue.");
+      toast.error("Allow photo library access to continue.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -302,7 +301,7 @@ export default function CreatePostScreen() {
         name: "cover-frame.jpg",
       });
     } catch {
-      Alert.alert("Frame failed", "Could not grab a cover from this video.");
+      toast.error("Could not grab a cover from this video.");
     } finally {
       setBusy(false);
     }
@@ -366,10 +365,7 @@ export default function CreatePostScreen() {
       setMusicOpen(false);
       setMusicQuery("");
     } catch (err) {
-      Alert.alert(
-        "Couldn't add song",
-        err instanceof ApiError ? err.message : "Try another track.",
-      );
+      toast.error(err instanceof ApiError ? err.message : "Couldn't add song. Try another track.");
     } finally {
       setImportingId(null);
     }
@@ -379,10 +375,7 @@ export default function CreatePostScreen() {
     if (!item.previewUrl) return;
     const av = await getExpoAv();
     if (!av) {
-      Alert.alert(
-        "Preview unavailable",
-        "Audio playback needs a development build (not Expo Go).",
-      );
+      toast.error("Audio playback needs a development build (not Expo Go).");
       return;
     }
     try {
@@ -413,7 +406,7 @@ export default function CreatePostScreen() {
         }
       });
     } catch {
-      Alert.alert("Preview failed", "Could not play this track.");
+      toast.error("Could not play this track.");
       setPreviewingId(null);
     }
   }
@@ -456,7 +449,7 @@ export default function CreatePostScreen() {
     if (!assets.length || busy) return;
     const first = assets[0]!;
     if (mode === "reel" && !first.mime.startsWith("video/")) {
-      Alert.alert("Reels need video", "Pick a video clip for Reels.");
+      toast.error("Pick a video clip for Reels.");
       return;
     }
     setBusy(true);
@@ -534,10 +527,7 @@ export default function CreatePostScreen() {
       toast.info(mode === "reel" ? "Uploading your reel…" : "Uploading your post…");
       router.back();
     } catch (err) {
-      Alert.alert(
-        "Could not share",
-        err instanceof ApiError ? err.message : "Try again",
-      );
+      toast.error(err instanceof ApiError ? err.message : "Couldn't share. Try again.");
     } finally {
       setBusy(false);
     }
@@ -1052,7 +1042,7 @@ export default function CreatePostScreen() {
                 if (pick) setCaption(pick);
               })
               .catch(() =>
-                Alert.alert("AI assist", "Could not suggest a caption."),
+                toast.error("Could not suggest a caption."),
               )
               .finally(() => setAiBusy(false));
           }}
