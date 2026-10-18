@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FlatList,
   Pressable,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -11,7 +12,11 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Linking from "expo-linking";
 import { api } from "@/lib/api";
+import { haptics } from "@/lib/haptics";
+import { toast } from "@/lib/toast";
+import { CommentsSheet } from "@/components/comments-sheet";
 import { mediaUrl } from "@/lib/config";
 import { getExpoAv } from "@/lib/safe-native";
 import type { PostItem } from "@/lib/types";
@@ -54,13 +59,109 @@ function useAttachedSong(url: string | null, active: boolean) {
   }, [url, active]);
 }
 
+function compact(n?: number) {
+  if (!n) return "";
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}K`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
+}
+
+function RailButton({
+  icon,
+  label,
+  count,
+  color = "#fff",
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  count?: number;
+  color?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      style={styles.railItem}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <Ionicons name={icon} size={30} color={color} style={styles.railIcon} />
+      {count ? <Text style={styles.railCount}>{compact(count)}</Text> : null}
+    </Pressable>
+  );
+}
+
 function ReelSlide({
   post,
   active,
+  onUpdate,
 }: {
   post: PostItem;
   active: boolean;
+  onUpdate: (next: PostItem) => void;
 }) {
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const likeBusy = useRef(false);
+
+  async function toggleLike(forceOn = false) {
+    if (likeBusy.current || post.likedByViewer === undefined) return;
+    const next = forceOn ? true : !post.likedByViewer;
+    if (next === post.likedByViewer) return;
+    likeBusy.current = true;
+    if (next) haptics.tap();
+    const prev = post;
+    onUpdate({
+      ...post,
+      likedByViewer: next,
+      likesCount: Math.max(0, (post.likesCount ?? 0) + (next ? 1 : -1)),
+    });
+    try {
+      const res = next
+        ? await api.likePost(post.id)
+        : await api.unlikePost(post.id);
+      onUpdate({ ...prev, likedByViewer: res.liked, likesCount: res.likesCount });
+    } catch {
+      onUpdate(prev);
+      toast.error("Couldn't like. Try again.");
+    } finally {
+      likeBusy.current = false;
+    }
+  }
+
+  async function toggleSave() {
+    if (post.savedByViewer === undefined) return;
+    const prev = post;
+    const next = !post.savedByViewer;
+    haptics.tap();
+    onUpdate({ ...post, savedByViewer: next });
+    try {
+      if (next) await api.savePost(post.id);
+      else await api.unsavePost(post.id);
+      if (next) toast.success("Saved");
+    } catch {
+      onUpdate(prev);
+      toast.error("Couldn't save. Try again.");
+    }
+  }
+
+  async function share() {
+    const url = Linking.createURL(`/p/${post.id}`);
+    try {
+      await Share.share({ message: post.caption ? `${post.caption}\n${url}` : url, url });
+    } catch {
+      /* dismissed */
+    }
+  }
+
+  function openAudio() {
+    const q = new URLSearchParams({ remixOf: post.id, mode: "reel" });
+    if (post.audioTitle) q.set("audioTitle", post.audioTitle);
+    if (post.audioUrl) q.set("audioUrl", post.audioUrl);
+    router.push(`/create?${q.toString()}` as `/create?${string}`);
+  }
+
   const isVideo = post.mediaType === "VIDEO";
   const player = useVideoPlayer(
     isVideo && active ? mediaUrl(post.imageUrl) : null,
@@ -131,6 +232,47 @@ function ReelSlide({
           <Text style={styles.remixBtnText}>Remix</Text>
         </Pressable>
       </View>
+
+      <View style={styles.rail}>
+        <RailButton
+          icon={post.likedByViewer ? "heart" : "heart-outline"}
+          color={post.likedByViewer ? colors.accent : "#fff"}
+          label={post.likedByViewer ? "Unlike" : "Like"}
+          count={post.likesCount}
+          onPress={() => void toggleLike()}
+        />
+        <RailButton
+          icon="chatbubble-outline"
+          label="Comments"
+          count={post.commentsCount}
+          onPress={() => setCommentsOpen(true)}
+        />
+        <RailButton icon="paper-plane-outline" label="Share" onPress={() => void share()} />
+        <RailButton
+          icon={post.savedByViewer ? "bookmark" : "bookmark-outline"}
+          label={post.savedByViewer ? "Unsave" : "Save"}
+          onPress={() => void toggleSave()}
+        />
+        <Pressable
+          onPress={openAudio}
+          style={styles.disc}
+          accessibilityRole="button"
+          accessibilityLabel={post.audioTitle ? `Use audio: ${post.audioTitle}` : "Use this audio"}
+        >
+          {post.author?.avatarUrl ? (
+            <Image source={mediaUrl(post.author.avatarUrl)} style={styles.discImg} />
+          ) : (
+            <Ionicons name="musical-notes" size={16} color="#fff" />
+          )}
+        </Pressable>
+      </View>
+
+      <CommentsSheet
+        postId={post.id}
+        visible={commentsOpen}
+        onClose={() => setCommentsOpen(false)}
+        onCountChange={(count) => onUpdate({ ...post, commentsCount: count })}
+      />
     </View>
   );
 }
@@ -276,7 +418,13 @@ export default function ReelsScreen() {
           }}
           renderItem={({ item, index: i }) => (
             <View style={{ height: pageH }}>
-              <ReelSlide post={item} active={focused && i === index} />
+              <ReelSlide
+                post={item}
+                active={focused && i === index}
+                onUpdate={(next) =>
+                  setItems((prev) => prev.map((p) => (p.id === next.id ? next : p)))
+                }
+              />
             </View>
           )}
         />
@@ -312,7 +460,33 @@ const styles = StyleSheet.create({
     backgroundColor: "#000",
     justifyContent: "flex-end",
   },
+  rail: {
+    position: "absolute",
+    right: 8,
+    bottom: space.lg,
+    alignItems: "center",
+    gap: 18,
+  },
+  railItem: { alignItems: "center", gap: 2 },
+  railIcon: {
+    textShadowColor: "rgba(0,0,0,0.45)",
+    textShadowRadius: 6,
+  },
+  railCount: { color: "#fff", fontSize: 12, fontWeight: "700" },
+  disc: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: "#fff",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#222",
+  },
+  discImg: { width: "100%", height: "100%" },
   meta: {
+    paddingRight: 72,
     padding: space.md,
     paddingBottom: space.lg,
     backgroundColor: "transparent",
