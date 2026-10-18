@@ -431,6 +431,90 @@ export class StoriesService {
     return { success: true as const };
   }
 
+  /** Load a live story the viewer may see and its poll sticker at `index`. */
+  private async pollSticker(viewerId: string, storyId: string, index: number) {
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+    });
+    if (!story || story.expiresAt <= new Date()) {
+      throw new NotFoundException('Story not found');
+    }
+    await this.assertCanView(viewerId, story);
+    const stickers = Array.isArray(story.stickers)
+      ? (story.stickers as Array<{ type?: string; options?: unknown[] }>)
+      : [];
+    const sticker = stickers[index];
+    if (!sticker || sticker.type !== 'poll' || !Array.isArray(sticker.options)) {
+      throw new BadRequestException('Poll not found');
+    }
+    return { story, optionCount: sticker.options.length };
+  }
+
+  private async pollTally(
+    viewerId: string,
+    storyId: string,
+    stickerIndex: number,
+    optionCount: number,
+  ) {
+    const [groups, mine] = await Promise.all([
+      this.prisma.storyPollVote.groupBy({
+        by: ['option'],
+        where: { storyId, stickerIndex },
+        _count: { _all: true },
+      }),
+      this.prisma.storyPollVote.findUnique({
+        where: {
+          storyId_userId_stickerIndex: { storyId, userId: viewerId, stickerIndex },
+        },
+        select: { option: true },
+      }),
+    ]);
+    const counts = Array.from({ length: optionCount }, () => 0);
+    for (const g of groups) {
+      if (g.option >= 0 && g.option < optionCount) counts[g.option] = g._count._all;
+    }
+    return {
+      stickerIndex,
+      counts,
+      total: counts.reduce((a, b) => a + b, 0),
+      myVote: mine?.option ?? null,
+    };
+  }
+
+  /** Current results for a story poll (and the viewer's own vote). */
+  async pollResults(viewerId: string, storyId: string, stickerIndex: number) {
+    const { optionCount } = await this.pollSticker(viewerId, storyId, stickerIndex);
+    return this.pollTally(viewerId, storyId, stickerIndex, optionCount);
+  }
+
+  /** One vote per viewer per poll; a repeat vote keeps the first choice. */
+  async votePoll(
+    viewerId: string,
+    storyId: string,
+    stickerIndex: number,
+    option: number,
+  ) {
+    const { story, optionCount } = await this.pollSticker(
+      viewerId,
+      storyId,
+      stickerIndex,
+    );
+    if (story.userId === viewerId) {
+      throw new BadRequestException("You can't vote on your own poll");
+    }
+    if (option < 0 || option >= optionCount) {
+      throw new BadRequestException('Invalid option');
+    }
+    await this.prisma.storyPollVote.upsert({
+      where: {
+        storyId_userId_stickerIndex: { storyId, userId: viewerId, stickerIndex },
+      },
+      create: { storyId, userId: viewerId, stickerIndex, option },
+      update: {},
+    });
+    return this.pollTally(viewerId, storyId, stickerIndex, optionCount);
+  }
+
   /** Owner-only: who viewed this story */
   async listViewers(userId: string, storyId: string) {
     const story = await this.prisma.story.findFirst({

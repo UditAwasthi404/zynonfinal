@@ -4,7 +4,9 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -17,6 +19,7 @@ import {
 } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateStoryDto } from './dto/create-story.dto';
+import { PollVoteDto } from './dto/poll-vote.dto';
 import { ReplyStoryDto, ReshareStoryDto } from './dto/reply-story.dto';
 import { StoriesService } from './stories.service';
 
@@ -140,6 +143,24 @@ export class StoriesController {
       caption: body.caption,
       closeFriendsOnly: body.closeFriendsOnly,
     });
+  }
+
+  @Get(':id/poll')
+  pollResults(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Query('sticker', ParseIntPipe) sticker: number,
+  ) {
+    return this.stories.pollResults(user.id, id, sticker);
+  }
+
+  @Post(':id/poll')
+  votePoll(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body: PollVoteDto,
+  ) {
+    return this.stories.votePoll(user.id, id, body.stickerIndex, body.option);
   }
 
   @Get(':id/viewers')
