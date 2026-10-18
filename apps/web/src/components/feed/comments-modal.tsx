@@ -13,6 +13,9 @@ import { useAuth } from "@/providers/auth-provider";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Modal } from "@/components/profile/modal";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyIcon } from "@/components/ui/empty-icon";
+import { UserRowSkeleton } from "@/components/ui/skeleton";
 import { MentionInput } from "@/components/compose/mention-input";
 import {
   countCommentTree,
@@ -22,7 +25,8 @@ import {
 } from "./comment-tree";
 import { CommentThread } from "./comment-thread";
 
-const EMOJIS = ["😀", "😂", "❤️", "🔥", "👍", "👏", "🎉", "😍", "😢", "😮"];
+/** Instagram-style quick reactions, always visible above the composer. */
+const QUICK_EMOJIS = ["❤️", "🙌", "🔥", "👏", "😢", "😍", "😮", "😂"];
 
 function commentsKey(postId: string) {
   return `comments:${postId}`;
@@ -44,7 +48,6 @@ export function CommentsModal({
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showEmoji, setShowEmoji] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
 
@@ -120,7 +123,6 @@ export function CommentsModal({
     });
     setText("");
     setReplyTo(null);
-    setShowEmoji(false);
 
     try {
       const created = await api.createComment(post.id, value, parentId);
@@ -228,23 +230,17 @@ export function CommentsModal({
         <div className="flex min-h-0 flex-col overflow-hidden">
           <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
             {comments === null ? (
-              <p className="text-sm text-[var(--z-muted)]">Loading comments…</p>
+              <UserRowSkeleton count={4} />
             ) : comments.length === 0 ? (
-              <div className="flex h-full min-h-40 flex-col items-center justify-center text-center">
-                <p className="font-display text-lg font-semibold">
-                  No comments yet
-                </p>
-                <p className="mt-1 text-sm text-[var(--z-muted)]">
-                  Start the conversation.
-                </p>
-              </div>
+              <EmptyState
+                icon={<EmptyIcon name="chat" />}
+                title="No comments yet"
+                description="Start the conversation."
+              />
             ) : (
               <CommentThread
                 comments={comments}
-                onReply={(c) => {
-                  setReplyTo(c);
-                  setShowEmoji(false);
-                }}
+                onReply={(c) => setReplyTo(c)}
                 onDelete={(c) => void remove(c)}
                 onToggleLike={(c) => void toggleLike(c)}
               />
@@ -267,15 +263,26 @@ export function CommentsModal({
             {error ? (
               <p className="mb-2 text-sm text-[var(--z-danger)]">{error}</p>
             ) : null}
+            <div
+              className="mb-2 flex justify-between gap-1"
+              role="group"
+              aria-label="Quick emoji"
+            >
+              {QUICK_EMOJIS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  className="rounded-full px-1.5 py-0.5 text-xl leading-none transition-transform hover:scale-110 active:scale-95 motion-reduce:transform-none"
+                  onClick={() => {
+                    setText((t) => t + e);
+                    inputRef.current?.focus();
+                  }}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
             <form onSubmit={submit} className="flex items-center gap-2">
-              <button
-                type="button"
-                className="text-lg leading-none"
-                aria-label="Emoji"
-                onClick={() => setShowEmoji((v) => !v)}
-              >
-                🙂
-              </button>
               <MentionInput
                 inputRef={inputRef}
                 value={text}
@@ -291,24 +298,6 @@ export function CommentsModal({
                 Post
               </Button>
             </form>
-            {showEmoji ? (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {EMOJIS.map((e) => (
-                  <button
-                    key={e}
-                    type="button"
-                    className="rounded px-1.5 text-lg hover:bg-[var(--z-hover)]"
-                    onClick={() => {
-                      setText((t) => t + e);
-                      setShowEmoji(false);
-                      inputRef.current?.focus();
-                    }}
-                  >
-                    {e}
-                  </button>
-                ))}
-              </div>
-            ) : null}
           </div>
         </div>
       </div>
