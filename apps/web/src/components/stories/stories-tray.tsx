@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePrefersReducedMotion } from "@/lib/use-media-query";
 import { api } from "@/lib/api";
 import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { StoryTrayGroup } from "@/lib/types";
@@ -22,6 +23,9 @@ export function StoriesTray({
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const reduceMotion = usePrefersReducedMotion();
 
   const load = useCallback(async () => {
     try {
@@ -51,10 +55,59 @@ export function StoriesTray({
     if (openCreateSignal > 0) setCreateOpen(true);
   }, [openCreateSignal]);
 
+  // Viewer order matches tray order: you first, then unseen, then seen.
+  const ordered = useMemo(() => {
+    if (!user) return groups;
+    const mine = groups.filter((g) => g.user.id === user.id);
+    const rest = groups.filter((g) => g.user.id !== user.id);
+    return [
+      ...mine,
+      ...rest.filter((g) => g.hasUnseen),
+      ...rest.filter((g) => !g.hasUnseen),
+    ];
+  }, [groups, user]);
+
+  const updateEdges = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setEdges((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right },
+    );
+  }, []);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(updateEdges);
+    ro.observe(el);
+    el.addEventListener("scroll", updateEdges, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", updateEdges);
+    };
+  }, [updateEdges]);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(updateEdges);
+    return () => cancelAnimationFrame(id);
+  }, [ordered.length, loading, updateEdges]);
+
+  function scrollTray(dir: 1 | -1) {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: dir * Math.max(200, el.clientWidth * 0.8),
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }
+
   if (!user) return null;
 
-  const own = groups.find((g) => g.user.id === user.id);
-  const others = groups.filter((g) => g.user.id !== user.id);
+  const own = ordered.find((g) => g.user.id === user.id);
+  const others = ordered.filter((g) => g.user.id !== user.id);
+  const indexOf = (id: string) => ordered.findIndex((g) => g.user.id === id);
   const unseenCount = others.filter((g) => g.hasUnseen).length;
 
   return (
@@ -71,15 +124,8 @@ export function StoriesTray({
         <button
           type="button"
           onClick={() => {
-            const first = others.findIndex((g) => g.hasUnseen);
-            if (first >= 0) {
-              setViewerIndex(
-                groups.findIndex((g) => g.user.id === others[first]!.user.id),
-              );
-            } else if (others[0]) {
-              setViewerIndex(
-                groups.findIndex((g) => g.user.id === others[0]!.user.id),
-              );
+            if (others[0]) {
+              setViewerIndex(indexOf(others[0].user.id));
             } else {
               setCreateOpen(true);
             }
@@ -93,19 +139,60 @@ export function StoriesTray({
         </button>
       </div>
 
-      <div className="relative z-[1] flex items-center gap-4 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="group/tray relative z-[1]">
+      {edges.left ? (
+        <button
+          type="button"
+          aria-label="Scroll stories left"
+          onClick={() => scrollTray(-1)}
+          className="z-tray-arrow left-0 hidden md:flex"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.4} aria-hidden>
+            <path d="m15 6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      ) : null}
+      {edges.right ? (
+        <button
+          type="button"
+          aria-label="Scroll stories right"
+          onClick={() => scrollTray(1)}
+          className="z-tray-arrow right-0 hidden md:flex"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.4} aria-hidden>
+            <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      ) : null}
+      <div
+        ref={scrollerRef}
+        role="list"
+        aria-label="Stories"
+        className="flex snap-x items-center gap-4 overflow-x-auto scroll-px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         <button
           type="button"
           onClick={() => {
             if (own?.items.length) {
-              setViewerIndex(groups.findIndex((g) => g.user.id === user.id));
+              setViewerIndex(indexOf(user.id));
             } else {
               setCreateOpen(true);
             }
           }}
-          className="group flex w-[74px] shrink-0 flex-col items-center gap-1.5 focus:outline-none"
+          role="listitem"
+          aria-label={own?.items.length ? "Your story" : "Add to your story"}
+          className="z-story-chip group flex w-[74px] shrink-0 snap-start flex-col items-center gap-1.5"
         >
-          <span className="relative rounded-full p-0.5 transition-transform duration-300 group-hover:scale-105">
+          <span
+            className={[
+              "relative rounded-full transition-transform duration-300 group-hover:scale-105",
+              own?.items.length
+                ? own.hasUnseen
+                  ? "z-aurora-ring"
+                  : "z-aurora-ring-seen"
+                : "p-0.5",
+            ].join(" ")}
+          >
             <span className="block overflow-hidden rounded-full bg-[var(--z-surface-soft)] p-0.5">
               <Avatar
                 src={user.avatarUrl}
@@ -136,7 +223,7 @@ export function StoriesTray({
           : null}
 
         {others.map((g) => {
-          const idx = groups.findIndex((x) => x.user.id === g.user.id);
+          const idx = indexOf(g.user.id);
           const isCf = g.items.some((i) => i.closeFriendsOnly);
           const ring = g.hasUnseen
             ? isCf
@@ -148,8 +235,10 @@ export function StoriesTray({
               key={g.user.id}
               type="button"
               onClick={() => setViewerIndex(idx)}
+              role="listitem"
+              aria-label={`${g.user.username}'s story${g.hasUnseen ? ", not seen yet" : ""}${isCf ? ", close friends" : ""}`}
               className={[
-                "group flex w-[74px] shrink-0 flex-col items-center gap-1.5 focus:outline-none",
+                "z-story-chip group flex w-[74px] shrink-0 snap-start flex-col items-center gap-1.5",
                 g.hasUnseen ? "" : "opacity-80 hover:opacity-100",
               ].join(" ")}
             >
@@ -180,6 +269,7 @@ export function StoriesTray({
           );
         })}
       </div>
+      </div>
 
       <NewStoryModal
         open={createOpen}
@@ -191,7 +281,7 @@ export function StoriesTray({
       />
       {viewerIndex !== null ? (
         <StoryViewer
-          groups={groups}
+          groups={ordered}
           startGroupIndex={viewerIndex}
           onClose={() => {
             setViewerIndex(null);

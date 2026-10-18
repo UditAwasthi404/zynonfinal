@@ -199,10 +199,47 @@ body {
 .ig-story-ring-seen,
 .one-story-ring-seen,
 .z-aurora-ring-seen {
-  background: var(--z-surface-soft);
-  padding: 2px;
+  background: color-mix(in srgb, var(--z-muted) 45%, transparent);
+  padding: 1.5px;
+  margin: 1px;
   border-radius: 9999px;
   box-shadow: none;
+}
+
+.z-story-chip {
+  border-radius: 14px;
+  outline: none;
+}
+.z-story-chip:focus-visible {
+  box-shadow: 0 0 0 2px var(--z-bg), 0 0 0 4px var(--z-text);
+}
+
+.z-tray-arrow {
+  position: absolute;
+  top: 26px;
+  z-index: 2;
+  height: 28px;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--z-surface);
+  color: var(--z-text);
+  border: 1px solid var(--z-border);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.14);
+  opacity: 0;
+  transition: opacity 160ms var(--z-ease-standard), transform 160ms var(--z-ease-standard);
+}
+.group\/tray:hover .z-tray-arrow,
+.z-tray-arrow:focus-visible {
+  opacity: 1;
+}
+.z-tray-arrow:hover {
+  transform: scale(1.06);
+}
+.z-tray-arrow:focus-visible {
+  outline: 2px solid var(--z-text);
+  outline-offset: 2px;
 }
 
 .ig-story-ring-inner,
