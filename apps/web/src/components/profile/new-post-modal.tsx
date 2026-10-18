@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ApiError } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { isVideoMedia } from "@/lib/media-kind";
 import type { MediaKind } from "@/lib/types";
 import { useUploadQueue } from "@/providers/upload-queue-provider";
@@ -42,10 +42,14 @@ export function NewPostModal({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
+  const [altText, setAltText] = useState("");
+  const [tagsInput, setTagsInput] = useState("");
+  const [draftBanner, setDraftBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [showUrl, setShowUrl] = useState(false);
   const { enqueuePost } = useUploadQueue();
+  const draftTimer = useRef<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -54,15 +58,39 @@ export function NewPostModal({
     setPreviewUrl(null);
     setImageUrl("");
     setCaption("");
+    setAltText("");
+    setTagsInput("");
+    setDraftBanner(null);
     setError(null);
     setDragging(false);
     setShowUrl(false);
+
+    void api
+      .getDraft()
+      .then((draft) => {
+        if (!draft) return;
+        const has =
+          (draft.caption && draft.caption.length) ||
+          (draft.altText && draft.altText.length) ||
+          draft.mediaUrls.length;
+        if (!has) return;
+        if (!window.confirm("You have a saved draft. Resume it?")) return;
+        setCaption(draft.caption ?? "");
+        setAltText(draft.altText ?? "");
+        if (draft.mediaUrls[0]) {
+          setMode("url");
+          setShowUrl(true);
+          setImageUrl(draft.mediaUrls[0]);
+          setPreviewUrl(draft.mediaUrls[0]);
+        }
+        setDraftBanner("Draft restored — edits autosave.");
+      })
+      .catch(() => undefined);
   }, [open]);
 
   useEffect(() => {
     const primary = files[0];
     if (!primary) {
-      setPreviewUrl(null);
       return;
     }
     const url = URL.createObjectURL(primary);
@@ -75,6 +103,33 @@ export function NewPostModal({
       URL.revokeObjectURL(url);
     };
   }, [files]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (draftTimer.current) window.clearTimeout(draftTimer.current);
+    draftTimer.current = window.setTimeout(() => {
+      const urls =
+        mode === "url" && imageUrl.trim() ? [imageUrl.trim()] : undefined;
+      if (
+        !caption.trim() &&
+        !altText.trim() &&
+        !(urls && urls.length) &&
+        !files.length
+      ) {
+        return;
+      }
+      void api
+        .upsertDraft({
+          caption: caption.trim() || null,
+          altText: altText.trim() || null,
+          ...(urls ? { mediaUrls: urls } : {}),
+        })
+        .catch(() => undefined);
+    }, 900);
+    return () => {
+      if (draftTimer.current) window.clearTimeout(draftTimer.current);
+    };
+  }, [open, caption, altText, imageUrl, mode, files.length]);
 
   function pickFiles(list: FileList | File[] | null) {
     setError(null);
@@ -128,11 +183,17 @@ export function NewPostModal({
         }
         // Hand blob to the upload queue; effect cleanup must not revoke it
         transferredBlobs.current.add(previewUrl);
+        const taggedUsernames = tagsInput
+          .split(/[\s,]+/)
+          .map((t) => t.replace(/^@/, "").trim())
+          .filter(Boolean);
         enqueuePost({
           file: files[0],
           files,
           previewUrl,
           caption,
+          altText,
+          taggedUsernames,
         });
         setFiles([]);
         setPreviewUrl(null);
@@ -140,10 +201,16 @@ export function NewPostModal({
       } else {
         const finalUrl = imageUrl.trim();
         if (!finalUrl) throw new ApiError("Enter a media URL", 400);
+        const taggedUsernames = tagsInput
+          .split(/[\s,]+/)
+          .map((t) => t.replace(/^@/, "").trim())
+          .filter(Boolean);
         enqueuePost({
           imageUrl: finalUrl,
           previewUrl: finalUrl,
           caption,
+          altText,
+          taggedUsernames,
         });
       }
       onQueued?.();
@@ -344,13 +411,38 @@ export function NewPostModal({
             </p>
 
             <div className="mt-6 flex-1 space-y-5">
-              <Field label="Caption" hint={`${caption.length}/2200`}>
+              {draftBanner ? (
+                <p className="text-xs font-medium text-[var(--z-accent)]">
+                  {draftBanner}
+                </p>
+              ) : null}
+              <Field label="Caption" hint={`${caption.length}/2200 · use #tags`}>
                 <Textarea
                   value={caption}
                   onChange={(e) => setCaption(e.target.value)}
                   maxLength={2200}
                   placeholder="What’s this about?"
-                  className="min-h-[140px] resize-none"
+                  className="min-h-[100px] resize-none"
+                  disabled={pending}
+                />
+              </Field>
+              <Field
+                label="Alt text"
+                hint="Describe the image for accessibility"
+              >
+                <Input
+                  value={altText}
+                  onChange={(e) => setAltText(e.target.value)}
+                  maxLength={1000}
+                  placeholder="Optional but recommended"
+                  disabled={pending}
+                />
+              </Field>
+              <Field label="Tag people" hint="Usernames, comma or space separated">
+                <Input
+                  value={tagsInput}
+                  onChange={(e) => setTagsInput(e.target.value)}
+                  placeholder="@friend another_user"
                   disabled={pending}
                 />
               </Field>

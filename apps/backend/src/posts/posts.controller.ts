@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseGuards,
@@ -18,10 +19,18 @@ import {
   type AuthUser,
 } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import {
+  CreateCollectionDto,
+  MoveSavedDto,
+  RenameCollectionDto,
+  SavePostDto,
+} from './dto/collection.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { CreatePostDto } from './dto/create-post.dto';
 import { FeedQueryDto } from './dto/feed-query.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
+import { UpsertDraftDto } from './dto/upsert-draft.dto';
+import { PostsLibraryService } from './posts-library.service';
 import { PostsService } from './posts.service';
 import { PostsUploadService } from './posts-upload.service';
 
@@ -31,6 +40,7 @@ export class PostsController {
   constructor(
     private readonly postsService: PostsService,
     private readonly postsUploadService: PostsUploadService,
+    private readonly library: PostsLibraryService,
   ) {}
 
   @Get('posts/feed')
@@ -62,13 +72,68 @@ export class PostsController {
   }
 
   @Get('posts/saved')
-  saved(@CurrentUser() user: AuthUser) {
-    return this.postsService.listSaved(user.id);
+  saved(
+    @CurrentUser() user: AuthUser,
+    @Query('collectionId') collectionId?: string,
+  ) {
+    return this.postsService.listSaved(user.id, {
+      collectionId:
+        collectionId === undefined
+          ? undefined
+          : collectionId === '' || collectionId === 'all'
+            ? null
+            : collectionId,
+    });
   }
 
   @Get('posts/archived')
   archived(@CurrentUser() user: AuthUser) {
     return this.postsService.listArchived(user.id);
+  }
+
+  @Get('posts/draft')
+  getDraft(@CurrentUser() user: AuthUser) {
+    return this.library.getDraft(user.id);
+  }
+
+  @Put('posts/draft')
+  upsertDraft(@CurrentUser() user: AuthUser, @Body() dto: UpsertDraftDto) {
+    return this.library.upsertDraft(user.id, dto);
+  }
+
+  @Delete('posts/draft')
+  clearDraft(@CurrentUser() user: AuthUser) {
+    return this.library.clearDraft(user.id);
+  }
+
+  @Get('posts/collections')
+  listCollections(@CurrentUser() user: AuthUser) {
+    return this.library.listCollections(user.id);
+  }
+
+  @Post('posts/collections')
+  createCollection(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateCollectionDto,
+  ) {
+    return this.library.createCollection(user.id, dto);
+  }
+
+  @Patch('posts/collections/:collectionId')
+  renameCollection(
+    @CurrentUser() user: AuthUser,
+    @Param('collectionId') collectionId: string,
+    @Body() dto: RenameCollectionDto,
+  ) {
+    return this.library.renameCollection(user.id, collectionId, dto);
+  }
+
+  @Delete('posts/collections/:collectionId')
+  deleteCollection(
+    @CurrentUser() user: AuthUser,
+    @Param('collectionId') collectionId: string,
+  ) {
+    return this.library.deleteCollection(user.id, collectionId);
   }
 
   @Post('posts/upload')
@@ -91,8 +156,21 @@ export class PostsController {
   }
 
   @Post('posts/:postId/save')
-  save(@CurrentUser() user: AuthUser, @Param('postId') postId: string) {
-    return this.postsService.savePost(user.id, postId);
+  save(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+    @Body() dto: SavePostDto,
+  ) {
+    return this.postsService.savePost(user.id, postId, dto.collectionId);
+  }
+
+  @Patch('posts/:postId/save')
+  moveSaved(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+    @Body() dto: MoveSavedDto,
+  ) {
+    return this.postsService.moveSavedPost(user.id, postId, dto.collectionId);
   }
 
   @Delete('posts/:postId/save')

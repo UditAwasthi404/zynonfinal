@@ -337,6 +337,23 @@ export function FeedPostCard({
           </button>
         ) : null}
 
+        {post.taggedUsers && post.taggedUsers.length > 0 ? (
+          <p className="mt-1.5 px-1 text-xs text-[var(--z-muted)]">
+            with{" "}
+            {post.taggedUsers.map((u, i) => (
+              <span key={u.id}>
+                {i > 0 ? ", " : null}
+                <Link
+                  href={`/${u.username}`}
+                  className="font-semibold text-[var(--z-text)] hover:underline"
+                >
+                  {u.username}
+                </Link>
+              </span>
+            ))}
+          </p>
+        ) : null}
+
         {post.caption ? (
           <p className="mt-1.5 px-1 text-sm leading-relaxed">
             {author ? (

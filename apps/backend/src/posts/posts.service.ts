@@ -11,12 +11,17 @@ import {
   UserStatus,
 } from '@prisma/client';
 import { MemoryCacheService } from '../common/cache/memory-cache.service';
+import {
+  passesAudience,
+  type AudienceOption as PrivacyAudience,
+} from '../common/privacy/privacy-policy';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateCommentDto } from './dto/create-comment.dto';
 import type { CreatePostDto } from './dto/create-post.dto';
 import type { UpdatePostDto } from './dto/update-post.dto';
 import { extractHashtagNames } from './hashtags';
+import { PostsLibraryService } from './posts-library.service';
 
 const authorSelect = {
   id: true,
@@ -77,6 +82,7 @@ export class PostsService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly cache: MemoryCacheService,
+    private readonly library: PostsLibraryService,
   ) {}
 
   async create(userId: string, dto: CreatePostDto) {
@@ -131,6 +137,10 @@ export class PostsService {
       },
     });
     await this.syncHashtags(post.id, caption);
+    if (dto.taggedUsernames !== undefined) {
+      await this.syncUserTags(userId, post.id, dto.taggedUsernames);
+    }
+    await this.library.clearDraft(userId);
     this.cache.invalidate(`explore:`);
     const [enriched] = await this.enrichPosts(userId, [post]);
     return enriched;
@@ -175,6 +185,9 @@ export class PostsService {
     });
     if (dto.caption !== undefined) {
       await this.syncHashtags(post.id, post.caption);
+    }
+    if (dto.taggedUsernames !== undefined) {
+      await this.syncUserTags(userId, post.id, dto.taggedUsernames);
     }
     this.cache.invalidate(`explore:`);
     const [enriched] = await this.enrichPosts(userId, [post]);
@@ -448,11 +461,17 @@ export class PostsService {
     return this.enrichPosts(userId, rows);
   }
 
-  async listSaved(userId: string) {
+  async listSaved(
+    userId: string,
+    opts?: { collectionId?: string | null },
+  ) {
     const rows = await this.prisma.savedPost.findMany({
       where: {
         userId,
         post: { archivedAt: null },
+        ...(opts?.collectionId !== undefined
+          ? { collectionId: opts.collectionId }
+          : {}),
       },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -462,6 +481,7 @@ export class PostsService {
             imageUrl: true,
             mediaType: true,
             caption: true,
+            altText: true,
             createdAt: true,
             userId: true,
             archivedAt: true,
@@ -472,7 +492,6 @@ export class PostsService {
     });
 
     const posts = rows.map((r) => r.post);
-    // Filter posts the viewer can still see
     const visible: typeof posts = [];
     for (const p of posts) {
       try {
@@ -485,14 +504,47 @@ export class PostsService {
     return this.enrichPosts(userId, visible);
   }
 
-  async savePost(userId: string, postId: string) {
+  async savePost(
+    userId: string,
+    postId: string,
+    collectionId?: string | null,
+  ) {
     await this.requireVisiblePost(userId, postId);
+    const resolved =
+      collectionId === undefined
+        ? undefined
+        : await this.library.resolveCollectionId(userId, collectionId);
     await this.prisma.savedPost.upsert({
       where: { userId_postId: { userId, postId } },
-      create: { userId, postId },
-      update: {},
+      create: {
+        userId,
+        postId,
+        collectionId: resolved ?? null,
+      },
+      update:
+        resolved !== undefined ? { collectionId: resolved } : {},
     });
-    return { saved: true as const };
+    return { saved: true as const, collectionId: resolved ?? null };
+  }
+
+  async moveSavedPost(
+    userId: string,
+    postId: string,
+    collectionId?: string | null,
+  ) {
+    const existing = await this.prisma.savedPost.findUnique({
+      where: { userId_postId: { userId, postId } },
+    });
+    if (!existing) throw new NotFoundException('Saved post not found');
+    const resolved = await this.library.resolveCollectionId(
+      userId,
+      collectionId ?? null,
+    );
+    await this.prisma.savedPost.update({
+      where: { userId_postId: { userId, postId } },
+      data: { collectionId: resolved },
+    });
+    return { saved: true as const, collectionId: resolved };
   }
 
   async unsavePost(userId: string, postId: string) {
@@ -867,6 +919,93 @@ export class PostsService {
     }
   }
 
+  /** Tag people in a post; honors each tagged user’s allowTagsFrom. */
+  private async syncUserTags(
+    authorId: string,
+    postId: string,
+    usernames: string[],
+  ) {
+    const unique = [
+      ...new Set(
+        usernames
+          .map((u) => u.trim().replace(/^@/, '').toLowerCase())
+          .filter(Boolean),
+      ),
+    ].slice(0, 20);
+
+    await this.prisma.postUserTag.deleteMany({ where: { postId } });
+    if (!unique.length) return;
+
+    const users = await this.prisma.user.findMany({
+      where: {
+        username: { in: unique },
+        status: UserStatus.ACTIVE,
+      },
+      select: {
+        id: true,
+        username: true,
+        isPrivate: true,
+        settings: { select: { allowTagsFrom: true } },
+      },
+    });
+
+    for (const target of users) {
+      if (target.id === authorId) continue;
+
+      const blocked = await this.prisma.block.findFirst({
+        where: {
+          OR: [
+            { blockerId: authorId, blockedId: target.id },
+            { blockerId: target.id, blockedId: authorId },
+          ],
+        },
+      });
+      if (blocked) continue;
+
+      const [authorFollowsTarget, targetFollowsAuthor] = await Promise.all([
+        this.prisma.follow.findUnique({
+          where: {
+            followerId_followingId: {
+              followerId: authorId,
+              followingId: target.id,
+            },
+          },
+        }),
+        this.prisma.follow.findUnique({
+          where: {
+            followerId_followingId: {
+              followerId: target.id,
+              followingId: authorId,
+            },
+          },
+        }),
+      ]);
+
+      const audience = (target.settings?.allowTagsFrom ??
+        AudienceOption.EVERYONE) as PrivacyAudience;
+      const allowed = passesAudience(
+        {
+          viewerId: authorId,
+          authorId: target.id,
+          isBlocked: false,
+          viewerFollowsAuthor: Boolean(authorFollowsTarget),
+          authorFollowsViewer: Boolean(targetFollowsAuthor),
+          authorIsPrivate: target.isPrivate,
+          isCloseFriend: false,
+          isRestricted: false,
+          mutePosts: false,
+          muteStories: false,
+        },
+        audience,
+      );
+      if (!allowed) continue;
+
+      await this.prisma.postUserTag.create({
+        data: { postId, userId: target.id },
+      });
+    }
+  }
+
   private async enrichPosts(
     viewerId: string,
     posts: PostRow[],
@@ -886,38 +1025,52 @@ export class PostsService {
       favoriteIds = new Set(favs.map((f) => f.friendId));
     }
 
-    const [likeCounts, commentCounts, likedRows, savedRows, settings, tagLinks] =
-      await Promise.all([
-        this.prisma.like.groupBy({
-          by: ['postId'],
-          where: { postId: { in: postIds } },
-          _count: { _all: true },
-        }),
-        this.prisma.comment.groupBy({
-          by: ['postId'],
-          where: { postId: { in: postIds } },
-          _count: { _all: true },
-        }),
-        this.prisma.like.findMany({
-          where: { userId: viewerId, postId: { in: postIds } },
-          select: { postId: true },
-        }),
-        this.prisma.savedPost.findMany({
-          where: { userId: viewerId, postId: { in: postIds } },
-          select: { postId: true },
-        }),
-        this.prisma.userSettings.findMany({
-          where: { userId: { in: authorIds } },
-          select: { userId: true, hideLikeAndViewCounts: true },
-        }),
-        this.prisma.postHashtag.findMany({
-          where: { postId: { in: postIds } },
-          select: {
-            postId: true,
-            hashtag: { select: { name: true } },
-          },
-        }),
-      ]);
+    const [
+      likeCounts,
+      commentCounts,
+      likedRows,
+      savedRows,
+      settings,
+      tagLinks,
+      userTagRows,
+    ] = await Promise.all([
+      this.prisma.like.groupBy({
+        by: ['postId'],
+        where: { postId: { in: postIds } },
+        _count: { _all: true },
+      }),
+      this.prisma.comment.groupBy({
+        by: ['postId'],
+        where: { postId: { in: postIds } },
+        _count: { _all: true },
+      }),
+      this.prisma.like.findMany({
+        where: { userId: viewerId, postId: { in: postIds } },
+        select: { postId: true },
+      }),
+      this.prisma.savedPost.findMany({
+        where: { userId: viewerId, postId: { in: postIds } },
+        select: { postId: true },
+      }),
+      this.prisma.userSettings.findMany({
+        where: { userId: { in: authorIds } },
+        select: { userId: true, hideLikeAndViewCounts: true },
+      }),
+      this.prisma.postHashtag.findMany({
+        where: { postId: { in: postIds } },
+        select: {
+          postId: true,
+          hashtag: { select: { name: true } },
+        },
+      }),
+      this.prisma.postUserTag.findMany({
+        where: { postId: { in: postIds } },
+        select: {
+          postId: true,
+          user: { select: authorSelect },
+        },
+      }),
+    ]);
 
     const likesMap = new Map(
       likeCounts.map((r) => [r.postId, r._count._all]),
@@ -935,6 +1088,12 @@ export class PostsService {
       const list = tagsByPost.get(link.postId) ?? [];
       list.push(link.hashtag.name);
       tagsByPost.set(link.postId, list);
+    }
+    const peopleByPost = new Map<string, Author[]>();
+    for (const row of userTagRows) {
+      const list = peopleByPost.get(row.postId) ?? [];
+      list.push(row.user);
+      peopleByPost.set(row.postId, list);
     }
 
     const mediaRows = await this.prisma.postMedia.findMany({
@@ -981,6 +1140,7 @@ export class PostsService {
         caption: p.caption,
         altText: p.altText ?? null,
         hashtags: tagsByPost.get(p.id) ?? [],
+        taggedUsers: peopleByPost.get(p.id) ?? [],
         createdAt: p.createdAt,
         author: p.user,
         likesCount: hideCounts ? undefined : (likesMap.get(p.id) ?? 0),

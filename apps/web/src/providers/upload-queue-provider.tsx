@@ -21,6 +21,8 @@ export type UploadJob = {
   status: "queued" | "uploading" | "publishing" | "done" | "error";
   previewUrl: string;
   caption: string;
+  altText?: string;
+  taggedUsernames?: string[];
   mode: "file" | "url";
   file?: File;
   /** Carousel uploads (Z1). When set, all files are uploaded then published together. */
@@ -40,6 +42,8 @@ type UploadQueueContextValue = {
     files?: File[];
     imageUrl?: string;
     caption?: string;
+    altText?: string;
+    taggedUsernames?: string[];
     previewUrl: string;
   }) => string;
   dismissJob: (id: string) => void;
@@ -108,8 +112,13 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             mediaUrls,
             mediaType,
             caption: next.caption.trim() || undefined,
+            altText: next.altText?.trim() || undefined,
+            taggedUsernames: next.taggedUsernames?.length
+              ? next.taggedUsernames
+              : undefined,
           });
 
+          void api.clearDraft().catch(() => undefined);
           cacheInvalidate("feed:");
           cacheInvalidate("explore:");
           cacheInvalidate("profile-posts:");
@@ -154,6 +163,8 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       files?: File[];
       imageUrl?: string;
       caption?: string;
+      altText?: string;
+      taggedUsernames?: string[];
       previewUrl: string;
     }) => {
       const id =
@@ -172,6 +183,8 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         status: "queued",
         previewUrl: input.previewUrl,
         caption: input.caption?.trim() ?? "",
+        altText: input.altText?.trim() || undefined,
+        taggedUsernames: input.taggedUsernames,
         mode: files?.length || input.file ? "file" : "url",
         file: primary,
         files,

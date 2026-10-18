@@ -11,6 +11,8 @@ import {
   ValidateIf,
 } from 'class-validator';
 
+// tagged usernames validated as plain strings (lowercase applied in service)
+
 const MEDIA_URL =
   /^(https?:\/\/\S+|\/uploads\/\S+)$/i;
 
@@ -55,4 +57,12 @@ export class CreatePostDto {
   @IsString()
   @MaxLength(1000)
   altText?: string;
+
+  /** Usernames to tag in this post (max 20). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  taggedUsernames?: string[];
 }

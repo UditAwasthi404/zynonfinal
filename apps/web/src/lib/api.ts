@@ -17,11 +17,13 @@ import type {
   LoginResult,
   MessageType,
   NotificationsPage,
+  PostDraft,
   PostItem,
   PostLikersPage,
   ProfileListUser,
   PublicProfile,
   SafeUser,
+  SaveCollection,
   SessionDeviceView,
   StoryItem,
   StoryPeoplePage,
@@ -420,18 +422,26 @@ export const api = {
     return request<FeedPage>(`/posts/explore${q ? `?${q}` : ""}`);
   },
 
-  listSavedPosts() {
-    return request<PostItem[]>("/posts/saved");
+  listSavedPosts(opts?: { collectionId?: string | null }) {
+    const params = new URLSearchParams();
+    if (opts?.collectionId === null) params.set("collectionId", "all");
+    else if (opts?.collectionId) params.set("collectionId", opts.collectionId);
+    const q = params.toString();
+    return request<PostItem[]>(`/posts/saved${q ? `?${q}` : ""}`);
   },
 
   listArchivedPosts() {
     return request<PostItem[]>("/posts/archived");
   },
 
-  savePost(postId: string) {
-    return request<{ saved: true }>(
+  savePost(postId: string, collectionId?: string | null) {
+    return request<{ saved: true; collectionId: string | null }>(
       `/posts/${encodeURIComponent(postId)}/save`,
-      { method: "POST" },
+      {
+        method: "POST",
+        body:
+          collectionId === undefined ? {} : { collectionId },
+      },
     );
   },
 
@@ -472,6 +482,7 @@ export const api = {
     mediaType?: "IMAGE" | "VIDEO";
     caption?: string;
     altText?: string;
+    taggedUsernames?: string[];
   }) {
     return request<PostItem>("/posts", {
       method: "POST",
@@ -481,12 +492,70 @@ export const api = {
 
   updatePost(
     postId: string,
-    input: { caption?: string; altText?: string | null },
+    input: {
+      caption?: string;
+      altText?: string | null;
+      taggedUsernames?: string[];
+    },
   ) {
     return request<PostItem>(`/posts/${encodeURIComponent(postId)}`, {
       method: "PATCH",
       body: input,
     });
+  },
+
+  getDraft() {
+    return request<PostDraft | null>("/posts/draft");
+  },
+
+  upsertDraft(input: {
+    caption?: string | null;
+    altText?: string | null;
+    mediaUrls?: string[];
+  }) {
+    return request<PostDraft | null>("/posts/draft", {
+      method: "PUT",
+      body: input,
+    });
+  },
+
+  clearDraft() {
+    return request<{ cleared: true }>("/posts/draft", { method: "DELETE" });
+  },
+
+  listCollections() {
+    return request<{
+      collections: SaveCollection[];
+      uncategorizedCount: number;
+    }>("/posts/collections");
+  },
+
+  createCollection(name: string) {
+    return request<SaveCollection>("/posts/collections", {
+      method: "POST",
+      body: { name },
+    });
+  },
+
+  renameCollection(id: string, name: string) {
+    return request<SaveCollection>(
+      `/posts/collections/${encodeURIComponent(id)}`,
+      { method: "PATCH", body: { name } },
+    );
+  },
+
+  deleteCollection(id: string) {
+    return request<{ deleted: true }>(
+      `/posts/collections/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  moveSavedPost(postId: string, collectionId: string | null) {
+    return request<{ saved: true; collectionId: string | null }>(
+      `/posts/${encodeURIComponent(postId)}/save`,
+      { method: "PATCH", body: { collectionId } },
+    );
   },
 
   postsByTag(name: string, opts?: { cursor?: string; limit?: number }) {

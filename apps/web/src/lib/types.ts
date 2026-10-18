@@ -150,6 +150,7 @@ export type PostItem = {
   caption: string | null;
   altText?: string | null;
   hashtags?: string[];
+  taggedUsers?: PostAuthor[];
   createdAt: string;
   author?: PostAuthor;
   likesCount?: number;
@@ -160,6 +161,21 @@ export type PostItem = {
   isOwn?: boolean;
   /** Author is on viewer’s Favorites list */
   fromFavorite?: boolean;
+};
+
+export type PostDraft = {
+  caption: string | null;
+  altText: string | null;
+  mediaUrls: string[];
+  updatedAt: string;
+  createdAt: string;
+};
+
+export type SaveCollection = {
+  id: string;
+  name: string;
+  postsCount: number;
+  createdAt: string;
 };
 
 export type FeedPage = {

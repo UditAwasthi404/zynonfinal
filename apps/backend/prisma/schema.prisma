@@ -168,6 +168,9 @@ model User {
   likes                Like[]
   comments             Comment[]
   savedPosts           SavedPost[]
+  saveCollections      SaveCollection[]
+  postDraft            PostDraft?
+  taggedInPosts        PostUserTag[] @relation("TaggedInPosts")
   following            Follow[] @relation("UserFollowing")
   followers            Follow[] @relation("UserFollowers")
   settings             UserSettings?
@@ -349,12 +352,37 @@ model Post {
   shares     Message[] @relation("SharedPost")
   media      PostMedia[]
   hashtags   PostHashtag[]
+  userTags   PostUserTag[]
 
   @@index([userId, createdAt])
   /// Matches profile/list ordering: author + createdAt desc + id tie-break
   @@index([userId, createdAt, id])
   @@index([archivedAt, createdAt])
   @@index([mediaType, createdAt])
+}
+
+/// People tagged in a post (Z1). Visibility gated by tagged user’s allowTagsFrom.
+model PostUserTag {
+  postId    String
+  userId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation("TaggedInPosts", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([postId, userId])
+  @@index([userId])
+}
+
+/// One in-progress compose draft per user (Z1).
+model PostDraft {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  caption   String?
+  altText   String?
+  /// JSON string[] of uploaded / URL media
+  mediaUrls Json     @default("[]")
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
 }
 
 model Hashtag {
@@ -392,17 +420,34 @@ model PostMedia {
   @@index([postId])
 }
 
-model SavedPost {
-  id        String   @id @default(cuid())
+model SaveCollection {
+  id        String      @id @default(cuid())
   userId    String
-  postId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  posts     SavedPost[]
+
+  @@unique([userId, name])
+  @@index([userId, createdAt])
+}
+
+model SavedPost {
+  id           String          @id @default(cuid())
+  userId       String
+  postId       String
+  /// Null = All / uncategorized
+  collectionId String?
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post         Post            @relation(fields: [postId], references: [id], onDelete: Cascade)
+  collection   SaveCollection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  createdAt    DateTime        @default(now())
 
   @@unique([userId, postId])
   @@index([userId, createdAt])
   @@index([postId])
+  @@index([collectionId])
 }
 
 model Like {
