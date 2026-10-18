@@ -1031,14 +1031,15 @@ export class MessagesService {
         streakDay?: string;
       } = { lastMessageAt: created.createdAt };
 
-      if (
-        convMeta.kind === ConversationKind.DIRECT &&
-        convMeta.status === ConversationStatus.ACCEPTED
-      ) {
-        Object.assign(
-          updateData,
-          streakUpdateOnSend(convMeta, userId, created.createdAt),
-        );
+      if (convMeta.kind === ConversationKind.DIRECT) {
+        const streak = streakUpdateOnSend(convMeta, userId, created.createdAt);
+        // Each side's day is always recorded (so a request opener's message
+        // counts once accepted); the streak itself only grows when accepted.
+        if (convMeta.status !== ConversationStatus.ACCEPTED) {
+          delete streak.streakCount;
+          delete streak.streakDay;
+        }
+        Object.assign(updateData, streak);
       }
 
       if (convMeta.kind === ConversationKind.DIRECT) {
