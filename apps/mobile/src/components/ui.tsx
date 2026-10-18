@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { colors, hit, radius, space, type } from "@/lib/theme";
-import { mediaUrl } from "@/lib/config";
+import { cld } from "@/lib/config";
 
 export function Screen({
   children,
@@ -109,7 +109,8 @@ export function Avatar({
   if (uri) {
     return (
       <Image
-        source={{ uri: mediaUrl(uri) }}
+        source={{ uri: cld(uri, { w: size * 3 }) }}
+        recyclingKey={uri}
         style={{
           width: size,
           height: size,

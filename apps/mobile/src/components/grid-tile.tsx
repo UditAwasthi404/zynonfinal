@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { isVideoMedia, mediaUrl } from "@/lib/config";
+import { cld, isVideoMedia, mediaUrl } from "@/lib/config";
 import { colors } from "@/lib/theme";
 
 /** Cloudinary video → first-frame JPG (expo-image can't decode MP4). */
@@ -11,7 +11,7 @@ export function videoPosterUrl(url: string): string | null {
     return null;
   }
   return abs
-    .replace("/video/upload/", "/video/upload/so_0,w_400,c_limit/")
+    .replace("/video/upload/", "/video/upload/so_0,f_auto,q_auto,w_400,c_limit/")
     .replace(/\.(mp4|mov|webm|m4v)(\?.*)?$/i, ".jpg");
 }
 
@@ -26,7 +26,7 @@ export function GridTile({
   size: number;
 }) {
   const video = isVideoMedia(mediaType ?? undefined, url);
-  const uri = video ? videoPosterUrl(url) : mediaUrl(url);
+  const uri = video ? videoPosterUrl(url) : cld(url, { w: 400 });
   return (
     <View style={[styles.tile, { width: size, height: size }]}>
       {uri ? (

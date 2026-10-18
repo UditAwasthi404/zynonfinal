@@ -38,3 +38,16 @@ export function isVideoMedia(
     /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url)
   );
 }
+
+/**
+ * Cloudinary delivery transform (f_auto,q_auto,c_limit,w_N) inserted after
+ * `/upload/`. Non-Cloudinary or already-transformed URLs pass through.
+ */
+export function cld(path: string | null | undefined, opts: { w?: number } = {}) {
+  const raw = mediaUrl(path);
+  if (!raw.includes("res.cloudinary.com") || !raw.includes("/upload/")) return raw;
+  if (/\/upload\/(?:[^/]+,)*[cfqaw]_[^/]+\//.test(raw)) return raw;
+  const parts = ["f_auto", "q_auto", "c_limit"];
+  if (opts.w) parts.push(`w_${Math.round(opts.w)}`);
+  return raw.replace("/upload/", `/upload/${parts.join(",")}/`);
+}

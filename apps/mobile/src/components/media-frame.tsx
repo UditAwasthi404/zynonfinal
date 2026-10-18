@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { isVideoMedia, mediaUrl } from "@/lib/config";
+import { cld, isVideoMedia, mediaUrl } from "@/lib/config";
 import { colors } from "@/lib/theme";
 
 type Props = {
@@ -39,8 +39,10 @@ export function MediaFrame({
   style,
   children,
 }: Props) {
-  const uri = mediaUrl(url ?? "");
-  const isVideo = Boolean(uri) && isVideoMedia(mediaType ?? undefined, url ?? "");
+  const raw = mediaUrl(url ?? "");
+  const isVideo = Boolean(raw) && isVideoMedia(mediaType ?? undefined, url ?? "");
+  // Images: device-sized Cloudinary rendition instead of the original.
+  const uri = isVideo ? raw : cld(raw, { w: 1080 });
 
   return (
     <View
