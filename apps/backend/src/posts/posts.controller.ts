@@ -362,6 +362,14 @@ export class PostsController {
     return this.postsService.listByUsername(username, user.id);
   }
 
+  @Get('profiles/:username/tagged')
+  listTaggedByUsername(
+    @Param('username') username: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.postsService.listTaggedByUsername(username, user.id);
+  }
+
   @Delete('posts/:postId')
   remove(@CurrentUser() user: AuthUser, @Param('postId') postId: string) {
     return this.postsService.remove(user.id, postId);

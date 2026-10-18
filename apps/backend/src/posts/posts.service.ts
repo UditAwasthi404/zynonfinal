@@ -609,6 +609,94 @@ export class PostsService {
     };
   }
 
+  /**
+   * Posts a user is tagged in (profile "Tagged" tab). Same profile access
+   * rules as the grid, and each post must also be visible to the viewer:
+   * no blocked authors, and private authors only if followed (or own).
+   */
+  async listTaggedByUsername(username: string, viewerId: string) {
+    const user = await this.assertProfileViewable(username, viewerId);
+    const [following, blocks] = await Promise.all([
+      this.prisma.follow.findMany({
+        where: { followerId: viewerId },
+        select: { followingId: true },
+      }),
+      this.prisma.block.findMany({
+        where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
+        select: { blockerId: true, blockedId: true },
+      }),
+    ]);
+    const followingIds = following.map((f) => f.followingId);
+    const blockedIds = blocks.map((b) =>
+      b.blockerId === viewerId ? b.blockedId : b.blockerId,
+    );
+    const rows = await this.prisma.post.findMany({
+      where: {
+        userTags: { some: { userId: user.id } },
+        archivedAt: null,
+        scheduledAt: null,
+        userId: { notIn: blockedIds },
+        user: {
+          status: UserStatus.ACTIVE,
+          OR: [
+            { isPrivate: false },
+            { id: { in: [...followingIds, viewerId] } },
+          ],
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 60,
+      select: {
+        id: true,
+        imageUrl: true,
+        mediaType: true,
+        aspectRatio: true,
+        caption: true,
+        altText: true,
+        location: true,
+        createdAt: true,
+        userId: true,
+        archivedAt: true,
+        isReel: true,
+        pinnedAt: true,
+        user: { select: authorSelect },
+      },
+    });
+    return this.enrichPosts(viewerId, rows);
+  }
+
+  /** Shared profile gate: exists, active, not blocked, private ⇒ followed. */
+  private async assertProfileViewable(username: string, viewerId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { username: username.toLowerCase() },
+    });
+    if (!user || user.status !== UserStatus.ACTIVE) {
+      throw new NotFoundException('User not found');
+    }
+    const blocked = await this.prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: viewerId, blockedId: user.id },
+          { blockerId: user.id, blockedId: viewerId },
+        ],
+      },
+    });
+    if (blocked) throw new NotFoundException('User not found');
+    if (user.isPrivate && viewerId !== user.id) {
+      const follow = await this.prisma.follow.findUnique({
+        where: {
+          followerId_followingId: { followerId: viewerId, followingId: user.id },
+        },
+      });
+      if (!follow) {
+        throw new ForbiddenException(
+          'This account is private. Follow to see their posts.',
+        );
+      }
+    }
+    return user;
+  }
+
   async listByUsername(username: string, viewerId: string) {
     const user = await this.prisma.user.findUnique({
       where: { username: username.toLowerCase() },
