@@ -23,7 +23,7 @@ async function ResetPasswordContent({
             Pick a new password to get back into your account.
           </p>
         </div>
-        <p className="text-[12px] font-medium tracking-[0.08em] text-white/40 uppercase">
+        <p className="text-[12px] font-medium tracking-[0.08em] text-white/65 uppercase">
           Zynon
         </p>
       </section>

@@ -88,7 +88,7 @@ export function MediaDropzone({
       />
       {children ?? (
         <>
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--z-create-grad)] text-white shadow-lg">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--z-accent)] text-[var(--z-ink-fg)]">
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" d="M12 16V4m0 0 4 4m-4-4-4 4M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5" />
             </svg>

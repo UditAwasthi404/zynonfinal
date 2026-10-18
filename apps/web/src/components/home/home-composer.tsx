@@ -27,7 +27,7 @@ export function HomeComposer({
         <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--z-muted)]">
           Share something, @{username}…
         </span>
-        <span className="rounded-full bg-[var(--z-create-grad)] px-3.5 py-1.5 text-[12px] font-bold text-white shadow-md">
+        <span className="rounded-full bg-[var(--z-accent)] px-3.5 py-1.5 text-[12px] font-bold text-[var(--z-ink-fg)]">
           Create
         </span>
       </button>

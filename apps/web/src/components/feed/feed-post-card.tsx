@@ -228,7 +228,7 @@ export function FeedPostCard({
                 {showSuggested ? (
                   <button
                     type="button"
-                    className="ml-1 rounded-full bg-[var(--z-surface-soft)] px-2.5 py-0.5 text-[11px] font-bold hover:bg-[var(--z-create-grad)] hover:text-white"
+                    className="ml-1 rounded-full bg-[var(--z-surface-soft)] px-2.5 py-0.5 text-[11px] font-bold hover:bg-[var(--z-accent)] hover:text-[var(--z-ink-fg)]"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -310,8 +310,8 @@ export function FeedPostCard({
                   key={i}
                   className={
                     i === slide
-                      ? "h-2 w-2 rounded-full bg-[var(--z-like)] shadow-[0_0_8px_#ff4f73]"
-                      : "h-1.5 w-1.5 rounded-full bg-white/40"
+                      ? "h-2 w-2 rounded-full bg-white shadow-[0_0_4px_rgba(0,0,0,0.5)]"
+                      : "h-1.5 w-1.5 rounded-full bg-white/55 shadow-[0_0_4px_rgba(0,0,0,0.4)]"
                   }
                 />
               ))}

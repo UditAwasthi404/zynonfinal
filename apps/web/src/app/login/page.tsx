@@ -15,7 +15,7 @@ export default function LoginPage() {
             Enhance your connections and expand your network.
           </p>
         </div>
-        <p className="text-[12px] font-medium tracking-[0.08em] text-white/40 uppercase">
+        <p className="text-[12px] font-medium tracking-[0.08em] text-white/65 uppercase">
           Zynon · Feed · Messages · People
         </p>
       </section>

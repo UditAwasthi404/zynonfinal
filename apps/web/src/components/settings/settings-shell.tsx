@@ -63,7 +63,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
                     <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--z-muted)]">
                       {group.title}
                     </p>
-                    <p className="mt-0.5 text-[11px] leading-snug text-[var(--z-muted)]/80">
+                    <p className="mt-0.5 text-[11px] leading-snug text-[var(--z-muted)]">
                       {group.description}
                     </p>
                   </div>

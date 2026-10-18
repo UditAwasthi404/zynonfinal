@@ -13,7 +13,7 @@ html[data-theme="light"] {
   --z-surface-soft: #f4f4f4;
   --z-surface-high: #e8e8e8;
   --z-text: #0a0a0a;
-  --z-muted: #737373;
+  --z-muted: #6b6b6b;
   --z-border: rgba(0, 0, 0, 0.1);
   --z-border-strong: rgba(0, 0, 0, 0.2);
   --z-hover: rgba(0, 0, 0, 0.045);

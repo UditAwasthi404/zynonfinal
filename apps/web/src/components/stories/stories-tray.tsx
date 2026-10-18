@@ -201,7 +201,7 @@ export function StoriesTray({
                 className="!h-16 !w-16"
               />
             </span>
-            <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--z-brand-grad)] text-[12px] font-bold text-white shadow-md">
+            <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--z-accent)] text-[12px] font-bold text-[var(--z-ink-fg)] ring-2 ring-[var(--z-surface)]">
               +
             </span>
           </span>

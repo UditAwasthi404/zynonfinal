@@ -15,7 +15,7 @@ export default function ForgotPasswordPage() {
             We&apos;ll email you a link to choose a new password.
           </p>
         </div>
-        <p className="text-[12px] font-medium tracking-[0.08em] text-white/40 uppercase">
+        <p className="text-[12px] font-medium tracking-[0.08em] text-white/65 uppercase">
           Zynon
         </p>
       </section>
