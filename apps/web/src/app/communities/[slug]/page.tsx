@@ -177,6 +177,21 @@ export default function CommunityPage() {
               {community.description ? (
                 <p className="mt-3 text-[13px]">{community.description}</p>
               ) : null}
+              {community.role === "ADMIN" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm(`Delete ${community.name} and all its posts? This can't be undone.`)) return;
+                    void api
+                      .deleteCommunity(slug)
+                      .then(() => router.replace("/communities"))
+                      .catch((err) => toast.error(err instanceof ApiError ? err.message : "Could not delete"));
+                  }}
+                  className="mt-3 text-[12px] font-semibold text-[var(--z-danger)] hover:underline"
+                >
+                  Delete community
+                </button>
+              ) : null}
             </section>
 
             {!community.joined ? (

@@ -63,6 +63,11 @@ export class CommunitiesController {
     return this.communities.detail(user.id, slug);
   }
 
+  @Delete(':slug')
+  remove(@CurrentUser() user: AuthUser, @Param('slug') slug: string) {
+    return this.communities.remove(user.id, slug);
+  }
+
   @Post(':slug/join')
   join(@CurrentUser() user: AuthUser, @Param('slug') slug: string) {
     return this.communities.join(user.id, slug);

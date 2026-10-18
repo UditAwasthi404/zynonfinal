@@ -692,6 +692,12 @@ export const api = {
     return request<Community>(`/communities/${encodeURIComponent(slug)}`);
   },
 
+  deleteCommunity(slug: string) {
+    return request<{ deleted: true }>(`/communities/${encodeURIComponent(slug)}`, {
+      method: "DELETE",
+    });
+  },
+
   joinCommunity(slug: string) {
     return request<Community>(`/communities/${encodeURIComponent(slug)}/join`, {
       method: "POST",

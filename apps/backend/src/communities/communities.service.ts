@@ -200,6 +200,16 @@ export class CommunitiesService {
     return this.detail(userId, slug);
   }
 
+  /** The person who started a community can remove it (and its posts). */
+  async remove(userId: string, slug: string) {
+    const c = await this.requireCommunity(slug);
+    if (c.createdById !== userId) {
+      throw new ForbiddenException('Only the person who started it can delete it');
+    }
+    await this.prisma.community.delete({ where: { id: c.id } });
+    return { deleted: true as const };
+  }
+
   async posts(viewerId: string, slug: string, cursor?: string) {
     const c = await this.requireCommunity(slug);
     await this.requireMember(viewerId, c.id);
