@@ -37,7 +37,7 @@ type MediaFrameProps = {
 };
 
 const SRCSET: Partial<Record<NonNullable<MediaFrameProps["mode"]>, { widths: number[]; sizes: string }>> = {
-  grid: { widths: [240, 400, 640], sizes: "(min-width: 768px) 300px, 34vw" },
+  grid: { widths: [200, 300, 400, 640], sizes: "(min-width: 768px) 300px, 34vw" },
   thumb: { widths: [160, 320], sizes: "160px" },
   feed: { widths: [480, 828, 1080], sizes: "(min-width: 768px) 470px, 100vw" },
 };
@@ -63,13 +63,24 @@ function FeedVideo({
     }
   }, [active]);
   const posterSrc = props.poster ? mediaUrl(props.poster) : null;
-  const fallback =
-    posterSrc ? (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={posterSrc} alt="" className="absolute inset-0 h-full w-full object-cover" />
-    ) : null;
+  // The poster sits under the player permanently: it paints as soon as the
+  // post renders (LCP) instead of waiting for the lazily loaded player.
+  const poster = posterSrc ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={posterSrc}
+      alt=""
+      aria-hidden
+      decoding="async"
+      className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+    />
+  ) : null;
   return (
-    <Suspense fallback={fallback}>
+    <>
+    {poster}
+    <Suspense fallback={null}>
+    {/* Positioned so the player stacks above the poster. */}
+    <div className="absolute inset-0">
     <IkVideo
       ref={ref}
       {...props}
@@ -79,7 +90,9 @@ function FeedVideo({
       preload={active === undefined ? "auto" : "metadata"}
       onReady={active === undefined ? props.onReady : onReady}
     />
+    </div>
     </Suspense>
+    </>
   );
 }
 
