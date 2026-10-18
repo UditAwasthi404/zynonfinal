@@ -92,30 +92,36 @@ export default function UserProfileScreen() {
                   variant={profile.isFollowing ? "secondary" : "primary"}
                   loading={busy}
                   onPress={() => {
+                    if (busy) return;
                     setBusy(true);
+                    haptics.tap();
+                    const prev = profile;
                     void (async () => {
                       try {
-                        if (profile.isFollowing) {
-                          await api.unfollow(profile.username);
+                        if (prev.isFollowing) {
+                          // Optimistic unfollow.
                           setProfile({
-                            ...profile,
+                            ...prev,
                             isFollowing: false,
-                            followersCount: Math.max(
-                              0,
-                              profile.followersCount - 1,
-                            ),
+                            followersCount: Math.max(0, prev.followersCount - 1),
                           });
+                          await api.unfollow(prev.username);
                         } else {
-                          const res = await api.follow(profile.username);
+                          const res = await api.follow(prev.username);
                           setProfile({
-                            ...profile,
+                            ...prev,
                             isFollowing: res.following,
                             hasPendingRequest: res.requested,
                             followersCount: res.following
-                              ? profile.followersCount + 1
-                              : profile.followersCount,
+                              ? prev.followersCount + 1
+                              : prev.followersCount,
                           });
                         }
+                      } catch (err) {
+                        setProfile(prev);
+                        toast.error(
+                          err instanceof ApiError ? err.message : "Couldn't update follow. Try again.",
+                        );
                       } finally {
                         setBusy(false);
                       }
