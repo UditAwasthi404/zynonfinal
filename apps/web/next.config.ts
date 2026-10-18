@@ -5,6 +5,13 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@zynon/shared"],
   cacheComponents: true,
   partialPrefetching: true,
+  // Old tag URLs: a plain HTTP redirect, so no page (and no client auth
+  // bootstrap) renders mid-redirect.
+  async redirects() {
+    return [
+      { source: "/explore/tags/:name", destination: "/tag/:name", permanent: true },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
