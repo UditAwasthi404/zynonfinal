@@ -20,6 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
+import { toast } from "@/lib/toast";
 import { postFrameRatio } from "@/lib/media-aspect";
 import { useAutoMusic } from "@/lib/music-player";
 import type { PostItem, SaveCollection } from "@/lib/types";
@@ -210,6 +211,7 @@ export function PostCard({
       });
     } catch {
       sync(prev);
+      toast.error("Couldn't like. Try again.");
     } finally {
       setBusy(false);
     }
@@ -228,6 +230,7 @@ export function PostCard({
       else await api.unsavePost(post.id);
     } catch {
       sync(prev);
+      toast.error("Couldn't save. Try again.");
     } finally {
       setSaveBusy(false);
     }
@@ -241,11 +244,11 @@ export function PostCard({
       await api.sharePost({ postId: post.id, usernames: [username] });
       setShareOpen(false);
       setShareUser("");
-      Alert.alert("Shared", `Sent to @${username}`);
+      haptics.success();
+      toast.success(`Sent to @${username}`);
     } catch (err) {
-      Alert.alert(
-        "Could not share",
-        err instanceof ApiError ? err.message : "Try again",
+      toast.error(
+        err instanceof ApiError ? err.message : "Couldn't share. Try again.",
       );
     } finally {
       setSharing(false);
@@ -358,7 +361,7 @@ export function PostCard({
           postId: post.id,
           authorId: author?.id,
         });
-        Alert.alert("Got it", "We’ll show fewer posts like this.");
+        toast.info("We’ll show fewer posts like this.");
         onRemoved?.(post.id);
         return;
       }
@@ -368,7 +371,7 @@ export function PostCard({
           postId: post.id,
           authorId: author?.id,
         });
-        Alert.alert("Got it", "Thanks for the feedback.");
+        toast.info("Thanks for the feedback.");
         onRemoved?.(post.id);
         return;
       }
@@ -404,10 +407,7 @@ export function PostCard({
         await api.unfollow(author.username);
       }
     } catch (err) {
-      Alert.alert(
-        "Action failed",
-        err instanceof ApiError ? err.message : "Try again",
-      );
+      toast.error(err instanceof ApiError ? err.message : "Action failed. Try again.");
     }
   }
 
@@ -427,10 +427,7 @@ export function PostCard({
       }
       setEditOpen(false);
     } catch (err) {
-      Alert.alert(
-        "Could not update",
-        err instanceof ApiError ? err.message : "Try again",
-      );
+      toast.error(err instanceof ApiError ? err.message : "Couldn't update. Try again.");
     } finally {
       setEditBusy(false);
     }
@@ -445,12 +442,9 @@ export function PostCard({
       }
       sync({ ...post, savedByViewer: true });
       setCollectionsOpen(false);
-      Alert.alert("Saved", collectionId ? "Added to collection." : "Saved.");
+      toast.success(collectionId ? "Added to collection" : "Saved");
     } catch (err) {
-      Alert.alert(
-        "Could not save",
-        err instanceof ApiError ? err.message : "Try again",
-      );
+      toast.error(err instanceof ApiError ? err.message : "Couldn't save. Try again.");
     }
   }
 
@@ -669,12 +663,11 @@ export function PostCard({
                     })
                     .then(() => {
                       setReportOpen(false);
-                      Alert.alert("Thanks", "Report submitted.");
+                      toast.success("Report submitted. Thanks.");
                     })
                     .catch((err) =>
-                      Alert.alert(
-                        "Report failed",
-                        err instanceof ApiError ? err.message : "Try again",
+                      toast.error(
+                        err instanceof ApiError ? err.message : "Report failed. Try again.",
                       ),
                     );
                 }}
