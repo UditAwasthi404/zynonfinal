@@ -19,6 +19,7 @@ import { Link } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
+import { haptics } from "@/lib/haptics";
 import { postFrameRatio } from "@/lib/media-aspect";
 import { useAutoMusic } from "@/lib/music-player";
 import type { PostItem, SaveCollection } from "@/lib/types";
@@ -190,6 +191,7 @@ export function PostCard({
     setBusy(true);
     const prev = post;
     const next = !post.likedByViewer;
+    if (next) haptics.tap();
     const optimistic = {
       ...post,
       likedByViewer: next,
@@ -217,6 +219,7 @@ export function PostCard({
     if (saveBusy) return;
     setSaveBusy(true);
     const nextSaved = !post.savedByViewer;
+    haptics.tap();
     const prev = post;
     sync({ ...post, savedByViewer: nextSaved });
     try {
@@ -497,6 +500,7 @@ export function PostCard({
           if (now - lastTap.current < 280) {
             lastTap.current = 0;
             if (!post.likedByViewer) void toggleLike();
+            else haptics.tap();
             setHeartBurst(true);
             setTimeout(() => setHeartBurst(false), 700);
           } else {
