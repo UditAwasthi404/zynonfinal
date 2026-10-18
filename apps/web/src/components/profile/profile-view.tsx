@@ -10,7 +10,7 @@ import type { PostItem, PublicProfile } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { onPostUploaded } from "@/providers/upload-queue-provider";
 import { Button } from "@/components/ui/button";
-import { ProfileSkeleton } from "@/components/ui/skeleton";
+import { GridSkeleton, ProfileSkeleton } from "@/components/ui/skeleton";
 import { AppShell } from "@/components/layout/app-shell";
 import { MusicPreviewPlayer } from "@/components/music/music-preview-player";
 import { musicSourceUrl } from "@/components/create/music-search-picker";
@@ -20,6 +20,7 @@ import { FollowListModal } from "./follow-list-modal";
 import { HighlightsRow } from "@/components/stories/highlights-row";
 import { NewPostModal } from "./new-post-modal";
 import { PostsGrid } from "./posts-grid";
+import { ProfileTabs, type ProfileTab } from "./profile-tabs";
 
 function profileKey(username: string) {
   return `profile:${username.toLowerCase()}`;
@@ -42,6 +43,40 @@ export function ProfileView({ username }: { username: string }) {
   const [listMode, setListMode] = useState<"followers" | "following" | null>(
     null,
   );
+  // Tab + lazily loaded Tagged/Saved lists, scoped to the profile being
+  // viewed so navigating to another profile starts fresh (no reset effect).
+  const [tabState, setTabState] = useState<{ u: string; t: ProfileTab }>({
+    u: username,
+    t: "posts",
+  });
+  const tab = tabState.u === username ? tabState.t : "posts";
+  const setTab = (t: ProfileTab) => setTabState({ u: username, t });
+  const [extraState, setExtraState] = useState<{
+    u: string;
+    tagged?: PostItem[];
+    saved?: PostItem[];
+  }>({ u: username });
+  const extra = extraState.u === username ? extraState : { u: username };
+
+  const extraLoaded =
+    tab === "tagged" || tab === "saved" ? extra[tab] !== undefined : true;
+
+  useEffect(() => {
+    if (tab !== "tagged" && tab !== "saved") return;
+    if (extraLoaded) return;
+    let cancelled = false;
+    const req = tab === "tagged" ? api.listTaggedPosts(username) : api.listSavedPosts();
+    const put = (list: PostItem[]) => {
+      if (cancelled) return;
+      setExtraState((prev) =>
+        prev.u === username ? { ...prev, [tab]: list } : { u: username, [tab]: list },
+      );
+    };
+    req.then(put).catch(() => put([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, extraLoaded, username]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -401,21 +436,36 @@ export function ProfileView({ username }: { username: string }) {
                 username={profile.username}
                 isOwnProfile={profile.isOwnProfile}
               />
-              <div className="flex justify-center">
-                <div className="flex items-center gap-1.5 px-3 py-3 text-xs font-semibold uppercase tracking-[0.1em] text-[var(--z-muted)]">
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-3 w-3"
-                    fill="currentColor"
-                  >
-                    <path d="M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z" />
-                  </svg>
-                  Posts
-                </div>
-              </div>
+              <ProfileTabs
+                tab={tab}
+                onChange={setTab}
+                showSaved={profile.isOwnProfile}
+              />
+              {tab === "tagged" || tab === "saved" ? (
+                extra[tab] === undefined ? (
+                  <GridSkeleton />
+                ) : (
+                  <PostsGrid
+                    posts={extra[tab] ?? []}
+                    isOwnProfile={profile.isOwnProfile}
+                    selectable={false}
+                    onDeleted={() => undefined}
+                    emptyTitle={tab === "tagged" ? "No tagged posts" : "Nothing saved yet"}
+                    emptyText={
+                      tab === "tagged"
+                        ? profile.isOwnProfile
+                          ? "When people tag you in posts, they’ll appear here."
+                          : `Posts @${profile.username} is tagged in will show here.`
+                        : "Tap the bookmark on any post to save it. Only you can see what you’ve saved."
+                    }
+                  />
+                )
+              ) : (
               <PostsGrid
-                posts={posts}
+                posts={tab === "reels" ? posts.filter((p) => p.isReel) : posts}
                 isOwnProfile={profile.isOwnProfile}
+                selectable={tab === "posts"}
+                emptyTitle={tab === "reels" ? "No reels yet" : undefined}
                 onDeleted={(id) => {
                   setPosts((prev) => prev.filter((p) => p.id !== id));
                   setProfile((prev) =>
@@ -433,6 +483,7 @@ export function ProfileView({ username }: { username: string }) {
                   );
                 }}
               />
+              )}
             </>
           ) : (
             <div className="flex flex-col items-center px-6 py-16 text-center">
