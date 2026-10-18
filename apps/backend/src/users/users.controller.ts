@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -20,6 +21,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UsersAvatarService } from './users-avatar.service';
 import { UsersService } from './users.service';
+import { UsersActivityService } from './users-activity.service';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard)
@@ -27,7 +29,33 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly usersAvatarService: UsersAvatarService,
+    private readonly activity: UsersActivityService,
   ) {}
+
+  /** Your activity: likes / comments you made, newest first. */
+  @Get('me/activity')
+  myActivity(
+    @CurrentUser() user: AuthUser,
+    @Query('type') type?: string,
+    @Query('cursor') cursor?: string,
+  ) {
+    return this.activity.activity(
+      user.id,
+      type === 'comments' ? 'comments' : 'likes',
+      cursor || undefined,
+    );
+  }
+
+  @Get('me/account-status')
+  accountStatus(@CurrentUser() user: AuthUser) {
+    return this.activity.accountStatus(user.id);
+  }
+
+  /** Download your information (JSON). */
+  @Get('me/export')
+  exportData(@CurrentUser() user: AuthUser) {
+    return this.activity.exportData(user.id);
+  }
 
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
