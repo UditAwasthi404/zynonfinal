@@ -1193,3 +1193,22 @@ body {
     animation: none !important;
   }
 }
+
+/* Keyboard users: first Tab reveals a jump past the nav rail. */
+.z-skip-link {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 500;
+  transform: translateY(-160%);
+  border-radius: 9999px;
+  background: var(--z-accent);
+  color: var(--z-ink-fg);
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: transform var(--z-dur-press) var(--z-ease);
+}
+.z-skip-link:focus-visible {
+  transform: translateY(0);
+}

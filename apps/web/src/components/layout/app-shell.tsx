@@ -302,6 +302,9 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh w-full text-[var(--z-text)]">
+      <a href="#z-content" className="z-skip-link">
+        Skip to content
+      </a>
       <aside className="z-rail" aria-label="Main">
         <div className="flex flex-col gap-6">
           <Link href="/" className="flex items-center gap-2.5 px-2 one-press">
@@ -480,7 +483,9 @@ export function AppShell({
             </div>
           </header>
         ) : null}
-        {children}
+        <div id="z-content" tabIndex={-1} className="outline-none">
+          {children}
+        </div>
       </div>
 
       <nav className="z-mobile-nav" aria-label="Primary">
