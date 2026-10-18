@@ -59,9 +59,13 @@ function CommentRow({
   const [expanded, setExpanded] = useState(depth < 2);
   const replies = comment.replies ?? [];
   const nestNext = depth < MAX_INDENT_DEPTH;
+  const pending = comment.id.startsWith("tmp-");
 
   return (
-    <li className="min-w-0">
+    <li
+      className={["min-w-0 transition-opacity", pending ? "opacity-60" : ""].join(" ")}
+      aria-busy={pending || undefined}
+    >
       <div className="flex min-w-0 gap-2.5">
         <Link
           href={`/${comment.author.username}`}
@@ -90,23 +94,13 @@ function CommentRow({
             <time dateTime={comment.createdAt}>
               {formatPostTime(comment.createdAt)}
             </time>
-            {onToggleLike ? (
-              <button
-                type="button"
-                className={[
-                  "hover:text-[var(--z-text)]",
-                  comment.likedByViewer ? "text-[var(--z-like)]" : "",
-                ].join(" ")}
-                onClick={() => onToggleLike(comment)}
-              >
-                {comment.likedByViewer ? "Liked" : "Like"}
-                {typeof comment.likesCount === "number" &&
-                comment.likesCount > 0
-                  ? ` · ${comment.likesCount}`
-                  : ""}
-              </button>
+            {typeof comment.likesCount === "number" &&
+            comment.likesCount > 0 ? (
+              <span>
+                {comment.likesCount} like{comment.likesCount === 1 ? "" : "s"}
+              </span>
             ) : null}
-            {depth < 7 ? (
+            {depth < 7 && !pending ? (
               <button
                 type="button"
                 className="hover:text-[var(--z-text)]"
@@ -115,7 +109,7 @@ function CommentRow({
                 Reply
               </button>
             ) : null}
-            {comment.isOwn ? (
+            {comment.isOwn && !pending ? (
               <button
                 type="button"
                 className="hover:text-[var(--z-danger)]"
@@ -124,6 +118,7 @@ function CommentRow({
                 Delete
               </button>
             ) : null}
+            {pending ? <span className="font-normal">Posting…</span> : null}
           </div>
 
           {replies.length > 0 ? (
@@ -166,6 +161,31 @@ function CommentRow({
             </div>
           ) : null}
         </div>
+        {onToggleLike && !pending ? (
+          <button
+            type="button"
+            className={[
+              "shrink-0 self-start p-1 pt-1.5 transition-transform active:scale-90 motion-reduce:transform-none",
+              comment.likedByViewer
+                ? "text-[var(--z-like)]"
+                : "text-[var(--z-muted)] hover:text-[var(--z-text)]",
+            ].join(" ")}
+            aria-label={comment.likedByViewer ? "Unlike comment" : "Like comment"}
+            aria-pressed={Boolean(comment.likedByViewer)}
+            onClick={() => onToggleLike(comment)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-3.5 w-3.5"
+              fill={comment.likedByViewer ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden
+            >
+              <path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" />
+            </svg>
+          </button>
+        ) : null}
       </div>
     </li>
   );
