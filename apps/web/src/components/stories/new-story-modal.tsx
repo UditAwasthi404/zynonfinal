@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { CloseFriendList, StorySticker } from "@/lib/types";
@@ -48,6 +49,7 @@ export function NewStoryModal({
   addYoursSeed?: { rootId: string; prompt: string } | null;
 }) {
   const [step, setStep] = useState(0);
+  const t = useT();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
@@ -127,7 +129,7 @@ export function NewStoryModal({
       return;
     }
     if (!ACCEPT.split(",").includes(f.type)) {
-      setFieldError("Use an image (JPEG/PNG/WebP/GIF) or video (MP4/WebM/MOV).");
+      setFieldError(t("Use an image (JPEG/PNG/WebP/GIF) or video (MP4/WebM/MOV)."));
       setFile(null);
       setPreview(null);
       return;
@@ -137,8 +139,8 @@ export function NewStoryModal({
     if (f.size > max) {
       setFieldError(
         isVideo
-          ? "Video must be 50MB or smaller."
-          : "Image must be 8MB or smaller.",
+          ? t("Video must be 50MB or smaller.")
+          : t("Image must be 8MB or smaller."),
       );
       setFile(null);
       setPreview(null);
@@ -152,7 +154,7 @@ export function NewStoryModal({
       setPreview(URL.createObjectURL(result.file));
       if (result.compressed) {
         setPrepNote(
-          `Optimized — ${formatBytes(result.originalBytes)} → ${formatBytes(result.resultBytes)}`,
+          `${t("Optimized")} — ${formatBytes(result.originalBytes)} → ${formatBytes(result.resultBytes)}`,
         );
       }
       setStep(1);
@@ -194,7 +196,7 @@ export function NewStoryModal({
   function validate(i: number) {
     setFieldError(null);
     if (i === 0 && !file) {
-      setFieldError("Add a photo or video to continue.");
+      setFieldError(t("Add a photo or video to continue."));
       return false;
     }
     return true;
@@ -230,7 +232,7 @@ export function NewStoryModal({
       })
       .catch((err) => {
         setError(
-          err instanceof ApiError ? err.message : "Could not share story",
+          err instanceof ApiError ? err.message : t("Could not share story"),
         );
         setUploadPct(null);
       })
@@ -245,8 +247,8 @@ export function NewStoryModal({
   return (
     <CreateWizardShell
       open={open}
-      title={addYoursSeed ? "Add yours" : "Create new story"}
-      steps={STEPS}
+      title={addYoursSeed ? t("Add yours") : t("Create new story")}
+      steps={STEPS.map((s) => ({ ...s, label: t(s.label) }))}
       stepIndex={step}
       dirty={dirty}
       onClose={() => {
@@ -266,9 +268,9 @@ export function NewStoryModal({
       nextLabel={
         step === STEPS.length - 1
           ? busy
-            ? "Sharing…"
-            : "Share to story"
-          : "Next"
+            ? t("Sharing…")
+            : t("Share to story")
+          : t("Next")
       }
       nextDisabled={preparing || busy || (step === 0 && !file)}
       busy={preparing || busy}
@@ -285,7 +287,7 @@ export function NewStoryModal({
               />
             </div>
             <p className="mt-1 text-[10px] font-semibold text-[var(--z-muted)]">
-              Uploading {uploadPct}%
+              {t("Uploading {n}%", { n: uploadPct })}
             </p>
           </div>
         ) : prepNote ? (
@@ -301,7 +303,7 @@ export function NewStoryModal({
               disabled={preparing}
               onFiles={(files) => void pickFile(files[0] ?? null)}
               className="min-h-[280px]"
-              hint="Stories · images 8MB · video 50MB"
+              hint={t("Stories · images 8MB · video 50MB")}
             >
               <span
                 className="flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg"
@@ -322,10 +324,10 @@ export function NewStoryModal({
               </span>
               <div>
                 <p className="text-[16px] font-bold tracking-[-0.02em]">
-                  Drag and drop photos or videos here
+                  {t("Drag and drop photos or videos here")}
                 </p>
                 <p className="mt-1 text-[13px] text-[var(--z-muted)]">
-                  or select from your computer
+                  {t("or select from your computer")}
                 </p>
               </div>
             </MediaDropzone>
@@ -343,13 +345,13 @@ export function NewStoryModal({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={preview}
-                  alt="Story preview"
+                  alt={t("Story preview")}
                   className="absolute inset-0 h-full w-full object-cover"
                 />
               )}
               <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/70 to-transparent px-3 pb-3 pt-10">
                 <p className="text-[12px] text-white/85">
-                  {isVideo ? "Video" : "Photo"}
+                  {isVideo ? t("Video") : t("Photo")}
                   {file ? ` · ${formatBytes(file.size)}` : ""}
                 </p>
                 <button
@@ -357,7 +359,7 @@ export function NewStoryModal({
                   onClick={() => void pickFile(null)}
                   className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white"
                 >
-                  Remove
+                  {t("Remove")}
                 </button>
               </div>
             </div>
@@ -366,12 +368,12 @@ export function NewStoryModal({
 
         {step === 1 ? (
           <div className="space-y-4">
-            <Field label="Caption">
+            <Field label={t("Caption")}>
               <CaptionComposer
                 value={caption}
                 onChange={setCaption}
                 maxLength={2200}
-                placeholder="Add a caption…"
+                placeholder={t("Add a caption…")}
                 onMentionSelect={(u) => setMention(u)}
               />
             </Field>
@@ -405,7 +407,7 @@ export function NewStoryModal({
 
             <div>
               <p className="mb-1.5 text-[12px] font-semibold text-[var(--z-muted)]">
-                Expires in
+                {t("Expires in")}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {TTL_OPTIONS.map((o) => (
@@ -433,12 +435,12 @@ export function NewStoryModal({
 
             <div className="space-y-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
               <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
-                Stickers
+                {t("Stickers")}
               </p>
               <Input
                 value={stickerText}
                 onChange={(e) => setStickerText(e.target.value)}
-                placeholder="Text sticker"
+                placeholder={t("Text sticker")}
               />
               <Input
                 value={mention}
@@ -448,24 +450,24 @@ export function NewStoryModal({
               <Input
                 value={pollQ}
                 onChange={(e) => setPollQ(e.target.value)}
-                placeholder="Poll question"
+                placeholder={t("Poll question")}
               />
               <div className="grid grid-cols-2 gap-2">
                 <Input
                   value={pollA}
                   onChange={(e) => setPollA(e.target.value)}
-                  placeholder="Option A"
+                  placeholder={t("Option A")}
                 />
                 <Input
                   value={pollB}
                   onChange={(e) => setPollB(e.target.value)}
-                  placeholder="Option B"
+                  placeholder={t("Option B")}
                 />
               </div>
               {addYoursSeed ? (
                 <div className="z-addyours-seed rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-3 py-2.5">
                   <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
-                    Add Yours · joining chain
+                    {t("Add Yours · joining chain")}
                   </p>
                   <p className="mt-0.5 text-[14px] font-semibold">{addYoursSeed.prompt}</p>
                 </div>
@@ -473,8 +475,8 @@ export function NewStoryModal({
                 <Input
                   value={addYoursPrompt}
                   onChange={(e) => setAddYoursPrompt(e.target.value.slice(0, 80))}
-                  placeholder="Add Yours prompt (e.g. Show your desk setup)"
-                  aria-label="Add Yours prompt"
+                  placeholder={t("Add Yours prompt (e.g. Show your desk setup)")}
+                  aria-label={t("Add Yours prompt")}
                 />
               )}
             </div>
@@ -485,7 +487,7 @@ export function NewStoryModal({
           <div className="space-y-4">
             <fieldset className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4">
               <legend className="px-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-                Audience
+                {t("Audience")}
               </legend>
               <div className="mt-1 space-y-2">
                 {[
@@ -522,8 +524,8 @@ export function NewStoryModal({
                         {opt.cf ? "★" : "◎"}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-semibold">{opt.label}</span>
-                        <span className="block text-[12px] text-[var(--z-muted)]">{opt.hint}</span>
+                        <span className="block text-[14px] font-semibold">{t(opt.label)}</span>
+                        <span className="block text-[12px] text-[var(--z-muted)]">{t(opt.hint)}</span>
                       </span>
                       <span
                         aria-hidden
@@ -541,7 +543,7 @@ export function NewStoryModal({
               {closeFriendsOnly ? (
                 <div className="z-fade-in mt-3 space-y-2">
                   {lists.length > 1 ? (
-                    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Close Friends list">
+                    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Close Friends list")}>
                       {lists.map((l) => (
                         <button
                           key={l.id}
@@ -567,15 +569,15 @@ export function NewStoryModal({
                     return (
                       <p className="text-[12px] text-[var(--z-muted)]">
                         {count === 0
-                          ? "This list is empty, so nobody else will see this story. "
-                          : `${count} ${count === 1 ? "person" : "people"} will see this. `}
+                          ? t("This list is empty, so nobody else will see this story. ")
+                          : `${t(count === 1 ? "{n} person will see this." : "{n} people will see this.", { n: count })} `}
                         <a
                           href="/settings/close-friends"
                           target="_blank"
                           rel="noreferrer"
                           className="font-semibold text-[var(--z-text)] underline-offset-2 hover:underline"
                         >
-                          Edit list
+                          {t("Edit list")}
                         </a>
                       </p>
                     );
@@ -585,11 +587,11 @@ export function NewStoryModal({
             </fieldset>
 
             <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4 text-[13px] text-[var(--z-muted)]">
-              <p className="font-semibold text-[var(--z-text)]">Ready to share</p>
+              <p className="font-semibold text-[var(--z-text)]">{t("Ready to share")}</p>
               <p className="mt-1">
-                Expires in {ttlHours}h ·{" "}
-                {closeFriendsOnly ? "Close Friends" : "Followers who can view"}
-                {caption.trim() ? " · caption on" : ""}
+                {t("Expires in {n}h", { n: ttlHours })} ·{" "}
+                {closeFriendsOnly ? t("Close Friends") : t("Followers who can view")}
+                {caption.trim() ? ` · ${t("caption on")}` : ""}
                 {musicTrack ? ` · ♪ ${trackLabel(musicTrack)}` : ""}
               </p>
             </div>
@@ -599,7 +601,7 @@ export function NewStoryModal({
         {fieldError ? (
           <InlineAlert
             tone="warning"
-            title="Check this"
+            title={t("Check this")}
             onDismiss={() => setFieldError(null)}
           >
             {fieldError}
@@ -608,7 +610,7 @@ export function NewStoryModal({
         {error ? (
           <InlineAlert
             tone="error"
-            title="Couldn’t share"
+            title={t("Couldn’t share")}
             onDismiss={() => setError(null)}
           >
             {error}

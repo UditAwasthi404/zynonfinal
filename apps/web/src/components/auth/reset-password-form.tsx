@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
 export function ResetPasswordForm({ token }: { token: string }) {
+  const t = useT();
   const router = useRouter();
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -19,7 +21,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     setError(null);
 
     if (newPassword !== confirm) {
-      setError("Passwords do not match");
+      setError(t("Passwords do not match"));
       return;
     }
 
@@ -28,12 +30,12 @@ export function ResetPasswordForm({ token }: { token: string }) {
       await api.resetPassword({ token, newPassword });
       sessionStorage.setItem(
         "zynon.authNotice",
-        "Password updated. You can log in now.",
+        t("Password updated. You can log in now."),
       );
       router.replace("/login");
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.message : "Could not reset password",
+        err instanceof ApiError ? err.message : t("Could not reset password"),
       );
     } finally {
       setPending(false);
@@ -44,14 +46,14 @@ export function ResetPasswordForm({ token }: { token: string }) {
     return (
       <div className="space-y-4">
         <p className="text-sm text-[var(--z-danger)]">
-          This reset link is missing or invalid.
+          {t("This reset link is missing or invalid.")}
         </p>
         <p className="text-center text-sm text-[var(--z-muted)]">
           <Link
             href="/forgot-password"
             className="font-semibold text-[var(--z-accent)]"
           >
-            Request a new link
+            {t("Request a new link")}
           </Link>
         </p>
       </div>
@@ -60,7 +62,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Field label="New password">
+      <Field label={t("New password")}>
         <Input
           type="password"
           autoComplete="new-password"
@@ -70,7 +72,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           minLength={8}
         />
       </Field>
-      <Field label="Confirm new password">
+      <Field label={t("Confirm new password")}>
         <Input
           type="password"
           autoComplete="new-password"
@@ -82,11 +84,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
       </Field>
       {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
       <Button type="submit" className="w-full" disabled={pending}>
-        {pending ? "Updating…" : "Update password"}
+        {pending ? t("Updating…") : t("Update password")}
       </Button>
       <p className="text-center text-sm text-[var(--z-muted)]">
         <Link href="/login" className="font-semibold text-[var(--z-accent)]">
-          Back to log in
+          {t("Back to log in")}
         </Link>
       </p>
     </form>

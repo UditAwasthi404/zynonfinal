@@ -8,7 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import Link from "next/link";
-import { getLocale, translate } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
 import { cld, CldSize, mediaUrl } from "@/lib/media-url";
@@ -59,6 +59,7 @@ function readBool(key: string, fallback: boolean) {
 
 export default function ReelsPage() {
   const router = useRouter();
+  const t = useT();
   const { user, loading: authLoading } = useAuth();
   const [rail, setRail] = useState<Rail>("foryou");
   const [items, setItems] = useState<PostItem[]>([]);
@@ -99,7 +100,7 @@ export default function ReelsPage() {
         setCursor(page.nextCursor);
         if (reset && page.items[0]) setActiveId(page.items[0].id);
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : "Failed to load reels");
+        setError(err instanceof ApiError ? err.message : t("Failed to load reels"));
       } finally {
         setLoading(false);
       }
@@ -282,7 +283,7 @@ export default function ReelsPage() {
       setItems((prev) =>
         prev.map((p) => (p.id === post.id ? post : p)),
       );
-      toast.error("Couldn't like. Try again.");
+      toast.error(t("Couldn't like. Try again."));
     } finally {
       window.setTimeout(() => likeLocks.current.delete(post.id), 280);
     }
@@ -300,7 +301,7 @@ export default function ReelsPage() {
       setItems((prev) =>
         prev.map((p) => (p.id === post.id ? post : p)),
       );
-      toast.error("Couldn't save. Try again.");
+      toast.error(t("Couldn't save. Try again."));
     }
   }
 
@@ -319,7 +320,7 @@ export default function ReelsPage() {
       if (following) await api.unfollow(post.author.username);
       else await api.follow(post.author.username);
     } catch {
-      toast.error("Couldn't update follow.");
+      toast.error(t("Couldn't update follow."));
     }
   }
 
@@ -399,7 +400,7 @@ export default function ReelsPage() {
                     rail === id ? "bg-white/25" : "opacity-70 hover:opacity-100",
                   ].join(" ")}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -409,7 +410,7 @@ export default function ReelsPage() {
               onClick={() => setCaptions((c) => !c)}
               aria-pressed={captions}
             >
-              {captions ? "CC on" : "CC off"}
+              {captions ? t("CC on") : t("CC off")}
             </button>
           </div>
 
@@ -421,18 +422,18 @@ export default function ReelsPage() {
                 className="font-semibold underline"
                 onClick={() => void load(rail, true, null)}
               >
-                Retry
+                {t("Retry")}
               </button>
             </div>
           ) : null}
 
           {focusStop ? (
             <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-3 px-6 text-center">
-              <p className="font-display text-xl font-semibold">Focus stop</p>
+              <p className="font-display text-xl font-semibold">{t("Focus stop")}</p>
               <p className="text-sm text-[var(--z-muted)]">
-                You&apos;ve hit your Reels limit for this hour.
+                {t("You’ve hit your Reels limit for this hour.")}
               </p>
-              <Button onClick={() => setFocusStop(false)}>Continue anyway</Button>
+              <Button onClick={() => setFocusStop(false)}>{t("Continue anyway")}</Button>
             </div>
           ) : loading && items.length === 0 ? (
             <div className="h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom,0px))] md:h-[min(85dvh,760px)] md:rounded-[var(--z-radius-lg)] md:overflow-hidden">
@@ -440,12 +441,12 @@ export default function ReelsPage() {
             </div>
           ) : items.length === 0 ? (
             <div className="flex min-h-[70dvh] flex-col items-center justify-center gap-2 px-6 text-center">
-              <p className="font-display text-lg font-semibold">No reels yet</p>
+              <p className="font-display text-lg font-semibold">{t("No reels yet")}</p>
               <p className="text-sm text-[var(--z-muted)]">
-                Share a video as a Reel from Create.
+                {t("Share a video as a Reel from Create.")}
               </p>
               <Button variant="secondary" onClick={() => router.push("/explore")}>
-                Explore
+                {t("Explore")}
               </Button>
             </div>
           ) : (
@@ -453,7 +454,7 @@ export default function ReelsPage() {
               ref={scrollerRef}
               className="h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom,0px))] snap-y snap-mandatory overflow-y-scroll overscroll-y-contain md:h-[min(85dvh,760px)] md:rounded-[var(--z-radius-lg)] md:overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               tabIndex={0}
-              aria-label="Reels"
+              aria-label={t("Reels")}
             >
               {items.map((post, index) => {
                 const followingAuthor = Boolean(
@@ -523,7 +524,7 @@ export default function ReelsPage() {
                           {!followingAuthor && !post.isOwn ? (
                             <button
                               type="button"
-                              aria-label="Follow"
+                              aria-label={t("Follow")}
                               className="absolute -bottom-1 left-1/2 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full bg-[var(--z-accent)] text-[11px] font-bold text-[var(--z-ink-fg)]"
                               onClick={(e) => {
                                 e.preventDefault();
@@ -538,7 +539,7 @@ export default function ReelsPage() {
                       ) : null}
 
                       <RailButton
-                        label={post.likedByViewer ? "Unlike" : "Like"}
+                        label={post.likedByViewer ? t("Unlike") : t("Like")}
                         count={post.likesCount}
                         active={Boolean(post.likedByViewer)}
                         like
@@ -547,20 +548,20 @@ export default function ReelsPage() {
                         <HeartIcon filled={Boolean(post.likedByViewer)} />
                       </RailButton>
                       <RailButton
-                        label="Comment"
+                        label={t("Comment")}
                         count={post.commentsCount}
                         onClick={() => setCommentsFor(post)}
                       >
                         <CommentIcon />
                       </RailButton>
                       <RailButton
-                        label="Share"
+                        label={t("Share")}
                         onClick={() => setShareFor(post.id)}
                       >
                         <ShareIcon />
                       </RailButton>
                       <RailButton
-                        label={post.savedByViewer ? "Unsave" : "Save"}
+                        label={post.savedByViewer ? t("Unsave") : t("Save")}
                         active={Boolean(post.savedByViewer)}
                         onClick={() => void toggleSave(post)}
                       >
@@ -570,12 +571,12 @@ export default function ReelsPage() {
                         type="button"
                         aria-label={
                           post.audioTitle
-                            ? `Audio: ${post.audioTitle}. ${muted ? "Unmute" : "Mute"}`
+                            ? `${t("Audio")}: ${post.audioTitle}. ${muted ? t("Unmute") : t("Mute")}`
                             : muted
-                              ? "Unmute"
-                              : "Mute"
+                              ? t("Unmute")
+                              : t("Mute")
                         }
-                        title={post.audioTitle ?? "Original audio"}
+                        title={post.audioTitle ?? t("Original audio")}
                         onClick={(e) => {
                           e.stopPropagation();
                           setMuted((m) => !m);
@@ -638,7 +639,7 @@ export default function ReelsPage() {
                             href={`/audio/${encodeURIComponent(post.audioTitle)}?from=${post.id}`}
                             className="rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold backdrop-blur-sm hover:bg-white/25"
                           >
-                            ♪ {translate(getLocale(), "Use audio")}
+                            ♪ {t("Use audio")}
                           </Link>
                         ) : null}
                         <button
@@ -648,13 +649,13 @@ export default function ReelsPage() {
                             setMuted((m) => !m);
                             setShowUnmuteHint(false);
                           }}
-                          aria-label={muted ? "Unmute" : "Mute"}
+                          aria-label={muted ? t("Unmute") : t("Mute")}
                         >
-                          {muted ? "Muted" : "Sound on"}
+                          {muted ? t("Muted") : t("Sound on")}
                         </button>
                         {showUnmuteHint && muted ? (
                           <span className="text-[12px] text-white/80">
-                            Tap to unmute
+                            {t("Tap to unmute")}
                           </span>
                         ) : null}
                       </div>
@@ -669,10 +670,10 @@ export default function ReelsPage() {
               {!cursor && items.length > 0 ? (
                 <div className="flex h-[40dvh] snap-start flex-col items-center justify-center gap-3 bg-[var(--z-bg)] px-6 text-center">
                   <p className="font-display text-lg font-semibold">
-                    You&apos;re all caught up
+                    {t("You’re all caught up")}
                   </p>
                   <Button variant="secondary" onClick={() => router.push("/explore")}>
-                    Explore
+                    {t("Explore")}
                   </Button>
                 </div>
               ) : null}
@@ -682,14 +683,14 @@ export default function ReelsPage() {
 
         {/* Desktop side controls */}
         <div className="hidden flex-col justify-center gap-3 md:flex">
-          <Button variant="secondary" aria-label="Previous reel" onClick={() => go(-1)}>
+          <Button variant="secondary" aria-label={t("Previous reel")} onClick={() => go(-1)}>
             ↑
           </Button>
-          <Button variant="secondary" aria-label="Next reel" onClick={() => go(1)}>
+          <Button variant="secondary" aria-label={t("Next reel")} onClick={() => go(1)}>
             ↓
           </Button>
           <p className="max-w-[9rem] text-[12px] leading-snug text-[var(--z-muted)]">
-            ↑↓ or J/K · Space pause · M mute · L like · C comments
+            {t("↑↓ or J/K · Space pause · M mute · L like · C comments")}
           </p>
         </div>
       </div>

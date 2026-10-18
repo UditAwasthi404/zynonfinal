@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import { Field, Input } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 
 export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
+  const t = useT();
   const router = useRouter();
   const { setSession } = useAuth();
   const [fullName, setFullName] = useState("");
@@ -33,7 +35,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
       setSession(auth);
       router.replace("/setup");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not sign up");
+      setError(err instanceof ApiError ? err.message : t("Could not sign up"));
     } finally {
       setPending(false);
     }
@@ -48,7 +50,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
       onSubmit={onSubmit}
       className={editorial ? "z-auth-form space-y-5" : "space-y-4"}
     >
-      <Field label="Full name">
+      <Field label={t("Full name")}>
         <Input
           autoComplete="name"
           value={fullName}
@@ -56,7 +58,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
           className={inputClass}
         />
       </Field>
-      <Field label="Email">
+      <Field label={t("Email")}>
         <Input
           type="email"
           autoComplete="email"
@@ -66,7 +68,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
           className={inputClass}
         />
       </Field>
-      <Field label="Username">
+      <Field label={t("Username")}>
         <Input
           autoComplete="username"
           value={username}
@@ -76,7 +78,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
           className={inputClass}
         />
       </Field>
-      <Field label="Password" hint="At least 8 characters">
+      <Field label={t("Password")} hint={t("At least 8 characters")}>
         <Input
           type="password"
           autoComplete="new-password"
@@ -90,7 +92,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
       {error ? (
         <InlineAlert
           tone="error"
-          title="Couldn’t create account"
+          title={t("Couldn’t create account")}
           onDismiss={() => setError(null)}
         >
           {error}
@@ -105,15 +107,15 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
         }
         disabled={pending}
       >
-        {pending ? "Creating…" : "Sign up"}
+        {pending ? t("Creating…") : t("Sign up")}
       </Button>
       <p className="text-center text-sm text-[var(--z-muted)]">
-        Already have an account?{" "}
+        {t("Already have an account?")}{" "}
         <Link
           href="/login"
           className="font-medium text-[var(--z-text)] underline underline-offset-4"
         >
-          Log in
+          {t("Log in")}
         </Link>
       </p>
     </form>

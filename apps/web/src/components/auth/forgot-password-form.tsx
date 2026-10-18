@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
 export function ForgotPasswordForm() {
+  const t = useT();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -25,7 +27,7 @@ export function ForgotPasswordForm() {
       if (res.devResetUrl) setDevResetUrl(res.devResetUrl);
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.message : "Could not send reset email",
+        err instanceof ApiError ? err.message : t("Could not send reset email"),
       );
     } finally {
       setPending(false);
@@ -34,7 +36,7 @@ export function ForgotPasswordForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Field label="Email">
+      <Field label={t("Email")}>
         <Input
           type="email"
           autoComplete="email"
@@ -49,21 +51,21 @@ export function ForgotPasswordForm() {
       ) : null}
       {devResetUrl ? (
         <p className="text-sm text-[var(--z-muted)]">
-          Dev link (email not configured):{" "}
+          {t("Dev link (email not configured):")}{" "}
           <Link
             href={devResetUrl}
             className="font-semibold text-[var(--z-accent)] break-all"
           >
-            Reset password
+            {t("Reset password")}
           </Link>
         </p>
       ) : null}
       <Button type="submit" className="w-full" disabled={pending}>
-        {pending ? "Sending…" : "Send reset link"}
+        {pending ? t("Sending…") : t("Send reset link")}
       </Button>
       <p className="text-center text-sm text-[var(--z-muted)]">
         <Link href="/login" className="font-semibold text-[var(--z-accent)]">
-          Back to log in
+          {t("Back to log in")}
         </Link>
       </p>
     </form>

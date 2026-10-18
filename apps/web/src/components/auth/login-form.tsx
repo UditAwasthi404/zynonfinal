@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -15,6 +16,7 @@ function safeNextPath(raw: string | null): string {
 }
 
 function LoginFormInner({ editorial }: { editorial?: boolean }) {
+  const t = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setSession } = useAuth();
@@ -62,7 +64,7 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
       setSession(result);
       goAfterLogin();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not log in");
+      setError(err instanceof ApiError ? err.message : t("Could not log in"));
     } finally {
       setPending(false);
     }
@@ -79,7 +81,7 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
     >
       {!preAuthToken ? (
         <>
-          <Field label="Username or email">
+          <Field label={t("Username or email")}>
             <Input
               autoComplete="username"
               value={identifier}
@@ -88,7 +90,7 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
               className={inputClass}
             />
           </Field>
-          <Field label="Password">
+          <Field label={t("Password")}>
             <Input
               type="password"
               autoComplete="current-password"
@@ -104,17 +106,16 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
               href="/forgot-password"
               className="font-medium underline underline-offset-4 decoration-[var(--z-border-strong)] hover:decoration-[var(--z-text)]"
             >
-              Forgot password?
+              {t("Forgot password?")}
             </Link>
           </p>
         </>
       ) : (
         <>
           <p className="text-sm text-[var(--z-muted)]">
-            Enter the 6-digit code from your authenticator app, or a backup
-            code.
+            {t("Enter the 6-digit code from your authenticator app, or a backup code.")}
           </p>
-          <Field label="Authentication code">
+          <Field label={t("Authentication code")}>
             <Input
               autoComplete="one-time-code"
               value={code}
@@ -133,7 +134,7 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
               setError(null);
             }}
           >
-            Back to password
+            {t("Back to password")}
           </button>
         </>
       )}
@@ -143,7 +144,7 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
         </InlineAlert>
       ) : null}
       {error ? (
-        <InlineAlert tone="error" title="Couldn’t sign in" onDismiss={() => setError(null)}>
+        <InlineAlert tone="error" title={t("Couldn’t sign in")} onDismiss={() => setError(null)}>
           {error}
         </InlineAlert>
       ) : null}
@@ -157,18 +158,18 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
         disabled={pending}
       >
         {pending
-          ? "Please wait…"
+          ? t("Please wait…")
           : preAuthToken
-            ? "Verify and log in"
-            : "Log in"}
+            ? t("Verify and log in")
+            : t("Log in")}
       </Button>
       <p className="text-center text-sm text-[var(--z-muted)]">
-        Don&apos;t have an account?{" "}
+        {t("Don’t have an account?")}{" "}
         <Link
           href="/signup"
           className="font-medium text-[var(--z-text)] underline underline-offset-4"
         >
-          Sign up
+          {t("Sign up")}
         </Link>
       </p>
     </form>
