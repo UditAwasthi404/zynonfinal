@@ -1,9 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { isVideoMedia } from "@/lib/media-kind";
 import { cld, CldSize, mediaUrl } from "@/lib/media-url";
-import { IkVideo, type IkVideoHandle } from "@/components/media/ik-video-player";
+import type { IkVideo as IkVideoT, IkVideoHandle } from "@/components/media/ik-video-player";
+
+/**
+ * The ImageKit player (Video.js + HLS) is ~250 KB gzipped. Load it only when
+ * a feed video actually renders, so image-only screens never pay for it.
+ */
+const IkVideo = lazy(() =>
+  import("@/components/media/ik-video-player").then((m) => ({ default: m.IkVideo })),
+);
 
 export type MediaKind = "IMAGE" | "VIDEO";
 
@@ -39,7 +47,7 @@ type MediaFrameProps = {
 function FeedVideo({
   active,
   ...props
-}: React.ComponentProps<typeof IkVideo> & { active?: boolean }) {
+}: React.ComponentProps<typeof IkVideoT> & { active?: boolean }) {
   const ref = useRef<IkVideoHandle>(null);
   const activeRef = useRef(active);
   // Stable: IkVideo re-runs its ready effect when this identity changes.
@@ -55,7 +63,14 @@ function FeedVideo({
       ref.current?.pause();
     }
   }, [active]);
+  const posterSrc = props.poster ? mediaUrl(props.poster) : null;
+  const fallback =
+    posterSrc ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={posterSrc} alt="" className="absolute inset-0 h-full w-full object-cover" />
+    ) : null;
   return (
+    <Suspense fallback={fallback}>
     <IkVideo
       ref={ref}
       {...props}
@@ -65,6 +80,7 @@ function FeedVideo({
       preload={active === undefined ? "auto" : "metadata"}
       onReady={active === undefined ? props.onReady : onReady}
     />
+    </Suspense>
   );
 }
 
@@ -137,6 +153,7 @@ export function MediaFrame({
             src={tiny}
             alt=""
             aria-hidden
+            loading={mode === "story" ? "eager" : "lazy"}
             className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl"
           />
         ) : null}
@@ -163,12 +180,13 @@ export function MediaFrame({
 
   // Posts (feed): ImageKit player, forced to fill the fixed frame.
   if (mode === "feed") {
+    const autoPoster = cld(url, { poster: true, w: 720 });
     return (
       <div className="absolute inset-0 bg-black">
         <FeedVideo
           active={active}
           src={url}
-          poster={poster}
+          poster={poster ?? (autoPoster !== url ? autoPoster : null)}
           variant="feed"
           fit={fit}
           autoPlay={autoPlay ?? true}

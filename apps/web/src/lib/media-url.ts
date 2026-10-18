@@ -50,7 +50,10 @@ export function cld(
   const parts: string[] = ["f_auto", low ? "q_auto:low" : "q_auto", "c_limit"];
   if (w) parts.push(`w_${w}`);
   if (opts.poster) parts.push("so_0");
-  return raw.replace("/upload/", `/upload/${parts.join(",")}/`);
+  const out = raw.replace("/upload/", `/upload/${parts.join(",")}/`);
+  // A video URL with so_0 still serves video/mp4; the extension picks the
+  // format, so posters must end in an image extension to be an <img>/poster.
+  return opts.poster ? out.replace(/\.(mp4|mov|webm|m4v|m3u8)(\?|$)/i, ".jpg$2") : out;
 }
 
 /** Common sizes used across the product. */
