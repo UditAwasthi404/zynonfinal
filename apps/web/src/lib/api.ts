@@ -24,6 +24,7 @@ import type {
   NotificationsPage,
   PostDraft,
   PostItem,
+  PostPoll,
   UsageSummary,
   AudioPage,
   CommunityNotesList,
@@ -955,6 +956,7 @@ export const api = {
     remixOfId?: string;
     scheduledAt?: string;
     distributionDial?: "REACH_NEW" | "NOTIFY_FOLLOWERS";
+    poll?: { question: string; options: string[]; durationHours: number };
   }) {
     return request<PostItem>("/posts", {
       method: "POST",
@@ -1002,6 +1004,17 @@ export const api = {
 
   exportMyData() {
     return request<Record<string, unknown>>("/users/me/export");
+  },
+
+  postPoll(postId: string) {
+    return request<PostPoll>(`/posts/${encodeURIComponent(postId)}/poll`);
+  },
+
+  votePostPoll(postId: string, option: number) {
+    return request<PostPoll>(`/posts/${encodeURIComponent(postId)}/poll`, {
+      method: "POST",
+      body: { option },
+    });
   },
 
   getDraft() {

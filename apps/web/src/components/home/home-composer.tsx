@@ -43,6 +43,15 @@ export function HomeComposer({
         <span className="text-lg leading-none">⚡</span>
         <span className="mt-0.5">{t("Real")}</span>
       </Link>
+      <Link
+        href="/poll"
+        aria-label={t("Start a poll")}
+        title={t("Start a poll")}
+        className="flex shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-[11px] font-bold transition-transform active:scale-[0.97]"
+      >
+        <span className="text-lg leading-none">📊</span>
+        <span className="mt-0.5">{t("Poll")}</span>
+      </Link>
     </section>
   );
 }

@@ -362,6 +362,17 @@ export type PostItem = {
   distributionDial?: string | null;
   /** Crowd context rated helpful by a mix of people. */
   communityNote?: CommunityNoteShown | null;
+  /** Feed poll attached to the post. */
+  poll?: PostPoll | null;
+};
+
+export type PostPoll = {
+  question: string;
+  options: { text: string; votes: number }[];
+  total: number;
+  myVote: number | null;
+  endsAt: string;
+  closed: boolean;
 };
 
 export type CommunityNoteShown = {

@@ -411,6 +411,7 @@ export function AppShell({
                 { href: "/channels", label: t("Channels") },
                 { href: "/communities", label: t("Campus") },
                 { href: "/real", label: t("Real (two-sided photo)") },
+                { href: "/poll", label: t("Poll") },
                 { href: "/map", label: t("Friend map") },
                 { href: "/notes", label: t("Notes") },
                 { href: "/drafts", label: t("Drafts") },

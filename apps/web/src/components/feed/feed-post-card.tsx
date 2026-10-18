@@ -1,5 +1,6 @@
 "use client";
 
+import { PostPollCard } from "@/components/feed/post-poll";
 import { useT } from "@/lib/i18n";
 import {
   LazyCommentsModal as CommentsModal,
@@ -406,6 +407,9 @@ export function FeedPostCard({
       </FeedMedia>
 
       <div className="px-4 pb-4 pt-3">
+        {post.poll ? (
+          <PostPollCard postId={post.id} initial={post.poll} isOwn={Boolean(post.isOwn)} />
+        ) : null}
         {post.communityNote ? (
           <CommunityNoteBox postId={post.id} note={post.communityNote} />
         ) : null}

@@ -35,6 +35,8 @@ export type UploadJob = {
   remixOfId?: string;
   /** Crop chosen in the composer (width / height); overrides measuring. */
   aspectRatio?: number;
+  /** Feed poll attached to the post. */
+  poll?: { question: string; options: string[]; durationHours: number };
   followersOnly?: boolean;
   collabUsernames?: string[];
   taggedUsernames?: string[];
@@ -65,6 +67,7 @@ type UploadQueueContextValue = {
     audioUrl?: string;
     remixOfId?: string;
     aspectRatio?: number;
+    poll?: { question: string; options: string[]; durationHours: number };
   followersOnly?: boolean;
   collabUsernames?: string[];
     taggedUsernames?: string[];
@@ -170,6 +173,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             audioTitle: next.audioTitle,
             audioUrl: next.audioUrl,
             remixOfId: next.remixOfId,
+            poll: next.poll,
             followersOnly: next.followersOnly || undefined,
             collabUsernames: next.collabUsernames?.length
               ? next.collabUsernames
@@ -230,6 +234,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       audioUrl?: string;
       remixOfId?: string;
       aspectRatio?: number;
+      poll?: { question: string; options: string[]; durationHours: number };
   followersOnly?: boolean;
   collabUsernames?: string[];
       taggedUsernames?: string[];
@@ -260,6 +265,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         audioUrl: input.audioUrl?.trim() || undefined,
         remixOfId: input.remixOfId,
         aspectRatio: input.aspectRatio,
+        poll: input.poll,
         followersOnly: input.followersOnly,
         collabUsernames: input.collabUsernames,
         taggedUsernames: input.taggedUsernames,
