@@ -7,6 +7,7 @@ import type { PostItem } from "@/lib/types";
 import { postPath } from "@/lib/post-url";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Button } from "@/components/ui/button";
+import { compactCount } from "@/lib/format";
 
 export function PostsGrid({
   posts,
@@ -197,11 +198,4 @@ export function PostsGrid({
       </div>
     </div>
   );
-}
-
-/** 1234 → "1.2K", 2500000 → "2.5M" (grid hover counts). */
-function compactCount(n: number): string {
-  if (n < 1000) return String(n);
-  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0).replace(/\.0$/, "")}K`;
-  return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
 }

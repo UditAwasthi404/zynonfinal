@@ -20,6 +20,7 @@ import { FollowListModal } from "./follow-list-modal";
 import { HighlightsRow } from "@/components/stories/highlights-row";
 import { NewPostModal } from "./new-post-modal";
 import { PostsGrid } from "./posts-grid";
+import { compactCount } from "@/lib/format";
 import { ProfileTabs, type ProfileTab } from "./profile-tabs";
 
 function profileKey(username: string) {
@@ -356,8 +357,11 @@ export function ProfileView({ username }: { username: string }) {
 
               <ul className="mt-6 flex justify-center gap-6 text-sm sm:justify-start md:gap-8">
                 <li>
-                  <span className="block font-display text-lg font-bold leading-none tracking-tight">
-                    {profile.postsCount}
+                  <span
+                      className="block font-display text-lg font-bold leading-none tracking-tight"
+                      title={profile.postsCount.toLocaleString()}
+                    >
+                    {compactCount(profile.postsCount)}
                   </span>
                   <span className="mt-1 block text-xs text-[var(--z-muted)]">
                     {profile.postsCount === 1 ? "post" : "posts"}
@@ -369,8 +373,11 @@ export function ProfileView({ username }: { username: string }) {
                     className="text-left transition-opacity hover:opacity-70"
                     onClick={() => setListMode("followers")}
                   >
-                    <span className="block font-display text-lg font-bold leading-none tracking-tight">
-                      {profile.followersCount}
+                    <span
+                      className="block font-display text-lg font-bold leading-none tracking-tight"
+                      title={profile.followersCount.toLocaleString()}
+                    >
+                      {compactCount(profile.followersCount)}
                     </span>
                     <span className="mt-1 block text-xs text-[var(--z-muted)]">
                       followers
@@ -383,8 +390,11 @@ export function ProfileView({ username }: { username: string }) {
                     className="text-left transition-opacity hover:opacity-70"
                     onClick={() => setListMode("following")}
                   >
-                    <span className="block font-display text-lg font-bold leading-none tracking-tight">
-                      {profile.followingCount}
+                    <span
+                      className="block font-display text-lg font-bold leading-none tracking-tight"
+                      title={profile.followingCount.toLocaleString()}
+                    >
+                      {compactCount(profile.followingCount)}
                     </span>
                     <span className="mt-1 block text-xs text-[var(--z-muted)]">
                       following
