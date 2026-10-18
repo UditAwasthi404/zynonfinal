@@ -15,7 +15,7 @@ import { useNewPosts } from "@/hooks/use-new-posts";
 import { usePrefersReducedMotion } from "@/lib/use-media-query";
 import { patchPostInFeeds } from "@/lib/feed-cache";
 import { AppShell } from "@/components/layout/app-shell";
-import { NewPostModal } from "@/components/profile/new-post-modal";
+import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
 import { StoriesTray } from "@/components/stories/stories-tray";
 import { HomeComposer } from "@/components/home/home-composer";
 import { HomeFeedModes } from "@/components/home/home-feed-modes";

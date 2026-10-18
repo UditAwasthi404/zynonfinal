@@ -8,8 +8,10 @@ import type { StoryTrayGroup } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar } from "@/components/profile/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { NewStoryModal } from "./new-story-modal";
-import { StoryViewer } from "./story-viewer";
+import {
+  LazyNewStoryModal as NewStoryModal,
+  LazyStoryViewer as StoryViewer,
+} from "@/components/lazy-modals";
 
 const STORIES_KEY = "stories:tray";
 

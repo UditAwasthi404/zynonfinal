@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  LazyCommentsModal as CommentsModal,
+  LazyPostLikersModal as PostLikersModal,
+  LazySharePostModal as SharePostModal,
+} from "@/components/lazy-modals";
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,8 +19,6 @@ import { toast } from "@/components/ui/toaster";
 import { FeedMedia, postSlides } from "@/components/media/feed-media";
 import { Avatar } from "@/components/profile/avatar";
 import { formatPostTime } from "./comment-tree";
-import { CommentsModal } from "./comments-modal";
-import { PostLikersModal } from "./likers-modal";
 import {
   BookmarkIcon,
   CommentIcon,
@@ -23,7 +26,6 @@ import {
   ShareIcon,
 } from "./post-icons";
 import { PostMenu } from "./post-menu";
-import { SharePostModal } from "./share-post-modal";
 
 function renderCaptionWithTags(text: string) {
   const parts = text.split(/(#[A-Za-z0-9_]{1,50})/g);

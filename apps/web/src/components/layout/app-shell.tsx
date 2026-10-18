@@ -14,7 +14,7 @@ import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import { useAuth } from "@/providers/auth-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { Avatar } from "@/components/profile/avatar";
-import { NewPostModal } from "@/components/profile/new-post-modal";
+import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
 
 type NavKey =
   | "home"

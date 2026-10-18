@@ -29,8 +29,10 @@ import type { ChatMessage, InboxThread } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { MessagesUiProvider } from "@/components/messages/messages-context";
-import { NewGroupModal } from "@/components/messages/new-group-modal";
-import { NewMessageModal } from "@/components/messages/new-message-modal";
+import {
+  LazyNewGroupModal as NewGroupModal,
+  LazyNewMessageModal as NewMessageModal,
+} from "@/components/lazy-modals";
 import { Avatar } from "@/components/profile/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";

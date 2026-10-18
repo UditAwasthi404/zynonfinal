@@ -12,7 +12,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { onPostUploaded } from "@/providers/upload-queue-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { MediaFrame } from "@/components/media/media-frame";
-import { NewPostModal } from "@/components/profile/new-post-modal";
+import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { GridSkeleton } from "@/components/ui/skeleton";

@@ -18,7 +18,7 @@ import { Avatar } from "./avatar";
 import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
 import { HighlightsRow } from "@/components/stories/highlights-row";
-import { NewPostModal } from "./new-post-modal";
+import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
 import { PostsGrid } from "./posts-grid";
 import { compactCount } from "@/lib/format";
 import { ProfileTabs, type ProfileTab } from "./profile-tabs";

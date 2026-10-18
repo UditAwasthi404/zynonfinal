@@ -16,8 +16,10 @@ import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "@/components/profile/avatar";
-import { CommentsModal } from "@/components/feed/comments-modal";
-import { SharePostModal } from "@/components/feed/share-post-modal";
+import {
+  LazyCommentsModal as CommentsModal,
+  LazySharePostModal as SharePostModal,
+} from "@/components/lazy-modals";
 import {
   BookmarkIcon,
   CommentIcon,
