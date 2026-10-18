@@ -195,6 +195,7 @@ model User {
   followers            Follow[] @relation("UserFollowers")
   settings             UserSettings?
   usageDays            UsageDay[]
+  mapPresence          MapPresence?
   followRequestsSent   FollowRequest[] @relation("FollowRequestsSent")
   followRequestsRecv   FollowRequest[] @relation("FollowRequestsReceived")
   blocksCreated        Block[]         @relation("BlocksCreated")
@@ -1320,3 +1321,17 @@ model UsageDay {
 
   @@id([userId, day])
 }
+
+/// Friend map: opt-in, city-level only, auto-expiring. No row = ghost mode.
+model MapPresence {
+  userId    String   @id
+  cityKey   String
+  /// MUTUALS (people you follow who follow you back) or CLOSE_FRIENDS
+  audience  String   @default("MUTUALS")
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([cityKey])
+}
+
