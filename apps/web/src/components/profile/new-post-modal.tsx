@@ -51,13 +51,21 @@ export function NewPostModal({
   onClose,
   onQueued,
   defaultAsReel = false,
+  presetAudio = null,
+  remixOfId,
 }: {
   open: boolean;
   onClose: () => void;
   onQueued?: () => void;
   defaultAsReel?: boolean;
+  /** "Use this audio": open as a reel with this sound preselected. */
+  presetAudio?: { audioTitle: string; audioUrl: string | null } | null;
+  /** Reel being remixed (credited as the original). */
+  remixOfId?: string;
 }) {
   const { user } = useAuth();
+  const presetTitle = presetAudio?.audioTitle ?? null;
+  const presetUrl = presetAudio?.audioUrl ?? null;
   const transferredBlobs = useRef(new Set<string>());
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState<"upload" | "url">("upload");
@@ -120,10 +128,25 @@ export function NewPostModal({
     setCaption("");
     setAltText("");
     setLocation("");
-    setAsReel(defaultAsReel);
+    setAsReel(defaultAsReel || Boolean(presetTitle));
     setAlsoOnFeed(false);
-    setMusicTrack(null);
-    setShowMusic(false);
+    if (presetTitle) {
+      const [songTitle, ...rest] = presetTitle.split(" · ");
+      setMusicTrack({
+        id: `preset:${presetTitle}`,
+        videoId: `preset:${presetTitle}`,
+        title: songTitle,
+        artist: rest.join(" · ") || "Original audio",
+        thumbnailUrl: null,
+        url: "",
+        previewUrl: presetUrl,
+        audioUrl: presetUrl,
+      });
+      setShowMusic(true);
+    } else {
+      setMusicTrack(null);
+      setShowMusic(false);
+    }
     setShowCollab(false);
     setShowStickers(false);
     setCollabQuery("");
@@ -158,7 +181,7 @@ export function NewPostModal({
         });
       })
       .catch(() => undefined);
-  }, [open, defaultAsReel]);
+  }, [open, defaultAsReel, presetTitle, presetUrl]);
 
   useEffect(() => {
     const primary = files[0];
@@ -347,6 +370,7 @@ export function NewPostModal({
           aspectRatio: chosenRatio,
           followersOnly: audience === "followers",
           collabUsernames: collabChips,
+          remixOfId,
         });
         setFiles([]);
         setPreviewUrl(null);
@@ -367,6 +391,7 @@ export function NewPostModal({
           aspectRatio: chosenRatio,
           followersOnly: audience === "followers",
           collabUsernames: collabChips,
+          remixOfId,
         });
       }
       onQueued?.();

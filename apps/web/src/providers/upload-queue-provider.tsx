@@ -31,6 +31,8 @@ export type UploadJob = {
   alsoOnFeed?: boolean;
   audioTitle?: string;
   audioUrl?: string;
+  /** Reel this one remixes / reuses audio from. */
+  remixOfId?: string;
   /** Crop chosen in the composer (width / height); overrides measuring. */
   aspectRatio?: number;
   followersOnly?: boolean;
@@ -61,6 +63,7 @@ type UploadQueueContextValue = {
     alsoOnFeed?: boolean;
     audioTitle?: string;
     audioUrl?: string;
+    remixOfId?: string;
     aspectRatio?: number;
   followersOnly?: boolean;
   collabUsernames?: string[];
@@ -166,6 +169,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             alsoOnFeed: next.alsoOnFeed,
             audioTitle: next.audioTitle,
             audioUrl: next.audioUrl,
+            remixOfId: next.remixOfId,
             followersOnly: next.followersOnly || undefined,
             collabUsernames: next.collabUsernames?.length
               ? next.collabUsernames
@@ -224,6 +228,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       alsoOnFeed?: boolean;
       audioTitle?: string;
       audioUrl?: string;
+      remixOfId?: string;
       aspectRatio?: number;
   followersOnly?: boolean;
   collabUsernames?: string[];
@@ -253,6 +258,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         alsoOnFeed: input.alsoOnFeed,
         audioTitle: input.audioTitle?.trim() || undefined,
         audioUrl: input.audioUrl?.trim() || undefined,
+        remixOfId: input.remixOfId,
         aspectRatio: input.aspectRatio,
         followersOnly: input.followersOnly,
         collabUsernames: input.collabUsernames,

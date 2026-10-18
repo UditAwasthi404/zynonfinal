@@ -397,10 +397,13 @@ export function FeedPostCard({
       </FeedMedia>
 
       <div className="px-4 pb-4 pt-3">
-        {!post.audioUrl && post.audioTitle ? (
-          <p className="mb-2 truncate text-[12px] text-[var(--z-muted)]">
+        {post.audioTitle ? (
+          <Link
+            href={`/audio/${encodeURIComponent(post.audioTitle)}${post.isReel ? `?from=${post.id}` : ""}`}
+            className="mb-2 block truncate text-[12px] text-[var(--z-muted)] hover:text-[var(--z-text,inherit)] hover:underline"
+          >
             ♪ {post.audioTitle}
-          </p>
+          </Link>
         ) : null}
 
         <div className="mb-2 mt-2 flex items-center justify-between">

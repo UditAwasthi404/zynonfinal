@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import Link from "next/link";
+import { getLocale, translate } from "@/lib/i18n";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
 import { cld, CldSize, mediaUrl } from "@/lib/media-url";
@@ -623,12 +624,23 @@ export default function ReelsPage() {
                           </p>
                         ) : null}
                         {post.audioTitle ? (
-                          <p className="mt-1.5 truncate text-[12px] text-white/75">
+                          <Link
+                            href={`/audio/${encodeURIComponent(post.audioTitle)}?from=${post.id}`}
+                            className="mt-1.5 block truncate text-[12px] text-white/75 hover:text-white hover:underline"
+                          >
                             ♪ {post.audioTitle}
-                          </p>
+                          </Link>
                         ) : null}
                       </div>
                       <div className="pointer-events-auto mt-3 flex items-center gap-2">
+                        {post.audioTitle ? (
+                          <Link
+                            href={`/audio/${encodeURIComponent(post.audioTitle)}?from=${post.id}`}
+                            className="rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold backdrop-blur-sm hover:bg-white/25"
+                          >
+                            ♪ {translate(getLocale(), "Use audio")}
+                          </Link>
+                        ) : null}
                         <button
                           type="button"
                           className="rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold backdrop-blur-sm"

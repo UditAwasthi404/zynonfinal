@@ -25,6 +25,7 @@ import type {
   PostDraft,
   PostItem,
   UsageSummary,
+  AudioPage,
   MapCity,
   MapFriend,
   MapPresenceView,
@@ -1155,6 +1156,10 @@ export const api = {
       method: "PATCH",
       body: input,
     });
+  },
+
+  reelsAudio(title: string) {
+    return request<AudioPage>(`/reels/audio?title=${encodeURIComponent(title)}`);
   },
 
   mapCities() {

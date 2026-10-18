@@ -108,6 +108,17 @@ export type QuietState = {
   statusText: string | null;
 };
 
+export type AudioPage = {
+  audioTitle: string;
+  title: string;
+  artist: string | null;
+  audioUrl: string | null;
+  reelsCount: number;
+  originalPostId: string | null;
+  originalAuthor: { id: string; username: string; fullName: string | null; avatarUrl: string | null } | null;
+  items: PostItem[];
+};
+
 export type MapCity = { key: string; name: string; state: string; lat: number; lng: number };
 export type MapPresenceView = {
   ghost: boolean;
