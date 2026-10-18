@@ -26,7 +26,7 @@ export function Toggle({
     >
       <span
         className={[
-          "absolute top-0.5 h-6 w-6 rounded-full bg-[var(--z-surface)] shadow transition-transform",
+          "absolute left-0 top-0.5 h-6 w-6 rounded-full bg-[var(--z-surface)] shadow transition-transform",
           checked ? "translate-x-[22px]" : "translate-x-0.5",
         ].join(" ")}
       />
