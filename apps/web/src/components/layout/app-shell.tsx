@@ -484,7 +484,10 @@ export function AppShell({
                 onClick={item.action}
                 className="flex flex-1 items-center justify-center"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--z-create-grad)] text-white shadow-lg">
+                <span
+                  className="flex h-9 w-11 items-center justify-center rounded-[12px] text-[var(--z-bg)] shadow-md transition-transform active:scale-90"
+                  style={{ background: "var(--z-create-grad)" }}
+                >
                   <NavIcon name="create" />
                 </span>
               </button>
