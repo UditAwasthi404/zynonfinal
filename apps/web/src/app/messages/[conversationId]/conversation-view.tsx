@@ -39,6 +39,7 @@ import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { useCall } from "@/providers/call-provider";
 import { StreakBadge, StreakWarning } from "@/components/messages/streak-badge";
+import { PeerQuietBanner } from "@/components/wellbeing/peer-quiet-banner";
 
 type SendAck = {
   ok: boolean;
@@ -1082,6 +1083,9 @@ export function ConversationView({
         ) : null}
         {!isGroup && otherName ? (
           <StreakWarning streak={thread.streak} name={otherName} />
+        ) : null}
+        {!isGroup && otherName ? (
+          <PeerQuietBanner quiet={thread.peerQuiet} name={otherName} />
         ) : null}
         {vanishMode ? (
           <div className="z-msg-vanish-banner shrink-0 px-3 py-1.5 text-center text-[11px] font-medium">

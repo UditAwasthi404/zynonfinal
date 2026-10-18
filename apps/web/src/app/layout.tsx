@@ -7,6 +7,7 @@ import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { UploadQueueProvider } from "@/providers/upload-queue-provider";
 import { Toaster } from "@/components/ui/toaster";
+import { UsageTracker } from "@/components/wellbeing/usage-tracker";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -65,6 +66,7 @@ export default function RootLayout({
             <AuthProvider>
               <CallProvider>
                 <UploadQueueProvider>{children}</UploadQueueProvider>
+                <UsageTracker />
               </CallProvider>
             </AuthProvider>
           </QueryProvider>

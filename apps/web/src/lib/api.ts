@@ -24,6 +24,7 @@ import type {
   NotificationsPage,
   PostDraft,
   PostItem,
+  UsageSummary,
   CollectionCover,
   Community,
   CommunityPost,
@@ -1151,6 +1152,17 @@ export const api = {
       method: "PATCH",
       body: input,
     });
+  },
+
+  getUsage(days = 7) {
+    return request<UsageSummary>(`/settings/usage?days=${days}`);
+  },
+
+  pingUsage(seconds: number) {
+    return request<{ day: string; todaySeconds: number; dailyLimitMinutes: number | null }>(
+      "/settings/usage/ping",
+      { method: "POST", body: { seconds } },
+    );
   },
 
   listFollowRequests() {

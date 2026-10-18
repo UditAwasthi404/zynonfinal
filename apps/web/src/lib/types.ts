@@ -90,7 +90,29 @@ export type UserSettings = {
   reelsFocusLimit?: number | null;
   hideReadReceipts?: boolean;
   panicMuteUntil?: string | null;
+  quietModeUntil?: string | null;
+  takeABreakReminders?: boolean;
+  quietScheduleStart?: number | null;
+  quietScheduleEnd?: number | null;
+  quietStatusText?: string | null;
+  /** Server-computed; read-only. */
+  quiet?: QuietState;
+  dailyLimitMinutes?: number | null;
   updatedAt: string;
+};
+
+export type QuietState = {
+  active: boolean;
+  reason: "manual" | "schedule" | null;
+  until: string | null;
+  statusText: string | null;
+};
+
+export type UsageSummary = {
+  days: { day: string; seconds: number }[];
+  todaySeconds: number;
+  averageSeconds: number;
+  dailyLimitMinutes: number | null;
 };
 
 export type PublicProfile = {
@@ -462,6 +484,8 @@ export type ConversationThread = {
   /** When the other person last read this thread */
   peerLastReadAt?: string | null;
   peerLastDeliveredAt?: string | null;
+  /** Peer is in quiet mode (accepted 1:1 chats only). */
+  peerQuiet?: QuietState | null;
   disappearAfterSec?: number | null;
   vanishMode?: boolean;
   theme?: string | null;

@@ -7,6 +7,7 @@ import { ApiError, api } from "@/lib/api";
 import type { NotificationItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { QuietChip } from "@/components/wellbeing/quiet-chip";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -140,6 +141,7 @@ export default function NotificationsPage() {
           ) : null}
         </header>
 
+        <QuietChip />
         <CollabInvites />
 
         {error ? (
