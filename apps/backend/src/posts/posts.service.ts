@@ -644,6 +644,50 @@ export class PostsService {
     return this.enrichPosts(viewerId, rows);
   }
 
+  /** Hashtags whose name starts with `q` (Search → Tags), busiest first. */
+  async searchHashtags(q: string) {
+    const term = q.trim().replace(/^#+/, '').toLowerCase();
+    if (!term) return [];
+    const rows = await this.prisma.hashtag.findMany({
+      where: { name: { startsWith: term } },
+      orderBy: { posts: { _count: 'desc' } },
+      take: 20,
+      select: { name: true, _count: { select: { posts: true } } },
+    });
+    return rows.map((r) => ({ name: r.name, postCount: r._count.posts }));
+  }
+
+  /** Caption search for Search → Posts, respecting privacy and blocks. */
+  async searchPosts(viewerId: string, q: string) {
+    const term = q.trim();
+    if (term.length < 2) return [];
+    const visible = await this.visiblePostsWhere(viewerId);
+    const rows = await this.prisma.post.findMany({
+      where: {
+        caption: { contains: term.slice(0, 80), mode: 'insensitive' },
+        ...visible,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+      select: {
+        id: true,
+        imageUrl: true,
+        mediaType: true,
+        aspectRatio: true,
+        caption: true,
+        altText: true,
+        location: true,
+        createdAt: true,
+        userId: true,
+        archivedAt: true,
+        isReel: true,
+        pinnedAt: true,
+        user: { select: authorSelect },
+      },
+    });
+    return this.enrichPosts(viewerId, rows);
+  }
+
   /**
    * Posts a viewer may see in grids/search: live (not archived/scheduled),
    * author active, no block either way, private authors only if followed.

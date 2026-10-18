@@ -76,6 +76,16 @@ export class PostsController {
     });
   }
 
+  @Get('search/tags')
+  searchTags(@Query('q') q?: string) {
+    return this.postsService.searchHashtags(q ?? '');
+  }
+
+  @Get('search/posts')
+  searchPosts(@CurrentUser() user: AuthUser, @Query('q') q?: string) {
+    return this.postsService.searchPosts(user.id, q ?? '');
+  }
+
   @Get('tags/following')
   followedTags(@CurrentUser() user: AuthUser) {
     return this.postsService.listFollowedHashtags(user.id);
