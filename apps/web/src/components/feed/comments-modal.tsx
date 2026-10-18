@@ -13,6 +13,8 @@ import { useAuth } from "@/providers/auth-provider";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Modal } from "@/components/profile/modal";
 import { Button } from "@/components/ui/button";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { UserRowSkeleton } from "@/components/ui/skeleton";
@@ -50,6 +52,8 @@ export function CommentsModal({
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
+  // Phones get an Instagram-style bottom sheet without the media pane.
+  const narrow = useMediaQuery("(max-width: 1023px)");
 
   useEffect(() => {
     if (!open) return;
@@ -204,6 +208,96 @@ export function CommentsModal({
     }
   }
 
+  // Comments list + composer; shared by the desktop modal and phone sheet.
+  const panel = (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+        {comments === null ? (
+          <UserRowSkeleton count={4} />
+        ) : comments.length === 0 ? (
+          <EmptyState
+            icon={<EmptyIcon name="chat" />}
+            title="No comments yet"
+            description="Start the conversation."
+          />
+        ) : (
+          <CommentThread
+            comments={comments}
+            onReply={(c) => setReplyTo(c)}
+            onDelete={(c) => void remove(c)}
+            onToggleLike={(c) => void toggleLike(c)}
+          />
+        )}
+      </div>
+
+      <div className="shrink-0 border-t border-[var(--z-border)] px-4 py-3 sm:px-5">
+        {replyTo ? (
+          <p className="mb-2 flex items-center gap-2 text-xs text-[var(--z-muted)]">
+            Replying to @{replyTo.author.username}
+            <button
+              type="button"
+              className="font-semibold text-[var(--z-accent)]"
+              onClick={() => setReplyTo(null)}
+            >
+              Cancel
+            </button>
+          </p>
+        ) : null}
+        {error ? (
+          <p className="mb-2 text-sm text-[var(--z-danger)]">{error}</p>
+        ) : null}
+        <div
+          className="mb-2 flex justify-between gap-1"
+          role="group"
+          aria-label="Quick emoji"
+        >
+          {QUICK_EMOJIS.map((e) => (
+            <button
+              key={e}
+              type="button"
+              className="rounded-full px-1.5 py-0.5 text-xl leading-none transition-transform hover:scale-110 active:scale-95 motion-reduce:transform-none"
+              onClick={() => {
+                setText((t) => t + e);
+                inputRef.current?.focus();
+              }}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+        <form onSubmit={submit} className="flex items-center gap-2">
+          <MentionInput
+            inputRef={inputRef}
+            value={text}
+            onChange={setText}
+            maxLength={2200}
+            placeholder={
+              replyTo
+                ? `Reply to @${replyTo.author.username}…`
+                : "Add a comment… (@ to tag)"
+            }
+          />
+          <Button type="submit" disabled={!text.trim() || !user}>
+            Post
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+
+  if (narrow) {
+    return (
+      <BottomSheet open={open} onClose={onClose} label="Comments">
+        <div className="flex h-[78dvh] flex-col">
+          <p className="shrink-0 border-b border-[var(--z-border)] pb-2.5 pt-1 text-center text-sm font-semibold">
+            Comments
+          </p>
+          {panel}
+        </div>
+      </BottomSheet>
+    );
+  }
+
   return (
     <Modal
       open={open}
@@ -227,79 +321,7 @@ export function CommentsModal({
           />
         </div>
 
-        <div className="flex min-h-0 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-            {comments === null ? (
-              <UserRowSkeleton count={4} />
-            ) : comments.length === 0 ? (
-              <EmptyState
-                icon={<EmptyIcon name="chat" />}
-                title="No comments yet"
-                description="Start the conversation."
-              />
-            ) : (
-              <CommentThread
-                comments={comments}
-                onReply={(c) => setReplyTo(c)}
-                onDelete={(c) => void remove(c)}
-                onToggleLike={(c) => void toggleLike(c)}
-              />
-            )}
-          </div>
-
-          <div className="shrink-0 border-t border-[var(--z-border)] px-4 py-3 sm:px-5">
-            {replyTo ? (
-              <p className="mb-2 flex items-center gap-2 text-xs text-[var(--z-muted)]">
-                Replying to @{replyTo.author.username}
-                <button
-                  type="button"
-                  className="font-semibold text-[var(--z-accent)]"
-                  onClick={() => setReplyTo(null)}
-                >
-                  Cancel
-                </button>
-              </p>
-            ) : null}
-            {error ? (
-              <p className="mb-2 text-sm text-[var(--z-danger)]">{error}</p>
-            ) : null}
-            <div
-              className="mb-2 flex justify-between gap-1"
-              role="group"
-              aria-label="Quick emoji"
-            >
-              {QUICK_EMOJIS.map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  className="rounded-full px-1.5 py-0.5 text-xl leading-none transition-transform hover:scale-110 active:scale-95 motion-reduce:transform-none"
-                  onClick={() => {
-                    setText((t) => t + e);
-                    inputRef.current?.focus();
-                  }}
-                >
-                  {e}
-                </button>
-              ))}
-            </div>
-            <form onSubmit={submit} className="flex items-center gap-2">
-              <MentionInput
-                inputRef={inputRef}
-                value={text}
-                onChange={setText}
-                maxLength={2200}
-                placeholder={
-                  replyTo
-                    ? `Reply to @${replyTo.author.username}…`
-                    : "Add a comment… (@ to tag)"
-                }
-              />
-              <Button type="submit" disabled={!text.trim() || !user}>
-                Post
-              </Button>
-            </form>
-          </div>
-        </div>
+        {panel}
       </div>
     </Modal>
   );
