@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -27,10 +28,8 @@ import {
   HeartIcon,
   ShareIcon,
 } from "@/components/feed/post-icons";
-import {
-  IkVideo,
-  type IkVideoHandle,
-} from "@/components/media/ik-video-player";
+import type { IkVideoHandle } from "@/components/media/ik-video-player";
+import { LazyIkVideo as IkVideo } from "@/components/media/lazy-ik-video";
 import { Button } from "@/components/ui/button";
 import { ReelSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toaster";
@@ -466,6 +465,18 @@ export default function ReelsPage() {
                     data-reel-id={post.id}
                     className="relative h-full min-h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom,0px))] w-full snap-start snap-always bg-black md:min-h-[min(85dvh,760px)]"
                   >
+                    <Suspense
+                      fallback={
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={cld(post.imageUrl, { w: CldSize.reelPoster, poster: true })}
+                          alt=""
+                          fetchPriority={index === 0 ? "high" : "auto"}
+                          loading={index <= 1 ? "eager" : "lazy"}
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                      }
+                    >
                     <IkVideo
                       ref={(handle) => {
                         if (handle) videoRefs.current.set(post.id, handle);
@@ -490,6 +501,7 @@ export default function ReelsPage() {
                       className="absolute inset-0 h-full w-full"
                       onClick={() => onSlideTap(post)}
                     />
+                    </Suspense>
 
                     {paused && activeId === post.id ? (
                       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

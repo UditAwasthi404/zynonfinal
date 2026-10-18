@@ -157,7 +157,37 @@ function teardownAbly() {
   ablyUserId = null;
 }
 
+/**
+ * Resolve once the page has loaded and the main thread is idle (capped at
+ * 6 s), so the ~55 KB realtime client never competes with first paint.
+ */
+function afterFirstPaint(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    const cap = window.setTimeout(finish, 6000);
+    const idle = () => {
+      const ric = window.requestIdleCallback;
+      const go = () => {
+        window.clearTimeout(cap);
+        finish();
+      };
+      if (ric) ric(go, { timeout: 2000 });
+      else window.setTimeout(go, 500);
+    };
+    if (document.readyState === "complete") idle();
+    else window.addEventListener("load", idle, { once: true });
+  });
+}
+
 async function startAbly(first: AblyTypes.TokenRequest, gen: number) {
+  await afterFirstPaint();
+  if (gen !== generation) return;
   const Ably = await import("ably");
   if (gen !== generation) return;
 

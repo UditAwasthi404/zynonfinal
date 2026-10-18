@@ -1,17 +1,10 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { isVideoMedia } from "@/lib/media-kind";
 import { cld, CldSize, mediaUrl } from "@/lib/media-url";
 import type { IkVideo as IkVideoT, IkVideoHandle } from "@/components/media/ik-video-player";
-
-/**
- * The ImageKit player (Video.js + HLS) is ~250 KB gzipped. Load it only when
- * a feed video actually renders, so image-only screens never pay for it.
- */
-const IkVideo = lazy(() =>
-  import("@/components/media/ik-video-player").then((m) => ({ default: m.IkVideo })),
-);
+import { LazyIkVideo as IkVideo } from "@/components/media/lazy-ik-video";
 
 export type MediaKind = "IMAGE" | "VIDEO";
 
