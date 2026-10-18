@@ -960,7 +960,13 @@ export function MessagesShell({
             )}
           </section>
 
-          <section className="flex min-w-0 flex-1 flex-col bg-[var(--z-bg)]">
+          <section
+            className={[
+              "min-w-0 flex-1 flex-col bg-[var(--z-bg)]",
+              // Phones show either the inbox or a thread, never both.
+              hideListOnMobile ? "flex" : "hidden md:flex",
+            ].join(" ")}
+          >
             {children}
           </section>
         </div>
