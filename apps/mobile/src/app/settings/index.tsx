@@ -20,6 +20,7 @@ import { colors, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar, Button, Field, Loading } from "@/components/ui";
 import { API_URL } from "@/lib/config";
+import { toast } from "@/lib/toast";
 
 const DM_OPTIONS: { value: AudienceOption; label: string }[] = [
   { value: "EVERYONE", label: "Everyone" },
@@ -88,7 +89,7 @@ export default function SettingsScreen() {
       setSettings(next);
     } catch {
       setSettings(prev);
-      Alert.alert("Couldn’t save", "Try again in a moment.");
+      toast.error("Couldn’t save settings. Try again in a moment.");
     } finally {
       setSaving(false);
     }

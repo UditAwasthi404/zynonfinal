@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { api } from "@/lib/api";
 import type { UserSettings } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { Button, Loading } from "@/components/ui";
+import { toast } from "@/lib/toast";
 
 export default function AlgorithmScreen() {
   const [settings, setSettings] = useState<UserSettings | null>(null);
@@ -37,7 +38,7 @@ export default function AlgorithmScreen() {
               suggestedFeedEnabled: !settings.suggestedFeedEnabled,
             })
             .then(setSettings)
-            .catch(() => Alert.alert("Could not update"));
+            .catch(() => toast.error("Couldn’t update. Try again."));
         }}
       />
       <Button
@@ -49,7 +50,7 @@ export default function AlgorithmScreen() {
               suggestedFeedEnabled: false,
             })
             .then(setSettings)
-            .catch(() => Alert.alert("Could not update"));
+            .catch(() => toast.error("Couldn’t update. Try again."));
         }}
       />
     </View>

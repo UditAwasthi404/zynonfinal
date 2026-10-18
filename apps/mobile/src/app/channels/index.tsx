@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -11,6 +10,7 @@ import { Stack } from "expo-router";
 import { api } from "@/lib/api";
 import { colors, space } from "@/lib/theme";
 import { Button, Empty, Field, Loading } from "@/components/ui";
+import { toast } from "@/lib/toast";
 
 type Channel = {
   id: string;
@@ -78,7 +78,7 @@ export default function ChannelsScreen() {
                 setName("");
                 return load();
               })
-              .catch(() => Alert.alert("Could not create channel"));
+              .catch(() => toast.error("Couldn’t create the channel."));
           }}
         />
       </View>
@@ -132,7 +132,7 @@ export default function ChannelsScreen() {
                     setReply("");
                     return openChannel(activeId);
                   })
-                  .catch(() => Alert.alert("Could not send"));
+                  .catch(() => toast.error("Couldn’t send. Try again."));
               }}
             />
           </View>

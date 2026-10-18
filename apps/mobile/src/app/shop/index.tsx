@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -10,6 +9,7 @@ import { Stack } from "expo-router";
 import { api } from "@/lib/api";
 import { colors, space } from "@/lib/theme";
 import { Button, Empty, Field, Loading } from "@/components/ui";
+import { toast } from "@/lib/toast";
 
 type Product = {
   id: string;
@@ -77,7 +77,7 @@ export default function ShopScreen() {
                 setPrice("");
                 return load();
               })
-              .catch(() => Alert.alert("Could not add product"));
+              .catch(() => toast.error("Couldn’t add the product."));
           }}
         />
       </View>

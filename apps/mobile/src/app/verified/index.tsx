@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { colors, space } from "@/lib/theme";
 import { Button } from "@/components/ui";
+import { toast } from "@/lib/toast";
 
 export default function VerifiedScreen() {
   const { user, refreshUser } = useAuth();
@@ -30,10 +31,10 @@ export default function VerifiedScreen() {
             void api
               .requestVerification()
               .then(async () => {
-                Alert.alert("Submitted", "We’ll review your request.");
+                toast.success("Request submitted. We’ll review it soon.");
                 await refreshUser();
               })
-              .catch(() => Alert.alert("Could not submit"))
+              .catch(() => toast.error("Couldn’t submit. Try again."))
               .finally(() => setBusy(false));
           }}
         />
