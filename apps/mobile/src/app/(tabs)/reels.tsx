@@ -22,7 +22,8 @@ import { mediaUrl } from "@/lib/config";
 import { getExpoAv } from "@/lib/safe-native";
 import type { PostItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
-import { Avatar, Empty, Loading } from "@/components/ui";
+import { Avatar, Empty } from "@/components/ui";
+import { ReelSkeleton } from "@/components/skeleton";
 
 type Rail = "foryou" | "following";
 
@@ -397,7 +398,7 @@ export default function ReelsScreen() {
     });
   }, [index, items, focusStop, focused]);
 
-  if (loading && !items.length) return <Loading />;
+  if (loading && !items.length) return <ReelSkeleton />;
 
   if (focusStop) {
     return (
