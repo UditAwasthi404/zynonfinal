@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 export default function ArchiveSettingsPage() {
+  const t = useT();
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export default function ArchiveSettingsPage() {
         <SettingsRowSkeleton />
       ) : posts.length === 0 ? (
         <p className="rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-10 text-center text-sm text-[var(--z-muted)]">
-          No archived posts. Archive from your profile post menu.
+          {t("No archived posts. Archive from your profile post menu.")}
         </p>
       ) : (
         <div className="space-y-4">

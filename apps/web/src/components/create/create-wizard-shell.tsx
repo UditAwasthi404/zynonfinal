@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import {
   useEffect,
   useId,
@@ -56,6 +57,7 @@ export function CreateWizardShell({
   headerAction,
 }: Props) {
   const titleId = useId();
+  const t = useT();
   const panelRef = useRef<HTMLDivElement>(null);
   const firstFocus = useRef<HTMLButtonElement>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -151,7 +153,7 @@ export function CreateWizardShell({
                 {title}
               </h2>
               <p className="text-[11px] text-[var(--z-muted)]">
-                Step {stepIndex + 1} of {steps.length}
+                {t("Step {n} of {total}", { n: stepIndex + 1, total: steps.length })}
                 {step ? ` · ${step.label}` : ""}
               </p>
             </div>
@@ -198,7 +200,7 @@ export function CreateWizardShell({
                   disabled={busy}
                   onClick={onBack}
                 >
-                  Back
+                  {t("Back")}
                 </Button>
               ) : (
                 <Button
@@ -207,7 +209,7 @@ export function CreateWizardShell({
                   disabled={busy}
                   onClick={requestClose}
                 >
-                  Cancel
+                  {t("Cancel")}
                 </Button>
               )}
               {onNext ? (
@@ -226,10 +228,10 @@ export function CreateWizardShell({
 
       <ConfirmDialog
         open={discardOpen}
-        title="Discard this draft?"
-        description="Unsaved media, tags, and caption will be lost."
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
+        title={t("Discard this draft?")}
+        description={t("Unsaved media, tags, and caption will be lost.")}
+        confirmLabel={t("Discard")}
+        cancelLabel={t("Keep editing")}
         tone="warning"
         onCancel={() => setDiscardOpen(false)}
         onConfirm={() => {

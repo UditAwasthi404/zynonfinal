@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ApiError, api } from "@/lib/api";
@@ -26,6 +27,7 @@ export function LikersModal({
   load: () => Promise<{ count: number; items: LikerRow[] }>;
   layer?: "default" | "story";
 }) {
+  const t = useT();
   const [items, setItems] = useState<LikerRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +42,7 @@ export function LikersModal({
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof ApiError ? err.message : "Could not load");
+        setError(err instanceof ApiError ? err.message : t("Could not load"));
         setItems([]);
       });
     return () => {
@@ -50,14 +52,14 @@ export function LikersModal({
   }, [open, sourceKey]);
 
   return (
-    <Modal open={open} title={title} onClose={onClose} layer={layer}>
+    <Modal open={open} title={t(title)} onClose={onClose} layer={layer}>
       {error ? (
         <p className="px-1 py-4 text-sm text-[var(--z-accent)]">{error}</p>
       ) : items === null ? (
         <UserRowSkeleton count={4} />
       ) : items.length === 0 ? (
         <p className="px-1 py-8 text-center text-sm text-[var(--z-muted)]">
-          Nobody yet
+          {t("Nobody yet")}
         </p>
       ) : (
         <ul className="flex flex-col gap-1">
@@ -95,10 +97,11 @@ export function PostLikersModal({
   postId: string;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <LikersModal
       open={open}
-      title="Likes"
+      title={t("Likes")}
       sourceKey={postId}
       onClose={onClose}
       load={() => api.listPostLikers(postId)}

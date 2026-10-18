@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { postAbsoluteUrl } from "@/lib/post-url";
@@ -34,6 +35,7 @@ export function PostMenu({
   const [notesOpen, setNotesOpen] = useState(false);
   const isOwn = Boolean(post.isOwn);
   const { user } = useAuth();
+  const t = useT();
 
   async function copyLink() {
     const url = postAbsoluteUrl(post.id);
@@ -46,7 +48,7 @@ export function PostMenu({
         setOpen(false);
       }, 600);
     } catch {
-      setError("Could not copy link");
+      setError(t("Could not copy link"));
     }
   }
 
@@ -58,9 +60,9 @@ export function PostMenu({
       await api.archivePost(post.id);
       setOpen(false);
       onArchived?.();
-      toast.message("Archived");
+      toast.message(t("Archived"));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not archive");
+      setError(err instanceof ApiError ? err.message : t("Could not archive"));
     } finally {
       setBusy(false);
     }
@@ -75,10 +77,10 @@ export function PostMenu({
       setConfirmDelete(false);
       setOpen(false);
       onDeleted?.();
-      toast.message("Post deleted");
+      toast.message(t("Post deleted"));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not delete");
-      toast.error("Couldn't delete. Try again.");
+      setError(err instanceof ApiError ? err.message : t("Could not delete"));
+      toast.error(t("Couldn't delete. Try again."));
     } finally {
       setBusy(false);
     }
@@ -151,9 +153,9 @@ export function PostMenu({
         reason: "OTHER",
       });
       setOpen(false);
-      toast.success("Thanks. We'll review this.");
+      toast.success(t("Thanks. We'll review this."));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not report");
+      setError(err instanceof ApiError ? err.message : t("Could not report"));
     } finally {
       setBusy(false);
     }
@@ -161,7 +163,7 @@ export function PostMenu({
 
   async function editCaption() {
     if (!isOwn || busy) return;
-    const next = window.prompt("Edit caption", post.caption ?? "");
+    const next = window.prompt(t("Edit caption"), post.caption ?? "");
     if (next === null) return;
     setBusy(true);
     setError(null);
@@ -170,7 +172,7 @@ export function PostMenu({
       setOpen(false);
       onUpdated?.(updated);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update");
+      setError(err instanceof ApiError ? err.message : t("Could not update"));
     } finally {
       setBusy(false);
     }
@@ -179,7 +181,7 @@ export function PostMenu({
   async function editAltText() {
     if (!isOwn || busy) return;
     const next = window.prompt(
-      "Alt text (for accessibility)",
+      t("Alt text (for accessibility)"),
       post.altText ?? "",
     );
     if (next === null) return;
@@ -192,7 +194,7 @@ export function PostMenu({
       setOpen(false);
       onUpdated?.(updated);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update");
+      setError(err instanceof ApiError ? err.message : t("Could not update"));
     } finally {
       setBusy(false);
     }
@@ -200,7 +202,7 @@ export function PostMenu({
 
   async function leaveCollab() {
     if (busy) return;
-    if (!window.confirm("Remove yourself as a collaborator? The post will leave your profile.")) return;
+    if (!window.confirm(t("Remove yourself as a collaborator? The post will leave your profile."))) return;
     setBusy(true);
     setError(null);
     try {
@@ -214,16 +216,16 @@ export function PostMenu({
         ),
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update");
+      setError(err instanceof ApiError ? err.message : t("Could not update"));
     } finally {
       setBusy(false);
     }
   }
 
   const sheet = (
-    <BottomSheet open={open} onClose={() => setOpen(false)} label="Post options" role="menu">
+    <BottomSheet open={open} onClose={() => setOpen(false)} label={t("Post options")} role="menu">
 
-              <SheetSection>Share</SheetSection>
+              <SheetSection>{t("Share")}</SheetSection>
               {onShare ? (
                 <SheetItem
                   onClick={() => {
@@ -231,62 +233,62 @@ export function PostMenu({
                     onShare();
                   }}
                 >
-                  Share to…
+                  {t("Share to…")}
                 </SheetItem>
               ) : null}
               <SheetItem onClick={() => void copyLink()}>
-                {copied ? "Link copied" : "Copy link"}
+                {copied ? t("Link copied") : t("Copy link")}
               </SheetItem>
 
-              <SheetSection>Manage</SheetSection>
+              <SheetSection>{t("Manage")}</SheetSection>
               <SheetItem
                 onClick={() => {
                   setOpen(false);
                   setNotesOpen(true);
                 }}
               >
-                Community notes
+                {t("Community notes")}
               </SheetItem>
               {post.isCollaborator ? (
                 <SheetItem onClick={() => void leaveCollab()} disabled={busy}>
-                  Remove me as collaborator
+                  {t("Remove me as collaborator")}
                 </SheetItem>
               ) : null}
               {isOwn ? (
                 <>
                   <SheetItem onClick={() => void editCaption()} disabled={busy}>
-                    Edit caption
+                    {t(t("Edit caption"))}
                   </SheetItem>
                   <SheetItem onClick={() => void editAltText()} disabled={busy}>
-                    Edit alt text
+                    {t("Edit alt text")}
                   </SheetItem>
                   <SheetItem onClick={() => void archive()} disabled={busy}>
-                    Archive
+                    {t("Archive")}
                   </SheetItem>
                 </>
               ) : post.author ? (
                 <>
                   <SheetItem onClick={() => void notInterested()} disabled={busy}>
-                    Not interested
+                    {t("Not interested")}
                   </SheetItem>
                   <SheetItem onClick={() => void seeFewer()} disabled={busy}>
-                    See fewer from @{post.author.username}
+                    {t("See fewer from @{username}", { username: post.author.username })}
                   </SheetItem>
                   <SheetItem onClick={() => void unfollow()} disabled={busy}>
-                    Unfollow @{post.author.username}
+                    {t("Unfollow @{username}", { username: post.author.username })}
                   </SheetItem>
                 </>
               ) : (
                 <SheetItem onClick={() => void notInterested()} disabled={busy}>
-                  Not interested
+                  {t("Not interested")}
                 </SheetItem>
               )}
 
               {!isOwn ? (
                 <>
-                  <SheetSection>Report</SheetSection>
+                  <SheetSection>{t("Report")}</SheetSection>
                   <SheetItem danger onClick={() => void report()} disabled={busy}>
-                    Report
+                    {t("Report")}
                   </SheetItem>
                 </>
               ) : (
@@ -297,12 +299,12 @@ export function PostMenu({
                     onClick={() => setConfirmDelete(true)}
                     disabled={busy}
                   >
-                    Delete
+                    {t("Delete")}
                   </SheetItem>
                 </>
               )}
 
-              <SheetItem onClick={() => setOpen(false)}>Cancel</SheetItem>
+              <SheetItem onClick={() => setOpen(false)}>{t("Cancel")}</SheetItem>
               {error ? (
                 <p className="border-t border-[var(--z-border)] px-4 py-3 text-center text-xs text-[var(--z-danger)]">
                   {error}
@@ -315,10 +317,10 @@ export function PostMenu({
     <>
       <button
         type="button"
-        aria-label="More options"
+        aria-label={t("More options")}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="More options"
+        title={t("More options")}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -335,10 +337,10 @@ export function PostMenu({
       ) : null}
       <ConfirmDialog
         open={confirmDelete}
-        title="Delete this post?"
-        description="This can’t be undone. The post will be removed from your profile and the feed."
-        confirmLabel="Delete"
-        cancelLabel="Keep post"
+        title={t("Delete this post?")}
+        description={t("This can’t be undone. The post will be removed from your profile and the feed.")}
+        confirmLabel={t("Delete")}
+        cancelLabel={t("Keep post")}
         tone="danger"
         busy={busy}
         onCancel={() => setConfirmDelete(false)}

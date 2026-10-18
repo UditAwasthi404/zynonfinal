@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
@@ -9,6 +10,7 @@ import { SettingsCard, SettingsPage } from "@/components/settings/settings-page"
 import { Button } from "@/components/ui/button";
 
 export default function FollowRequestsPage() {
+  const t = useT();
   const [items, setItems] = useState<FollowRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,11 +65,11 @@ export default function FollowRequestsPage() {
       <SettingsCard>
         {loading ? (
           <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
-            Loading…
+            {t("Loading…")}
           </p>
         ) : items.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
-            No pending requests
+            {t("No pending requests")}
           </p>
         ) : (
           <ul>
@@ -101,7 +103,7 @@ export default function FollowRequestsPage() {
                   disabled={busyId === item.id}
                   onClick={() => void accept(item.id)}
                 >
-                  Confirm
+                  {t("Confirm")}
                 </Button>
                 <Button
                   variant="secondary"

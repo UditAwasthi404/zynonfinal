@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { UsageSummary, UserSettings } from "@/lib/types";
@@ -42,6 +43,7 @@ function nextMorning() {
 }
 
 export default function TimeManagementPage() {
+  const t = useT();
   const [s, setS] = useState<UserSettings | null>(null);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
   const [status, setStatus] = useState("");
@@ -206,7 +208,7 @@ export default function TimeManagementPage() {
                   onClick={() => void patch({ quietModeUntil: null }, "Quiet mode off")}
                   className="rounded-full bg-[var(--z-surface-soft)] px-3 py-1.5 text-[13px] font-semibold"
                 >
-                  Turn off
+                  {t("Turn off")}
                 </button>
               ) : null}
             </div>
@@ -254,7 +256,7 @@ export default function TimeManagementPage() {
           {scheduleOn ? (
             <div className="flex items-center gap-3 border-b border-[var(--z-border)] px-4 pb-4 sm:px-5">
               <label className="flex flex-1 flex-col gap-1 text-[12px] font-semibold text-[var(--z-muted)]">
-                From
+                {t("From")}
                 <input
                   type="time"
                   value={toHHMM(s!.quietScheduleStart!)}
@@ -263,7 +265,7 @@ export default function TimeManagementPage() {
                 />
               </label>
               <label className="flex flex-1 flex-col gap-1 text-[12px] font-semibold text-[var(--z-muted)]">
-                To
+                {t("To")}
                 <input
                   type="time"
                   value={toHHMM(s!.quietScheduleEnd!)}
@@ -281,7 +283,7 @@ export default function TimeManagementPage() {
             }}
           >
             <label htmlFor="quiet-status" className="text-[15px] font-semibold">
-              Quiet status
+              {t("Quiet status")}
             </label>
             <p className="mt-1 text-sm text-[var(--z-muted)]">Shown to people you chat with while you&apos;re quiet.</p>
             <div className="mt-2 flex gap-2">

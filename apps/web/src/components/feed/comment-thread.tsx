@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useState } from "react";
 import type { CommentItem } from "@/lib/types";
@@ -56,6 +57,7 @@ function CommentRow({
   onDelete: (comment: CommentItem) => void;
   onToggleLike?: (comment: CommentItem) => void;
 }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(depth < 2);
   const replies = comment.replies ?? [];
   const nestNext = depth < MAX_INDENT_DEPTH;
@@ -106,7 +108,7 @@ function CommentRow({
                 className="hover:text-[var(--z-text)]"
                 onClick={() => onReply(comment)}
               >
-                Reply
+                {t("Reply")}
               </button>
             ) : null}
             {comment.isOwn && !pending ? (
@@ -115,7 +117,7 @@ function CommentRow({
                 className="hover:text-[var(--z-danger)]"
                 onClick={() => onDelete(comment)}
               >
-                Delete
+                {t("Delete")}
               </button>
             ) : null}
             {pending ? <span className="font-normal">Posting…</span> : null}
@@ -130,7 +132,7 @@ function CommentRow({
               >
                 <span className="h-px w-6 bg-[var(--z-border)]" aria-hidden />
                 {expanded
-                  ? "Hide replies"
+                  ? t("Hide replies")
                   : `View replies (${replies.length})`}
               </button>
               {expanded ? (
@@ -170,7 +172,7 @@ function CommentRow({
                 ? "text-[var(--z-like)]"
                 : "text-[var(--z-muted)] hover:text-[var(--z-text)]",
             ].join(" ")}
-            aria-label={comment.likedByViewer ? "Unlike comment" : "Like comment"}
+            aria-label={comment.likedByViewer ? t("Unlike comment") : t("Like comment")}
             aria-pressed={Boolean(comment.likedByViewer)}
             onClick={() => onToggleLike(comment)}
           >

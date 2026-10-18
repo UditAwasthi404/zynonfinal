@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { FeedMode, UserSettings } from "@/lib/types";
@@ -28,6 +29,7 @@ const MODES: { id: FeedMode; label: string; hint: string }[] = [
 ];
 
 export default function ContentPreferencesPage() {
+  const t = useT();
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export default function ContentPreferencesPage() {
           <div>
             <p className="text-sm font-semibold">Default feed mode</p>
             <p className="mt-1 text-xs text-[var(--z-muted)]">
-              You can still switch tabs on Home anytime.
+              {t("You can still switch tabs on Home anytime.")}
             </p>
           </div>
           <div className="flex flex-col gap-2">
@@ -96,7 +98,7 @@ export default function ContentPreferencesPage() {
             <span>
               <span className="font-semibold">Suggested feed</span>
               <span className="mt-0.5 block text-xs text-[var(--z-muted)]">
-                Allow Suggested mode (public posts mixed in)
+                {t("Allow Suggested mode (public posts mixed in)")}
               </span>
             </span>
             <input
@@ -144,7 +146,7 @@ export default function ContentPreferencesPage() {
                 )
             }
           >
-            Panic mute 24h
+            {t("Panic mute 24h")}
           </Button>
 
           {error ? (
@@ -161,7 +163,7 @@ export default function ContentPreferencesPage() {
               disabled={busy}
               onClick={() => void save({ feedMode: settings.feedMode })}
             >
-              Refresh
+              {t("Refresh")}
             </Button>
           )}
         </div>

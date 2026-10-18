@@ -1,6 +1,7 @@
 "use client";
 
 import type { AudienceOption } from "@/lib/types";
+import { useT } from "@/lib/i18n";
 
 const LABELS: Record<AudienceOption, string> = {
   EVERYONE: "Everyone",
@@ -20,6 +21,7 @@ export function AudienceSelect({
   options?: AudienceOption[];
   disabled?: boolean;
 }) {
+  const t = useT();
   return (
     <select
       value={value}
@@ -29,7 +31,7 @@ export function AudienceSelect({
     >
       {options.map((opt) => (
         <option key={opt} value={opt}>
-          {LABELS[opt]}
+          {t(LABELS[opt])}
         </option>
       ))}
     </select>

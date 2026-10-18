@@ -1,5 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { useT } from "@/lib/i18n";
 
 export function SettingsPage({
   title,
@@ -12,21 +15,22 @@ export function SettingsPage({
   children: ReactNode;
   backHref?: string;
 }) {
+  const t = useT();
   return (
     <div className="mx-auto max-w-xl">
       <Link
         href={backHref}
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)] lg:hidden"
       >
-        <span aria-hidden>←</span> Settings
+        <span aria-hidden>←</span> {t("Settings")}
       </Link>
       <header className="border-b border-[var(--z-border)] pb-5">
         <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--z-text)]">
-          {title}
+          {t(title)}
         </h1>
         {description ? (
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-[var(--z-muted)]">
-            {description}
+            {t(description)}
           </p>
         ) : null}
       </header>
@@ -44,15 +48,16 @@ export function SettingsSection({
   description?: string;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <section>
       <div className="mb-2.5 px-0.5">
         <h2 className="text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">
-          {title}
+          {t(title)}
         </h2>
         {description ? (
           <p className="mt-1 text-sm leading-snug text-[var(--z-muted)]">
-            {description}
+            {t(description)}
           </p>
         ) : null}
       </div>
@@ -78,15 +83,16 @@ export function SettingsRowToggle({
   description?: string;
   control: ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="flex items-start gap-4 border-b border-[var(--z-border)] px-4 py-4 last:border-b-0 sm:px-5">
       <div className="min-w-0 flex-1">
         <p className="text-[15px] font-semibold leading-snug text-[var(--z-text)]">
-          {title}
+          {t(title)}
         </p>
         {description ? (
           <p className="mt-1 text-sm leading-relaxed text-[var(--z-muted)]">
-            {description}
+            {t(description)}
           </p>
         ) : null}
       </div>
@@ -106,6 +112,7 @@ export function SettingsLinkRow({
   description?: string;
   value?: string;
 }) {
+  const t = useT();
   return (
     <Link
       href={href}
@@ -113,11 +120,11 @@ export function SettingsLinkRow({
     >
       <div className="min-w-0 flex-1">
         <p className="text-[15px] font-semibold leading-snug text-[var(--z-text)]">
-          {title}
+          {t(title)}
         </p>
         {description ? (
           <p className="mt-0.5 text-sm leading-snug text-[var(--z-muted)]">
-            {description}
+            {t(description)}
           </p>
         ) : null}
       </div>

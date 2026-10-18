@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useState } from "react";
 import {
   SettingsCard,
@@ -13,6 +14,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 export default function AccountPrivacyPage() {
+  const t = useT();
   const { settings, loading, error, saving, update } = useSettings();
   const [confirmPrivate, setConfirmPrivate] = useState(false);
   const [confirmPublic, setConfirmPublic] = useState(false);
@@ -66,7 +68,7 @@ export default function AccountPrivacyPage() {
             approve followers. Only they can see your posts and lists.
           </li>
           <li>
-            Switching to public automatically accepts pending follow requests.
+            {t("Switching to public automatically accepts pending follow requests.")}
           </li>
           <li>Existing followers stay when you switch to private.</li>
         </ul>

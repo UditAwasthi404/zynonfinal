@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ApiError, api } from "@/lib/api";
@@ -32,6 +33,7 @@ function StarBadge() {
 }
 
 export default function CloseFriendsPage() {
+  const t = useT();
   const [lists, setLists] = useState<CloseFriendList[]>([]);
   const [activeListId, setActiveListId] = useState<string | null>(null);
   const [users, setUsers] = useState<ListedUser[]>([]);
@@ -233,7 +235,7 @@ export default function CloseFriendsPage() {
             variant="secondary"
             disabled={busy === "list" || !newListName.trim()}
           >
-            Create list
+            {t("Create list")}
           </Button>
         </form>
 
@@ -264,7 +266,7 @@ export default function CloseFriendsPage() {
               <ul id="cf-results" role="listbox" aria-label="Search results" className="z-fade-in">
                 {!searching && results.length === 0 ? (
                   <li className="px-1 py-3 text-[13px] text-[var(--z-muted)]">
-                    No people found.
+                    {t("No people found.")}
                   </li>
                 ) : null}
                 {results.map((u) => {
@@ -356,7 +358,7 @@ export default function CloseFriendsPage() {
                     aria-label={`Remove ${u.username}`}
                     onClick={() => void remove(u)}
                   >
-                    Remove
+                    {t("Remove")}
                   </Button>
                 </li>
               ))}

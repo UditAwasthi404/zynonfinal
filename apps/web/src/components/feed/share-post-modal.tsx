@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { ApiError, api } from "@/lib/api";
 import { postAbsoluteUrl } from "@/lib/post-url";
 import { RecipientPicker } from "@/components/ui/recipient-picker";
@@ -46,16 +47,17 @@ export function SharePostModal({
   postId: string;
   onClose: () => void;
 }) {
+  const t = useT();
   const canNativeShare =
     typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(postAbsoluteUrl(postId));
-      toast.success("Link copied");
+      toast.success(t("Link copied"));
       onClose();
     } catch {
-      toast.error("Couldn't copy link");
+      toast.error(t("Couldn't copy link"));
     }
   }
 
@@ -71,17 +73,17 @@ export function SharePostModal({
   return (
     <RecipientPicker
       open={open}
-      title="Share post"
-      confirmLabel="Send"
+      title={t("Share post")}
+      confirmLabel={t("Send")}
       allowNote
       onClose={onClose}
       extraActions={
         <>
-          <ShareAction label="Copy link" onClick={() => void copyLink()}>
+          <ShareAction label={t("Copy link")} onClick={() => void copyLink()}>
             <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
           </ShareAction>
           {canNativeShare ? (
-            <ShareAction label="Share to…" onClick={() => void nativeShare()}>
+            <ShareAction label={t("Share to…")} onClick={() => void nativeShare()}>
               <path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6" />
             </ShareAction>
           ) : null}
@@ -96,10 +98,10 @@ export function SharePostModal({
             text: note || undefined,
           });
           const n = usernames.length + conversationIds.length;
-          toast.success(n > 1 ? `Sent to ${n} chats` : "Sent");
+          toast.success(n > 1 ? t("Sent to {n} chats", { n }) : t("Sent"));
         } catch (err) {
           if (err instanceof ApiError) throw err;
-          throw new Error("Could not share");
+          throw new Error(t("Could not share"));
         }
       }}
     />

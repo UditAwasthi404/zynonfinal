@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import {
@@ -14,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 export default function EncryptedBackupPage() {
+  const t = useT();
   const [blobKey, setBlobKey] = useState<string | null>(null);
   const [sizeBytes, setSizeBytes] = useState(0);
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
@@ -103,7 +105,7 @@ export default function EncryptedBackupPage() {
           <div className="space-y-3 px-4 py-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
-                Last backup
+                {t("Last backup")}
               </p>
               <p className="mt-1 text-sm">
                 {lastBackupAt
@@ -113,7 +115,7 @@ export default function EncryptedBackupPage() {
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
-                Fingerprint
+                {t("Fingerprint")}
               </p>
               <p className="mt-1 break-all font-mono text-xs text-[var(--z-muted)]">
                 {blobKey || "—"}
@@ -121,7 +123,7 @@ export default function EncryptedBackupPage() {
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
-                Size
+                {t("Size")}
               </p>
               <p className="mt-1 text-sm">
                 {sizeBytes > 0 ? `${sizeBytes.toLocaleString()} bytes` : "—"}
@@ -129,7 +131,7 @@ export default function EncryptedBackupPage() {
             </div>
             <label className="block">
               <span className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
-                Passphrase
+                {t("Passphrase")}
               </span>
               <input
                 type="password"
@@ -149,7 +151,7 @@ export default function EncryptedBackupPage() {
                 disabled={busy}
                 onClick={() => void restoreBackup()}
               >
-                Restore on this device
+                {t("Restore on this device")}
               </Button>
             </div>
             {status ? (

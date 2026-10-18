@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import {
@@ -47,6 +48,7 @@ export function CommentsPanel({
   autoFocus?: boolean;
 }) {
   const { user } = useAuth();
+  const t = useT();
   const [comments, setComments] = useState<CommentItem[] | null>(null);
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
@@ -76,7 +78,7 @@ export function CommentsPanel({
       .catch((err) => {
         if (!warm) {
           setError(
-            err instanceof ApiError ? err.message : "Could not load comments",
+            err instanceof ApiError ? err.message : t("Could not load comments"),
           );
           setComments([]);
         }
@@ -148,7 +150,7 @@ export function CommentsPanel({
         return next;
       });
       setError(
-        err instanceof ApiError ? err.message : "Could not post comment",
+        err instanceof ApiError ? err.message : t("Could not post comment"),
       );
     } finally {
       sending.current = false;
@@ -172,7 +174,7 @@ export function CommentsPanel({
         persist(snapshot);
       }
       setError(
-        err instanceof ApiError ? err.message : "Could not delete comment",
+        err instanceof ApiError ? err.message : t("Could not delete comment"),
       );
     }
   }
@@ -215,9 +217,9 @@ export function CommentsPanel({
   const confirm = (
     <ConfirmDialog
       open={confirmDelete !== null}
-      title="Delete comment?"
-      description="This can't be undone."
-      confirmLabel="Delete"
+      title={t("Delete comment?")}
+      description={t("This can't be undone.")}
+      confirmLabel={t("Delete")}
       tone="danger"
       onConfirm={() => {
         if (confirmDelete) void remove(confirmDelete);
@@ -235,8 +237,8 @@ export function CommentsPanel({
         ) : comments.length === 0 ? (
           <EmptyState
             icon={<EmptyIcon name="chat" />}
-            title="No comments yet"
-            description="Start the conversation."
+            title={t("No comments yet")}
+            description={t("Start the conversation.")}
           />
         ) : (
           <CommentThread
@@ -257,7 +259,7 @@ export function CommentsPanel({
               className="font-semibold text-[var(--z-accent)]"
               onClick={() => setReplyTo(null)}
             >
-              Cancel
+              {t("Cancel")}
             </button>
           </p>
         ) : null}
@@ -267,7 +269,7 @@ export function CommentsPanel({
         <div
           className="mb-2 flex justify-between gap-1"
           role="group"
-          aria-label="Quick emoji"
+          aria-label={t("Quick emoji")}
         >
           {QUICK_EMOJIS.map((e) => (
             <button
@@ -275,7 +277,7 @@ export function CommentsPanel({
               type="button"
               className="rounded-full px-1.5 py-0.5 text-xl leading-none transition-transform hover:scale-110 active:scale-95 motion-reduce:transform-none"
               onClick={() => {
-                setText((t) => t + e);
+                setText((prev) => prev + e);
                 inputRef.current?.focus();
               }}
             >
@@ -292,11 +294,11 @@ export function CommentsPanel({
             placeholder={
               replyTo
                 ? `Reply to @${replyTo.author.username}…`
-                : "Add a comment… (@ to tag)"
+                : t("Add a comment… (@ to tag)")
             }
           />
           <Button type="submit" disabled={!text.trim() || !user}>
-            Post
+            {t("Post")}
           </Button>
         </form>
       </div>

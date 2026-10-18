@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { isVideoMedia } from "@/lib/media-kind";
@@ -64,6 +65,7 @@ export function NewPostModal({
   remixOfId?: string;
 }) {
   const { user } = useAuth();
+  const t = useT();
   const presetTitle = presetAudio?.audioTitle ?? null;
   const presetUrl = presetAudio?.audioUrl ?? null;
   const transferredBlobs = useRef(new Set<string>());
@@ -265,7 +267,7 @@ export function NewPostModal({
     for (const raw of list.slice(0, 10)) {
       if (!allowed.includes(raw.type)) {
         setFieldError(
-          "Use images (JPEG/PNG/WebP/GIF) or videos (MP4/WebM/MOV).",
+          t("Use images (JPEG/PNG/WebP/GIF) or videos (MP4/WebM/MOV)."),
         );
         return;
       }
@@ -273,8 +275,8 @@ export function NewPostModal({
       if (raw.size > max) {
         setFieldError(
           kindOf(raw) === "VIDEO"
-            ? "Each video must be 50MB or smaller."
-            : "Each image must be 8MB or smaller.",
+            ? t("Each video must be 50MB or smaller.")
+            : t("Each image must be 8MB or smaller."),
         );
         return;
       }
@@ -321,12 +323,12 @@ export function NewPostModal({
       const has =
         mode === "upload" ? files.length > 0 : Boolean(imageUrl.trim());
       if (!has) {
-        setFieldError("Add a photo or video to continue.");
+        setFieldError(t("Add a photo or video to continue."));
         return false;
       }
     }
     if (i === 2 && caption.length > 2200) {
-      setFieldError("Caption is too long.");
+      setFieldError(t("Caption is too long."));
       return false;
     }
     return true;
@@ -397,7 +399,7 @@ export function NewPostModal({
       onQueued?.();
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not create post");
+      setError(err instanceof ApiError ? err.message : t("Could not create post"));
     }
   }
 
@@ -416,8 +418,8 @@ export function NewPostModal({
     <>
       <CreateWizardShell
         open={open}
-        title="Create new post"
-        steps={STEPS}
+        title={t("Create new post")}
+        steps={STEPS.map((s) => ({ ...s, label: t(s.label) }))}
         stepIndex={step}
         dirty={dirty}
         wide={step === 2}
@@ -432,7 +434,7 @@ export function NewPostModal({
           if (!validateStep(0) || !canShare) return;
           share();
         }}
-        nextLabel={step === STEPS.length - 1 ? "Share" : "Next"}
+        nextLabel={step === STEPS.length - 1 ? t("Share") : t("Next")}
         nextDisabled={
           preparing || (step === 0 && !canShare && mode === "upload")
         }
@@ -465,7 +467,7 @@ export function NewPostModal({
                   multiple
                   disabled={preparing}
                   onFiles={(f) => void pickFiles(f)}
-                  hint="Drag photos or videos · up to 10 · 8MB images · 50MB video"
+                  hint={t("Drag photos or videos · up to 10 · 8MB images · 50MB video")}
                   className="min-h-[320px]"
                 >
                   <span
@@ -486,17 +488,17 @@ export function NewPostModal({
                   </span>
                   <div>
                     <p className="text-[17px] font-bold tracking-[-0.03em]">
-                      Drag and drop photos or videos here
+                      {t("Drag and drop photos or videos here")}
                     </p>
                     <p className="mt-1 text-[13px] text-[var(--z-muted)]">
-                      or select from your computer
+                      {t("or select from your computer")}
                     </p>
                   </div>
                   <span
                     className="mt-1 inline-flex h-10 items-center rounded-full px-5 text-[13px] font-bold text-white shadow-md"
                     style={{ background: "var(--z-create-grad)" }}
                   >
-                    Select from computer
+                    {t("Select from computer")}
                   </span>
                 </MediaDropzone>
               ) : (
@@ -513,7 +515,7 @@ export function NewPostModal({
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={preview}
-                      alt="Preview"
+                      alt={t("Preview")}
                       className="mx-auto max-h-[48dvh] w-full object-contain"
                     />
                   )}
@@ -523,14 +525,14 @@ export function NewPostModal({
                         ? files.length === 1
                           ? `${kindOf(files[0]!) === "VIDEO" ? "Video" : "Photo"} · ${formatBytes(files[0]!.size)}`
                           : `${files.length} items · carousel`
-                        : "Linked media"}
+                        : t("Linked media")}
                     </p>
                     <button
                       type="button"
                       onClick={clearMedia}
                       className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white"
                     >
-                      Remove
+                      {t("Remove")}
                     </button>
                   </div>
                 </div>
@@ -538,7 +540,7 @@ export function NewPostModal({
 
               <details className="text-[12px]">
                 <summary className="cursor-pointer font-semibold text-[var(--z-muted)] hover:text-[var(--z-accent)]">
-                  Or use a media URL
+                  {t("Or use a media URL")}
                 </summary>
                 <div className="mt-2">
                   <Input
@@ -594,16 +596,16 @@ export function NewPostModal({
                 </div>
               ) : (
                 <div className="flex min-h-[200px] items-center justify-center rounded-xl bg-[var(--z-surface-soft)] text-[13px] text-[var(--z-muted)]">
-                  No preview
+                  {t("No preview")}
                 </div>
               )}
 
               <div className="space-y-4">
-                <Field label="Caption" hint="Use #tags · @ to mention">
+                <Field label={t("Caption")} hint={t("Use #tags · @ to mention")}>
                   <CaptionComposer
                     value={caption}
                     onChange={setCaption}
-                    placeholder="Write a caption…"
+                    placeholder={t("Write a caption…")}
                     onMentionSelect={(u) => {
                       setMentionChips((prev) =>
                         prev.includes(u) ? prev : [...prev, u].slice(0, 20),
@@ -639,7 +641,7 @@ export function NewPostModal({
                         on ? { background: "var(--z-create-grad)" } : undefined
                       }
                     >
-                      {label}
+                      {t(label)}
                     </button>
                   ))}
                 </div>
@@ -656,16 +658,15 @@ export function NewPostModal({
                 {showCollab ? (
                   <div className="space-y-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
                     <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-                      Invite collaborators
+                      {t("Invite collaborators")}
                     </p>
                     <p className="text-[12px] leading-snug text-[var(--z-muted)]">
-                      When they accept, the post shows on both profiles and
-                      reaches both audiences. Up to 5.
+                      {t("When they accept, the post shows on both profiles and reaches both audiences. Up to 5.")}
                     </p>
                     <Input
                       value={collabQuery}
                       onChange={(e) => setCollabQuery(e.target.value)}
-                      placeholder="Search people…"
+                      placeholder={t("Search people…")}
                     />
                     {collabHits.length ? (
                       <ul className="max-h-36 overflow-auto rounded-lg border border-[var(--z-border)] bg-[var(--z-surface)] py-1">
@@ -729,7 +730,7 @@ export function NewPostModal({
                 {showStickers ? (
                   <div className="space-y-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
                     <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-                      Stickers
+                      {t("Stickers")}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {STICKER_PRESETS.map((s) => (
@@ -754,24 +755,24 @@ export function NewPostModal({
                         value={customSticker}
                         onChange={(e) => setCustomSticker(e.target.value)}
                         maxLength={40}
-                        placeholder="Custom sticker text"
+                        placeholder={t("Custom sticker text")}
                       />
                       <button
                         type="button"
                         className="shrink-0 rounded-full px-3 text-[12px] font-bold text-white"
                         style={{ background: "var(--z-create-grad)" }}
                         onClick={() => {
-                          const t = customSticker.trim();
-                          if (!t) return;
+                          const v = customSticker.trim();
+                          if (!v) return;
                           setStickerChips((prev) =>
-                            prev.includes(t)
+                            prev.includes(v)
                               ? prev
-                              : [...prev, t].slice(0, 12),
+                              : [...prev, v].slice(0, 12),
                           );
                           setCustomSticker("");
                         }}
                       >
-                        Add
+                        {t("Add")}
                       </button>
                     </div>
                     {stickerChips.length ? (
@@ -795,7 +796,7 @@ export function NewPostModal({
                   </div>
                 ) : null}
 
-                <Field label="Add location">
+                <Field label={t("Add location")}>
                   <div className="relative">
                     <span
                       className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--z-muted)]"
@@ -807,23 +808,23 @@ export function NewPostModal({
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
                       maxLength={120}
-                      placeholder="Where was this?"
+                      placeholder={t("Where was this?")}
                       className="!pl-9"
                     />
                   </div>
                 </Field>
 
-                <Field label="Alt text" hint="Describe the visual for screen readers">
+                <Field label={t("Alt text")} hint={t("Describe the visual for screen readers")}>
                   <Input
                     id="post-alt-text"
                     value={altText}
                     onChange={(e) => setAltText(e.target.value)}
                     maxLength={1000}
-                    placeholder="Recommended for photos"
+                    placeholder={t("Recommended for photos")}
                     onBlur={() => {
                       if (preview && !previewIsVideo && !altText.trim()) {
                         setFieldError(
-                          "Consider adding alt text so more people can understand this photo.",
+                          t("Consider adding alt text so more people can understand this photo."),
                         );
                       }
                     }}
@@ -832,7 +833,7 @@ export function NewPostModal({
 
                 <div>
                   <p className="mb-1.5 text-[12px] font-semibold text-[var(--z-muted)]">
-                    Audience
+                    {t("Audience")}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {(
@@ -853,7 +854,7 @@ export function NewPostModal({
                         ].join(" ")}
                         aria-pressed={audience === id}
                       >
-                        {label}
+                        {t(label)}
                       </button>
                     ))}
                   </div>
@@ -866,7 +867,7 @@ export function NewPostModal({
                     onChange={(e) => setAsReel(e.target.checked)}
                     className="h-4 w-4 accent-[var(--z-accent)]"
                   />
-                  Share as Reel
+                  {t("Share as Reel")}
                 </label>
                 {asReel ? (
                   <label className="flex items-center gap-2.5 text-[14px]">
@@ -876,7 +877,7 @@ export function NewPostModal({
                       onChange={(e) => setAlsoOnFeed(e.target.checked)}
                       className="h-4 w-4 accent-[var(--z-accent)]"
                     />
-                    Also post to Feed
+                    {t("Also post to Feed")}
                   </label>
                 ) : null}
 
@@ -921,7 +922,7 @@ export function NewPostModal({
             <InlineAlert
               id="post-field-error"
               tone="warning"
-              title="Check this"
+              title={t("Check this")}
               onDismiss={() => setFieldError(null)}
             >
               {fieldError}
@@ -930,7 +931,7 @@ export function NewPostModal({
           {error ? (
             <InlineAlert
               tone="error"
-              title="Couldn’t share"
+              title={t("Couldn’t share")}
               onDismiss={() => setError(null)}
             >
               {error}
@@ -941,10 +942,10 @@ export function NewPostModal({
 
       <ConfirmDialog
         open={Boolean(draftPrompt)}
-        title="Resume saved draft?"
-        description="You have a draft with unsaved caption or media. Continue where you left off?"
-        confirmLabel="Resume"
-        cancelLabel="Start fresh"
+        title={t("Resume saved draft?")}
+        description={t("You have a draft with unsaved caption or media. Continue where you left off?")}
+        confirmLabel={t("Resume")}
+        cancelLabel={t("Start fresh")}
         tone="default"
         onCancel={() => setDraftPrompt(null)}
         onConfirm={() => {
@@ -957,7 +958,7 @@ export function NewPostModal({
             setPreviewUrl(draftPrompt.mediaUrls[0]);
             setStep(2);
           }
-          setDraftBanner("Draft restored — edits autosave.");
+          setDraftBanner(t("Draft restored — edits autosave."));
           setDraftPrompt(null);
         }}
       />

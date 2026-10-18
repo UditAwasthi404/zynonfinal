@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { getDevicePayload, getOrCreateDeviceId } from "@/lib/device";
@@ -31,6 +32,7 @@ function formatActive(iso: string) {
 }
 
 export default function LinkedDevicesPage() {
+  const t = useT();
   const [devices, setDevices] = useState<LinkedDevice[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -106,7 +108,7 @@ export default function LinkedDevicesPage() {
           <div>
             <p className="text-sm font-medium">This browser</p>
             <p className="text-xs text-[var(--z-muted)]">
-              Register so message backups can sync here
+              {t("Register so message backups can sync here")}
             </p>
           </div>
           <Button
@@ -114,7 +116,7 @@ export default function LinkedDevicesPage() {
             disabled={busy}
             onClick={() => void registerThisBrowser()}
           >
-            Register
+            {t("Register")}
           </Button>
         </div>
       </SettingsCard>
@@ -126,7 +128,7 @@ export default function LinkedDevicesPage() {
           <p className="px-4 py-6 text-sm text-[var(--z-muted)]">Loading…</p>
         ) : devices.length === 0 ? (
           <p className="px-4 py-6 text-sm text-[var(--z-muted)]">
-            No linked devices yet.
+            {t("No linked devices yet.")}
           </p>
         ) : (
           <ul>
@@ -143,7 +145,7 @@ export default function LinkedDevicesPage() {
                     {d.name}
                     {d.deviceKey && d.deviceKey === thisDeviceKey ? (
                       <span className="ml-2 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent)]">
-                        This device
+                        {t("This device")}
                       </span>
                     ) : null}
                   </p>
@@ -162,7 +164,7 @@ export default function LinkedDevicesPage() {
                       : undefined
                   }
                 >
-                  Revoke
+                  {t("Revoke")}
                 </button>
               </li>
             ))}

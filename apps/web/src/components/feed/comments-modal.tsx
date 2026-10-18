@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import type { PostItem } from "@/lib/types";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Modal } from "@/components/profile/modal";
@@ -18,6 +19,7 @@ export function CommentsModal({
   onClose: () => void;
   onCountChange?: (count: number) => void;
 }) {
+  const t = useT();
   // Phones get an Instagram-style bottom sheet without the media pane.
   const narrow = useMediaQuery("(max-width: 1023px)");
   const panel = (
@@ -26,10 +28,10 @@ export function CommentsModal({
 
   if (narrow) {
     return (
-      <BottomSheet open={open} onClose={onClose} label="Comments">
+      <BottomSheet open={open} onClose={onClose} label={t("Comments")}>
         <div className="flex h-[78dvh] flex-col">
           <p className="shrink-0 border-b border-[var(--z-border)] pb-2.5 pt-1 text-center text-sm font-semibold">
-            Comments
+            {t("Comments")}
           </p>
           {panel}
         </div>
@@ -40,7 +42,7 @@ export function CommentsModal({
   return (
     <Modal
       open={open}
-      title="Comments"
+      title={t("Comments")}
       onClose={onClose}
       size="xl"
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
