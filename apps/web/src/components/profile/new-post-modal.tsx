@@ -384,7 +384,7 @@ export function NewPostModal({
                         onChange={(e) => {
                           setImageUrl(e.target.value);
                           setMode("url");
-                          setFile(null);
+                          setFiles([]);
                         }}
                         type="url"
                         placeholder="https://…"
