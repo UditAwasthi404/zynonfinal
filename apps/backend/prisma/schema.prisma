@@ -231,6 +231,7 @@ model User {
   reportsAgainst       Report[]        @relation("ReportedUser")
   channelsOwned        Channel[]       @relation("ChannelOwner")
   channelMembers       ChannelMember[]
+  channelReactions     ChannelReaction[]
   liveSessions         LiveSession[]
   reelWatches          ReelWatch[]
   notesMuted           NoteMute[]
@@ -1172,6 +1173,8 @@ model ChannelMember {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   muted     Boolean  @default(false)
   joinedAt  DateTime @default(now())
+  /// Last time this member opened the channel (unread badge)
+  lastReadAt DateTime?
 
   @@unique([channelId, userId])
   @@index([userId])
@@ -1184,8 +1187,23 @@ model ChannelMessage {
   senderId  String
   text      String
   createdAt DateTime @default(now())
+  reactions ChannelReaction[]
 
   @@index([channelId, createdAt])
+}
+
+/// Broadcast channels are reactions-only for members: one emoji per member per message.
+model ChannelReaction {
+  id        String         @id @default(cuid())
+  messageId String
+  message   ChannelMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime       @default(now())
+
+  @@unique([messageId, userId])
+  @@index([messageId])
 }
 
 enum LiveStatus {
