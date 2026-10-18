@@ -675,6 +675,13 @@ model Conversation {
   slowModeSec  Int?
   /// Group: only admins can send media (Z6)
   mediaOnlyAdmins Boolean         @default(false)
+  /// DM streaks: consecutive IST days both people messaged
+  streakCount  Int?
+  /// Last IST day (YYYY-MM-DD) that counted toward the streak
+  streakDay    String?
+  /// Last IST day each side sent a message (DIRECT)
+  userLowStreakDay  String?
+  userHighStreakDay String?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
   /// Per-member AES room-key wraps for group E2E: { [userId]: "iv.ct" }

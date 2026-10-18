@@ -270,6 +270,14 @@ export class MessagesController {
     return this.features.setTheme(user.id, conversationId, dto.theme ?? null);
   }
 
+  @Get(':conversationId/streak')
+  streak(
+    @CurrentUser() user: AuthUser,
+    @Param('conversationId') conversationId: string,
+  ) {
+    return this.messagesService.getStreak(user.id, conversationId);
+  }
+
   @Get(':conversationId/security-code')
   securityCode(
     @CurrentUser() user: AuthUser,

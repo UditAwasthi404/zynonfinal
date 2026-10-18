@@ -19,6 +19,7 @@ import { extname } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { MessagesRealtimeService } from './messages-realtime.service';
+import { streakUpdateOnSend, streakView } from './streak';
 
 const userCard = {
   id: true,
@@ -370,8 +371,23 @@ export class MessagesService {
       pinnedAt: myMembership?.pinnedAt ?? null,
       archivedAt: myMembership?.archivedAt ?? null,
       e2eKeyWrap: wraps?.[userId] ?? null,
+      streak:
+        conversation.kind === ConversationKind.DIRECT
+          ? streakView(conversation, userId)
+          : null,
       messages,
       nextCursor: hasMore ? (page[0]?.id ?? null) : null,
+    };
+  }
+
+  /** Current DM streak (null for groups / no streak). */
+  async getStreak(userId: string, conversationId: string) {
+    const conversation = await this.requireParticipant(userId, conversationId);
+    return {
+      streak:
+        conversation.kind === ConversationKind.DIRECT
+          ? streakView(conversation, userId)
+          : null,
     };
   }
 
@@ -968,6 +984,11 @@ export class MessagesService {
         userHighId: true,
         disappearAfterSec: true,
         vanishMode: true,
+        status: true,
+        streakCount: true,
+        streakDay: true,
+        userLowStreakDay: true,
+        userHighStreakDay: true,
       },
     });
 
@@ -1004,7 +1025,21 @@ export class MessagesService {
         userHighLastReadAt?: Date;
         userLowLastDeliveredAt?: Date;
         userHighLastDeliveredAt?: Date;
+        userLowStreakDay?: string;
+        userHighStreakDay?: string;
+        streakCount?: number;
+        streakDay?: string;
       } = { lastMessageAt: created.createdAt };
+
+      if (
+        convMeta.kind === ConversationKind.DIRECT &&
+        convMeta.status === ConversationStatus.ACCEPTED
+      ) {
+        Object.assign(
+          updateData,
+          streakUpdateOnSend(convMeta, userId, created.createdAt),
+        );
+      }
 
       if (convMeta.kind === ConversationKind.DIRECT) {
         if (convMeta.userLowId === userId) {
@@ -1500,6 +1535,8 @@ export class MessagesService {
       mutedUntil: membership?.mutedUntil?.toISOString() ?? null,
       pinnedAt: membership?.pinnedAt?.toISOString() ?? null,
       archivedAt: membership?.archivedAt?.toISOString() ?? null,
+      streak:
+        c.kind === ConversationKind.DIRECT ? streakView(c, userId) : null,
     };
   }
 
