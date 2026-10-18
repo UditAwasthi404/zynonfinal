@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import { Portal } from "@/components/ui/portal";
 import { Button } from "@/components/ui/button";
+import { useEscapeLayer } from "@/lib/escape-stack";
 
 type Tone = "default" | "warning" | "danger";
 
@@ -39,19 +40,11 @@ export function ConfirmDialog({
   useEffect(() => {
     if (!open) return;
     const t = window.setTimeout(() => cancelRef.current?.focus(), 30);
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!busy) onCancel();
-      }
-    }
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      window.clearTimeout(t);
-      document.removeEventListener("keydown", onKey, true);
-    };
-  }, [open, busy, onCancel]);
+    return () => window.clearTimeout(t);
+  }, [open]);
+  useEscapeLayer(open, () => {
+    if (!busy) onCancel();
+  });
 
   if (!open) return null;
 

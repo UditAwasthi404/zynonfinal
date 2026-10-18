@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { Portal } from "@/components/ui/portal";
+import { useEscapeLayer } from "@/lib/escape-stack";
 
 export function Modal({
   open,
@@ -25,19 +26,15 @@ export function Modal({
   bodyClassName?: string;
   layer?: "default" | "story";
 }) {
+  useEscapeLayer(open, onClose);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

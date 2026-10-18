@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LocalMessage } from "./message-list";
+import { useEscapeLayer } from "@/lib/escape-stack";
 
 const REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
 
@@ -31,15 +32,11 @@ export function MessageActionsSheet({
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
-      document.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
+  }, []);
+  useEscapeLayer(true, onClose);
 
   if (!mounted) return null;
 

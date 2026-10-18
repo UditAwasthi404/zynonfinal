@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Portal } from "@/components/ui/portal";
+import { useEscapeLayer } from "@/lib/escape-stack";
 
 /**
  * Full-screen image preview. Shows the image at its natural size, scaled
@@ -33,17 +34,13 @@ export function MediaLightbox({
 
   useEffect(() => {
     if (!src) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [src, onClose]);
+  }, [src]);
+  useEscapeLayer(Boolean(src), onClose);
 
   if (!src) return null;
 

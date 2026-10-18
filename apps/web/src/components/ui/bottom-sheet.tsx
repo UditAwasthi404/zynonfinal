@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { Portal } from "./portal";
+import { useEscapeLayer } from "@/lib/escape-stack";
 
 /**
  * Instagram-style action sheet: slides up from the bottom on phones, centred
@@ -27,6 +28,8 @@ export function BottomSheet({
     onCloseRef.current = onClose;
   }, [onClose]);
 
+  useEscapeLayer(open, () => onCloseRef.current());
+
   useEffect(() => {
     if (!open) return;
     const prevFocus = document.activeElement as HTMLElement | null;
@@ -36,12 +39,7 @@ export function BottomSheet({
       "button:not([disabled]), a[href], input, textarea",
     );
     first?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseRef.current();
-    };
-    window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
       prevFocus?.focus?.({ preventScroll: true });
     };
