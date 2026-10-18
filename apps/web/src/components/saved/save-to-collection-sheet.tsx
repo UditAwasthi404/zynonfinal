@@ -101,7 +101,7 @@ export function SaveToCollectionSheet({
                     ) : null}
                   </span>
                   <span className="mt-1 block truncate text-[12px] font-semibold">{c.name}</span>
-                  <span className="block text-[11px] text-[var(--z-muted)]">{c.postsCount}</span>
+                  <span className="block text-[11px] text-[var(--z-muted)]">{c.postsCount} {c.postsCount === 1 ? "post" : "posts"}</span>
                 </button>
               </li>
             ))}

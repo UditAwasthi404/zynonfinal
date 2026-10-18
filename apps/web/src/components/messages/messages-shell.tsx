@@ -1,5 +1,6 @@
 "use client";
 
+import { getLocale, translate, useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -52,6 +53,10 @@ function formatTime(iso: string) {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+function L(text: string) {
+  return translate(getLocale(), text);
+}
+
 function previewForMessage(m: {
   type?: string;
   text: string | null;
@@ -63,26 +68,26 @@ function previewForMessage(m: {
     body = m.isOwn
       ? reply
         ? `Replied to their story: ${reply}`
-        : "Replied to their story"
+        : L("Replied to their story")
       : reply
         ? `Replied to your story: ${reply}`
-        : "Replied to your story";
+        : L("Replied to your story");
   } else if (m.type === "STORY_SHARE") {
-    body = m.text?.trim() || "Shared a story";
+    body = m.text?.trim() || L("Shared a story");
   } else {
     body =
       m.text?.trim() ||
       (m.type === "IMAGE"
-        ? "Photo"
+        ? L("Photo")
         : m.type === "GIF"
           ? "GIF"
           : m.type === "VOICE"
-            ? "Voice message"
+            ? L("Voice message")
             : m.type === "POST_SHARE"
-              ? "Shared a post"
-              : "Message");
+              ? L("Shared a post")
+              : L("Message"));
   }
-  return `${m.isOwn ? "You: " : ""}${body}`;
+  return `${m.isOwn ? L("You: ") : ""}${body}`;
 }
 
 const DRAFT_PREFIX = "zynon.draft.";
@@ -258,6 +263,7 @@ export function MessagesShell({
 }) {
   const router = useRouter();
   const { user } = useAuth();
+  const t = useT();
   const [tab, setTab] = useState<"inbox" | "requests">("inbox");
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [query, setQuery] = useState("");
@@ -710,13 +716,13 @@ export function MessagesShell({
                   onClick={openGroup}
                   className="inline-flex h-9 items-center rounded-full px-2.5 text-xs font-medium text-[var(--z-muted)] transition-colors hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]"
                 >
-                  Group
+                  {t("Group")}
                 </button>
                 <button
                   type="button"
                   onClick={() => openCompose()}
                   className="z-icon-btn !h-9 !w-9"
-                  aria-label="New message"
+                  aria-label={t("New message")}
                 >
                   <NewMessageIcon className="h-5 w-5" />
                 </button>
@@ -729,9 +735,9 @@ export function MessagesShell({
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search messages"
+                  placeholder={t("Search messages")}
                   className="h-10 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface-soft)] pl-9 pr-3 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-[var(--z-muted)] focus:border-[var(--z-accent)] focus:bg-[var(--z-surface)] focus:shadow-[0_0_0_3px_var(--z-ring)]"
-                  aria-label="Search conversations"
+                  aria-label={t("Search conversations")}
                 />
               </label>
             </div>
@@ -743,7 +749,7 @@ export function MessagesShell({
                 className="z-chip"
                 data-active={tab === "inbox"}
               >
-                Primary
+                {t("Primary")}
               </button>
               <button
                 type="button"
@@ -751,7 +757,7 @@ export function MessagesShell({
                 className="z-chip"
                 data-active={tab === "requests"}
               >
-                Requests
+                {t("Requests")}
                 {requestCount > 0 && tab === "inbox" ? (
                   <span className="rounded-full bg-[var(--z-accent)] px-1.5 text-[10px] font-bold text-[var(--z-ink-fg)]">
                     {requestCount > 99 ? "99+" : requestCount}
@@ -767,7 +773,7 @@ export function MessagesShell({
                   className="z-chip ml-auto"
                   data-active={filter === "unread"}
                 >
-                  Unread
+                  {t("Unread")}
                 </button>
               ) : null}
             </div>
@@ -780,20 +786,20 @@ export function MessagesShell({
                   icon={<EmptyIcon name={query.trim() ? "search" : "chat"} />}
                   title={
                     query.trim()
-                      ? "No matches"
+                      ? t("No matches")
                       : tab === "inbox"
                         ? filter === "unread"
-                          ? "You're all caught up"
-                          : "No messages yet"
-                        : "No requests"
+                          ? t("You're all caught up")
+                          : t("No messages yet")
+                        : t("No requests")
                   }
                   description={
                     query.trim()
-                      ? "Try another name or preview text."
+                      ? t("Try another name or preview text.")
                       : tab === "inbox" && filter === "all"
-                        ? "Send a private message to a friend or group."
+                        ? t("Send a private message to a friend or group.")
                         : tab === "requests"
-                          ? "Message requests from people you don’t follow show up here."
+                          ? t("Message requests from people you don’t follow show up here.")
                           : undefined
                   }
                   action={
@@ -803,7 +809,7 @@ export function MessagesShell({
                         onClick={() => openCompose()}
                         className="inline-flex h-9 items-center rounded-full bg-[var(--z-accent)] px-4 text-sm font-semibold text-[var(--z-ink-fg)] hover:bg-[var(--z-accent-hover)]"
                       >
-                        Send message
+                        {t("Send message")}
                       </button>
                     ) : undefined
                   }
@@ -835,7 +841,7 @@ export function MessagesShell({
                               text: t.lastMessage.text,
                               isOwn: t.lastMessage.isOwn,
                             })
-                          : "No messages yet";
+                          : L("No messages yet");
                     const time = t.lastMessage
                       ? formatTime(t.lastMessage.createdAt)
                       : null;
@@ -894,7 +900,7 @@ export function MessagesShell({
                                 ) : null}
                                 {tab === "requests" || t.status === "REQUESTED" ? (
                                   <span className="ml-1 shrink-0 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent)]">
-                                    Request
+                                    {L("Request")}
                                   </span>
                                 ) : null}
                               </p>
@@ -944,12 +950,12 @@ export function MessagesShell({
 
             {!socketLive ? (
               <div className="shrink-0 border-t border-[var(--z-border)] bg-[var(--z-surface-soft)] px-4 py-2 text-center text-[11px] font-medium text-[var(--z-muted)]">
-                Connecting… Messages will send when you’re back online.
+                {t("Connecting… Messages will send when you’re back online.")}
               </div>
             ) : (
               <footer className="hidden shrink-0 items-center gap-2 border-t border-[var(--z-border)] px-4 py-2 text-[11px] text-[var(--z-muted)] md:flex">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--z-success)]" />
-                Live updates
+                {t("Live updates")}
               </footer>
             )}
           </section>

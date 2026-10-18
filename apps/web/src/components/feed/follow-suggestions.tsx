@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -12,6 +13,7 @@ const SUGGESTIONS_KEY = "suggestions:home";
 export function FollowSuggestions() {
   const [items, setItems] = useState<ProfileListUser[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const t = useT();
 
   useEffect(() => {
     const warm = cachePeek<ProfileListUser[]>(SUGGESTIONS_KEY);
@@ -30,13 +32,13 @@ export function FollowSuggestions() {
     <section className="z-enter">
       <div className="mb-3 flex items-center justify-between">
         <p className="text-[12px] font-semibold text-[var(--z-muted)]">
-          Suggested for you
+          {t("Suggested for you")}
         </p>
         <Link
           href="/search"
           className="text-[11px] font-semibold text-[var(--z-text)] hover:text-[var(--z-accent)]"
         >
-          See All
+          {t("See All")}
         </Link>
       </div>
       <ul className="flex flex-col gap-3">
@@ -59,7 +61,7 @@ export function FollowSuggestions() {
                   {u.username}
                 </Link>
                 <p className="truncate text-[11px] text-[var(--z-muted)]">
-                  {u.fullName || "Suggested for you"}
+                  {u.fullName || t("Suggested for you")}
                 </p>
               </div>
             </div>
@@ -87,7 +89,7 @@ export function FollowSuggestions() {
                   .finally(() => setBusy(null));
               }}
             >
-              {u.isFollowing ? "Following" : "Follow"}
+              {u.isFollowing ? t("Following") : t("Follow")}
             </button>
           </li>
         ))}

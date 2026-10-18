@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import type { FeedMode } from "@/lib/types";
 
 const MODES: { id: FeedMode; label: string }[] = [
@@ -16,8 +17,9 @@ export function HomeFeedModes({
   mode: FeedMode;
   onChange: (mode: FeedMode) => void;
 }) {
+  const t = useT();
   return (
-    <section className="z-enter" aria-label="Feed mode">
+    <section className="z-enter" aria-label={t("Feed mode")}>
       <div className="flex gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {MODES.map((m) => {
           const active = mode === m.id;
@@ -34,7 +36,7 @@ export function HomeFeedModes({
                   : "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
               ].join(" ")}
             >
-              {m.label}
+              {t(m.label)}
             </button>
           );
         })}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -36,6 +37,7 @@ export function ProfileView({ username }: { username: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
+  const t = useT();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -224,13 +226,13 @@ export function ProfileView({ username }: { username: string }) {
       <div className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-4 text-center">
         <h1 className="z-page-title">This page isn&apos;t available</h1>
         <p className="z-page-sub mt-2">
-          {error ?? "The link may be broken, or the page was removed."}
+          {error ?? t("The link may be broken, or the page was removed.")}
         </p>
         <Link
           href={`/${user.username}`}
           className="mt-6 text-sm font-semibold text-[var(--z-accent)]"
         >
-          Go to your profile
+          {t("Go to your profile")}
         </Link>
       </div>
     );
@@ -255,8 +257,8 @@ export function ProfileView({ username }: { username: string }) {
                   type="button"
                   onClick={() => setEditOpen(true)}
                   className="group relative rounded-full focus-visible:outline-none"
-                  aria-label="Update profile photo"
-                  title="Update profile photo"
+                  aria-label={t("Update profile photo")}
+                  title={t("Update profile photo")}
                 >
                   <Avatar
                     src={profile.avatarUrl}
@@ -264,7 +266,7 @@ export function ProfileView({ username }: { username: string }) {
                     size="lg"
                   />
                   <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
-                    {profile.avatarUrl ? "Change" : "Add photo"}
+                    {profile.avatarUrl ? t("Change") : t("Add photo")}
                   </span>
                 </button>
               ) : (
@@ -277,14 +279,14 @@ export function ProfileView({ username }: { username: string }) {
             </div>
 
             <div className="min-w-0 w-full flex-1 text-center sm:pt-1 sm:text-left">
-              <p className="z-glyph mb-2">Profile</p>
+              <p className="z-glyph mb-2">{t("Profile")}</p>
               <div className="flex flex-col items-center gap-4 sm:items-start md:flex-row md:flex-wrap md:items-center">
                 <h1 className="flex items-center gap-2 font-display text-[1.75rem] font-bold tracking-[-0.03em]">
                   {profile.isPrivate ? (
                     <span
                       className="inline-flex h-4 w-4 items-center justify-center text-[var(--z-text)]"
-                      title="Private account"
-                      aria-label="Private account"
+                      title={t("Private account")}
+                      aria-label={t("Private account")}
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -307,18 +309,18 @@ export function ProfileView({ username }: { username: string }) {
                         className="h-9 px-4 text-sm"
                         onClick={() => setEditOpen(true)}
                       >
-                        Edit profile
+                        {t("Edit profile")}
                       </Button>
                       <Button
                         variant="secondary"
                         className="h-9 px-4 text-sm"
                         onClick={() => setNewPostOpen(true)}
                       >
-                        New post
+                        {t("New post")}
                       </Button>
                       <Link href="/settings">
                         <Button variant="secondary" className="h-9 px-4 text-sm">
-                          Settings
+                          {t("Settings")}
                         </Button>
                       </Link>
                     </>
@@ -335,10 +337,10 @@ export function ProfileView({ username }: { username: string }) {
                         onClick={() => void toggleFollow()}
                       >
                         {profile.isFollowing
-                          ? "Following"
+                          ? t("Following")
                           : profile.hasPendingRequest
-                            ? "Requested"
-                            : "Follow"}
+                            ? t("Requested")
+                            : t("Follow")}
                       </Button>
                       {!profile.isBlockedByViewer ? (
                         <Link
@@ -348,7 +350,7 @@ export function ProfileView({ username }: { username: string }) {
                             variant="secondary"
                             className="h-9 px-4 text-sm"
                           >
-                            Message
+                            {t("Message")}
                           </Button>
                         </Link>
                       ) : null}
@@ -366,7 +368,7 @@ export function ProfileView({ username }: { username: string }) {
                     {compactCount(profile.postsCount)}
                   </span>
                   <span className="mt-1 block text-xs text-[var(--z-muted)]">
-                    {profile.postsCount === 1 ? "post" : "posts"}
+                    {profile.postsCount === 1 ? t("post") : t("posts")}
                   </span>
                 </li>
                 <li>
@@ -382,7 +384,7 @@ export function ProfileView({ username }: { username: string }) {
                       {compactCount(profile.followersCount)}
                     </span>
                     <span className="mt-1 block text-xs text-[var(--z-muted)]">
-                      followers
+                      {t("followers")}
                     </span>
                   </button>
                 </li>
@@ -399,7 +401,7 @@ export function ProfileView({ username }: { username: string }) {
                       {compactCount(profile.followingCount)}
                     </span>
                     <span className="mt-1 block text-xs text-[var(--z-muted)]">
-                      following
+                      {t("following")}
                     </span>
                   </button>
                 </li>
@@ -435,7 +437,7 @@ export function ProfileView({ username }: { username: string }) {
                   onClick={() => setEditOpen(true)}
                   className="mt-5 w-full rounded-xl border border-dashed border-[var(--z-border-strong)] px-4 py-3 text-left text-[13px] text-[var(--z-muted)] hover:bg-[var(--z-hover)]"
                 >
-                  ♪ Add profile music — search, play, download in your browser
+                  ♪ {t("Add profile music — search, play, download in your browser")}
                 </button>
               ) : null}
               <ProfileChannels
@@ -468,13 +470,13 @@ export function ProfileView({ username }: { username: string }) {
                     isOwnProfile={profile.isOwnProfile}
                     selectable={false}
                     onDeleted={() => undefined}
-                    emptyTitle={tab === "tagged" ? "No tagged posts" : "Nothing saved yet"}
+                    emptyTitle={tab === "tagged" ? t("No tagged posts") : t("Nothing saved yet")}
                     emptyText={
                       tab === "tagged"
                         ? profile.isOwnProfile
-                          ? "When people tag you in posts, they’ll appear here."
+                          ? t("When people tag you in posts, they’ll appear here.")
                           : `Posts @${profile.username} is tagged in will show here.`
-                        : "Tap the bookmark on any post to save it. Only you can see what you’ve saved."
+                        : t("Tap the bookmark on any post to save it. Only you can see what you’ve saved.")
                     }
                   />
                 )
@@ -483,7 +485,7 @@ export function ProfileView({ username }: { username: string }) {
                 posts={tab === "reels" ? posts.filter((p) => p.isReel) : posts}
                 isOwnProfile={profile.isOwnProfile}
                 selectable={tab === "posts"}
-                emptyTitle={tab === "reels" ? "No reels yet" : undefined}
+                emptyTitle={tab === "reels" ? t("No reels yet") : undefined}
                 onDeleted={(id) => {
                   setPosts((prev) => prev.filter((p) => p.id !== id));
                   setProfile((prev) =>
@@ -517,9 +519,9 @@ export function ProfileView({ username }: { username: string }) {
                   <path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2Z" />
                 </svg>
               </div>
-              <p className="z-page-title">This account is private</p>
+              <p className="z-page-title">{t("This account is private")}</p>
               <p className="z-page-sub mt-2 max-w-xs">
-                Follow to see their photos and videos.
+                {t("Follow to see their photos and videos.")}
               </p>
             </div>
           )}

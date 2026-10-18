@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import {
   LazyCommentsModal as CommentsModal,
   LazyPostLikersModal as PostLikersModal,
@@ -63,6 +64,7 @@ export function FeedPostCard({
   onRemoved?: (postId: string) => void;
 }) {
   const [post, setPost] = useState(initial);
+  const t = useT();
   const [likeBusy, setLikeBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -167,8 +169,8 @@ export function FeedPostCard({
     try {
       if (nextSaved) {
         await api.savePost(post.id);
-        toast.success("Saved", {
-          action: { label: "Save to collection", onClick: () => setCollectionOpen(true) },
+        toast.success(t("Saved"), {
+          action: { label: t("Save to collection"), onClick: () => setCollectionOpen(true) },
         });
       } else await api.unsavePost(post.id);
     } catch (err) {
@@ -278,13 +280,13 @@ export function FeedPostCard({
                 {post.followersOnly ? (
                   <span
                     className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-[var(--z-muted)]"
-                    title="Only followers can see this post"
+                    title={t("Only followers can see this post")}
                   >
                     <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden>
                       <rect x="5" y="11" width="14" height="9" rx="2" />
                       <path d="M8 11V8a4 4 0 0 1 8 0v3" />
                     </svg>
-                    <span className="sr-only">Followers only</span>
+                    <span className="sr-only">{t("Followers only")}</span>
                   </span>
                 ) : null}
                 {showSuggested ? (
@@ -297,7 +299,7 @@ export function FeedPostCard({
                       void api.follow(author.username).catch(() => undefined);
                     }}
                   >
-                    Follow
+                    {t("Follow")}
                   </button>
                 ) : null}
               </div>
@@ -339,7 +341,7 @@ export function FeedPostCard({
             </div>
             <button
               type="button"
-              aria-label="Previous"
+              aria-label={t("Previous")}
               className="absolute left-3 top-1/2 z-[5] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--z-text)] text-[var(--z-bg)] opacity-0 transition-opacity group-hover:opacity-100 disabled:opacity-0"
               disabled={slide <= 0}
               onClick={(e) => {
@@ -351,7 +353,7 @@ export function FeedPostCard({
             </button>
             <button
               type="button"
-              aria-label="Next"
+              aria-label={t("Next")}
               className="absolute right-3 top-1/2 z-[5] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--z-text)] text-[var(--z-bg)] opacity-0 transition-opacity group-hover:opacity-100 disabled:opacity-0"
               disabled={slide >= slides.length - 1}
               onClick={(e) => {
@@ -405,7 +407,7 @@ export function FeedPostCard({
           <div className="flex items-center gap-4">
             <button
               type="button"
-              aria-label={post.likedByViewer ? "Unlike" : "Like"}
+              aria-label={post.likedByViewer ? t("Unlike") : t("Like")}
               aria-pressed={Boolean(post.likedByViewer)}
               disabled={post.likedByViewer === undefined}
               onClick={() => likeFromGesture()}
@@ -425,7 +427,7 @@ export function FeedPostCard({
             </button>
             <button
               type="button"
-              aria-label="Comment"
+              aria-label={t("Comment")}
               onClick={() => setCommentsOpen(true)}
               className="flex items-center gap-1.5 text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)]"
             >
@@ -439,7 +441,7 @@ export function FeedPostCard({
             </button>
             <button
               type="button"
-              aria-label="Share"
+              aria-label={t("Share")}
               onClick={() => setShareOpen(true)}
               className="text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)]"
             >
@@ -448,7 +450,7 @@ export function FeedPostCard({
           </div>
           <button
             type="button"
-            aria-label={post.savedByViewer ? "Unsave" : "Save"}
+            aria-label={post.savedByViewer ? t("Unsave") : t("Save")}
             aria-pressed={Boolean(post.savedByViewer)}
             disabled={post.savedByViewer === undefined}
             onClick={() => void toggleSave()}
@@ -457,7 +459,7 @@ export function FeedPostCard({
               e.preventDefault();
               setCollectionOpen(true);
             }}
-            title="Save · right-click for collections"
+            title={t("Save · right-click for collections")}
             className={[
               "transition-[color,transform] active:scale-90 disabled:opacity-40 motion-reduce:transform-none",
               post.savedByViewer
@@ -475,9 +477,9 @@ export function FeedPostCard({
             className="mb-1.5 block text-[13px]"
             onClick={() => setLikersOpen(true)}
           >
-            Liked by{" "}
+            {t("Liked by")}{" "}
             <span className="font-bold hover:underline">
-              {post.likesCount.toLocaleString()} others
+              {t("{count} others", { count: post.likesCount.toLocaleString() })}
             </span>
           </button>
         ) : (
@@ -486,7 +488,7 @@ export function FeedPostCard({
             className="mb-1.5 block text-[13px]"
             onClick={() => likeFromGesture(true)}
           >
-            Be the first to <span className="font-semibold">like this</span>
+            {t("Be the first to")} <span className="font-semibold">{t("like this")}</span>
           </button>
         )}
 
@@ -509,7 +511,7 @@ export function FeedPostCard({
                 className="ml-1 text-[var(--z-muted)]"
                 onClick={() => setCaptionExpanded((v) => !v)}
               >
-                {captionExpanded ? "less" : "more"}
+                {captionExpanded ? t("less") : t("more")}
               </button>
             ) : null}
           </p>
@@ -521,7 +523,7 @@ export function FeedPostCard({
             onClick={() => setCommentsOpen(true)}
             className="mt-2 block text-[12px] font-semibold text-[var(--z-muted)] hover:text-[var(--z-text)]"
           >
-            View all {post.commentsCount} comments
+            {t("View all {count} comments", { count: post.commentsCount })}
           </button>
         ) : null}
 
@@ -539,10 +541,10 @@ export function FeedPostCard({
             />
           ) : null}
           <span className="flex-1 text-[13px] text-[var(--z-muted)]">
-            Add a comment…
+            {t("Add a comment…")}
           </span>
           <span className="text-[12px] font-bold text-[var(--z-accent)]">
-            Post
+            {t("Post")}
           </span>
         </button>
       </div>

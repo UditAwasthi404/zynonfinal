@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -117,6 +118,7 @@ function readCachedFeedMode(): FeedMode | null {
 
 export function HomeFeed() {
   const router = useRouter();
+  const t = useT();
   const client = useQueryClient();
   const { user, loading: authLoading } = useAuth();
   const [newPostOpen, setNewPostOpen] = useState(false);
@@ -234,7 +236,7 @@ export function HomeFeed() {
                       />
                     ))}
                 </span>
-                New posts
+                {t("New posts")}
               </button>
             </div>
           ) : null}
@@ -256,13 +258,13 @@ export function HomeFeed() {
 
           {errMsg ? (
             <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--z-danger-soft)] px-4 py-3 text-sm text-[var(--z-danger)]">
-              <span>Couldn&apos;t refresh</span>
+              <span>{t("Couldn’t refresh")}</span>
               <button
                 type="button"
                 className="font-bold text-[var(--z-accent)]"
                 onClick={() => void softRefresh()}
               >
-                Retry
+                {t("Retry")}
               </button>
             </div>
           ) : null}
@@ -271,19 +273,19 @@ export function HomeFeed() {
             <FeedLoadingBlock />
           ) : items.length === 0 ? (
             <EmptyState
-              title="You're all caught up"
-              description="Follow people or switch feed mode to see more."
+              title={t("You're all caught up")}
+              description={t("Follow people or switch feed mode to see more.")}
               icon={<EmptyIcon name="feed" />}
               action={
                 <>
                   <Button onClick={() => router.push("/search")}>
-                    Find people
+                    {t("Find people")}
                   </Button>
                   <Button
                     variant="secondary"
                     onClick={() => setMode("SUGGESTED")}
                   >
-                    For you
+                    {t("For you")}
                   </Button>
                 </>
               }
@@ -322,11 +324,11 @@ export function HomeFeed() {
                       <path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" />
                     </svg>
                   </div>
-                  <p className="text-[18px] font-semibold">You&apos;re all caught up</p>
+                  <p className="text-[18px] font-semibold">{t("You're all caught up")}</p>
                   <p className="max-w-xs text-[13px] text-[var(--z-muted)]">
                     {caughtUp || mode === "FOLLOWING"
-                      ? "You’ve seen all new posts from the past few days."
-                      : "That’s everything in this feed for now."}
+                      ? t("You’ve seen all new posts from the past few days.")
+                      : t("That’s everything in this feed for now.")}
                   </p>
                   <div className="mt-1 flex items-center gap-4">
                     {mode !== "SUGGESTED" ? (
@@ -338,7 +340,7 @@ export function HomeFeed() {
                           window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
                         }}
                       >
-                        View suggested posts
+                        {t("View suggested posts")}
                       </button>
                     ) : null}
                     <button
@@ -346,7 +348,7 @@ export function HomeFeed() {
                       className="text-[13px] font-semibold text-[var(--z-muted)] underline-offset-2 hover:text-[var(--z-text)] hover:underline"
                       onClick={() => window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" })}
                     >
-                      Back to top
+                      {t("Back to top")}
                     </button>
                   </div>
                 </div>
@@ -389,7 +391,7 @@ export function HomeFeed() {
                     {user.username}
                   </Link>
                   <p className="truncate text-[13px] text-[var(--z-muted)]">
-                    {user.fullName || "Your profile"}
+                    {user.fullName || t("Your profile")}
                   </p>
                 </div>
               </div>
@@ -397,7 +399,7 @@ export function HomeFeed() {
                 href="/settings"
                 className="text-[11px] font-bold text-[var(--z-accent)] hover:opacity-80"
               >
-                Switch
+                {t("Switch")}
               </Link>
             </div>
 

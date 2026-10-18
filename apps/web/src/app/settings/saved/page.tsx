@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
@@ -23,6 +24,7 @@ type View = null | "all" | string;
 
 export default function SavedSettingsPage() {
   const [meta, setMeta] = useState<Meta | null>(null);
+  const t = useT();
   const [metaRev, setMetaRev] = useState(0);
   const [view, setView] = useState<View>(null);
   const [creating, setCreating] = useState(false);
@@ -86,7 +88,7 @@ export default function SavedSettingsPage() {
   }
 
   return (
-    <SettingsPage title="Saved" description="Only you can see what you've saved.">
+    <SettingsPage title={t("Saved")} description={t("Only you can see what you've saved.")}>
       {error ? <p className="mb-3 text-sm text-[var(--z-danger)]">{error}</p> : null}
       {!meta ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -97,7 +99,7 @@ export default function SavedSettingsPage() {
       ) : (
         <ul className="z-saved-folders grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
           <li>
-            <FolderCard name="All posts" count={meta.totalCount} covers={meta.allCovers} onOpen={() => setView("all")} />
+            <FolderCard name={t("All posts")} count={meta.totalCount} covers={meta.allCovers} onOpen={() => setView("all")} />
           </li>
           {meta.collections.map((c) => (
             <li key={c.id}>
@@ -131,7 +133,7 @@ export default function SavedSettingsPage() {
                 className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--z-border)] text-[var(--z-muted)] transition hover:border-[var(--z-text)] hover:text-[var(--z-text)]"
               >
                 <span className="text-3xl leading-none">+</span>
-                <span className="text-[13px] font-semibold">New collection</span>
+                <span className="text-[13px] font-semibold">{t("New collection")}</span>
               </button>
             )}
           </li>
@@ -171,6 +173,7 @@ function CollectionView({
   onBack: () => void;
   onChanged: () => void;
 }) {
+  const t = useT();
   const [posts, setPosts] = useState<PostItem[] | null>(null);
   const [rev, setRev] = useState(0);
   const [selecting, setSelecting] = useState(false);
@@ -253,7 +256,7 @@ function CollectionView({
   }
 
   return (
-    <SettingsPage title="Saved" description="Only you can see what you've saved.">
+    <SettingsPage title={t("Saved")} description={t("Only you can see what you've saved.")}>
       <div className="mb-4 flex items-center gap-2">
         <button type="button" onClick={onBack} aria-label="Back to collections" className="-ml-2 rounded-full p-2 hover:bg-[var(--z-surface-soft)]">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>

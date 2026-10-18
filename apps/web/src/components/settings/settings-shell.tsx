@@ -7,6 +7,7 @@ import { RequireAuth } from "@/components/accounts/require-auth";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuth } from "@/providers/auth-provider";
 import { SETTINGS_NAV } from "./settings-nav";
+import { useT } from "@/lib/i18n";
 
 function navClass(active: boolean) {
   return [
@@ -20,6 +21,7 @@ function navClass(active: boolean) {
 export function SettingsShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { logout } = useAuth();
+  const t = useT();
 
   return (
     <RequireAuth>
@@ -29,10 +31,10 @@ export function SettingsShell({ children }: { children: ReactNode }) {
             <div className="sticky top-0 max-h-dvh overflow-y-auto px-3 py-6">
               <div className="mb-5 px-2">
                 <p className="font-display text-lg font-semibold tracking-[-0.02em]">
-                  Settings
+                  {t("Settings")}
                 </p>
                 <p className="mt-1 text-xs leading-snug text-[var(--z-muted)]">
-                  Privacy, appearance, and account
+                  {t("Privacy, appearance, and account")}
                 </p>
               </div>
 
@@ -41,16 +43,16 @@ export function SettingsShell({ children }: { children: ReactNode }) {
                   href="/settings"
                   className={navClass(pathname === "/settings")}
                 >
-                  Overview
+                  {t("Overview")}
                 </Link>
                 <Link
                   href="/settings#appearance"
                   className={navClass(false)}
                 >
-                  Theme
+                  {t("Theme")}
                 </Link>
                 <Link href="/accounts" className={navClass(false)}>
-                  Accounts Center
+                  {t("Accounts Center")}
                 </Link>
               </nav>
 
@@ -61,10 +63,10 @@ export function SettingsShell({ children }: { children: ReactNode }) {
                 >
                   <div className="mb-2 px-3">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--z-muted)]">
-                      {group.title}
+                      {t(group.title)}
                     </p>
                     <p className="mt-0.5 text-[11px] leading-snug text-[var(--z-muted)]">
-                      {group.description}
+                      {t(group.description)}
                     </p>
                   </div>
                   <nav className="flex flex-col gap-0.5">
@@ -72,10 +74,10 @@ export function SettingsShell({ children }: { children: ReactNode }) {
                       <Link
                         key={item.href}
                         href={item.href}
-                        title={item.description}
+                        title={t(item.description)}
                         className={navClass(pathname === item.href)}
                       >
-                        {item.title}
+                        {t(item.title)}
                       </Link>
                     ))}
                   </nav>
@@ -92,7 +94,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
                     });
                   }}
                 >
-                  Log out
+                  {t("Log out")}
                 </button>
               </div>
             </div>

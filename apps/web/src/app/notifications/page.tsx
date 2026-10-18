@@ -8,6 +8,9 @@ import type { NotificationItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { QuietChip } from "@/components/wellbeing/quiet-chip";
+import { useT } from "@/lib/i18n";
+
+type TFn = ReturnType<typeof useT>;
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,10 +20,10 @@ import { InfiniteSentinel } from "@/components/ui/infinite-sentinel";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { CollabInvites } from "@/components/notifications/collab-invites";
 
-function formatTime(iso: string) {
+function formatTime(iso: string, t: TFn) {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "Just now";
+  if (mins < 1) return t("Just now");
   if (mins < 60) return `${mins}m`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h`;
@@ -32,27 +35,28 @@ function formatTime(iso: string) {
   });
 }
 
-function notificationCopy(n: NotificationItem) {
+function notificationCopy(n: NotificationItem, t: TFn) {
   const name = n.actor.fullName?.trim() || n.actor.username;
+  const preview = n.preview ?? "";
   switch (n.type) {
     case "LIKE":
-      return `${name} liked your post`;
+      return t("{name} liked your post", { name });
     case "COMMENT":
       return n.preview
-        ? `${name} commented: ${n.preview}`
-        : `${name} commented on your post`;
+        ? t("{name} commented: {preview}", { name, preview })
+        : t("{name} commented on your post", { name });
     case "FOLLOW":
-      return `${name} started following you`;
+      return t("{name} started following you", { name });
     case "FOLLOW_REQUEST":
-      return `${name} requested to follow you`;
+      return t("{name} requested to follow you", { name });
     case "FOLLOW_ACCEPT":
-      return `${name} accepted your follow request`;
+      return t("{name} accepted your follow request", { name });
     case "MESSAGE":
       return n.preview
-        ? `${name} sent a message: ${n.preview}`
-        : `${name} sent you a message`;
+        ? t("{name} sent a message: {preview}", { name, preview })
+        : t("{name} sent you a message", { name });
     default:
-      return "New notification";
+      return t("New notification");
   }
 }
 
@@ -66,6 +70,7 @@ function notificationHref(n: NotificationItem) {
 
 export default function NotificationsPage() {
   const router = useRouter();
+  const t = useT();
   const { user, loading: authLoading } = useAuth();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -112,7 +117,7 @@ export default function NotificationsPage() {
   }, [authLoading, user, router, load]);
 
   if (authLoading || !user) {
-    return <LoadingScreen label="Opening Notifications…" />;
+    return <LoadingScreen label={t("Opening Notifications…")} />;
   }
 
   return (
@@ -120,8 +125,8 @@ export default function NotificationsPage() {
       <main className="z-main z-enter">
         <header className="z-page-header">
           <div>
-            <h1 className="z-page-title">Notifications</h1>
-            <p className="z-page-sub">Likes, comments, and follows</p>
+            <h1 className="z-page-title">{t("Notifications")}</h1>
+            <p className="z-page-sub">{t("Likes, comments, and follows")}</p>
           </div>
           {items.some((n) => !n.readAt) ? (
             <Button
@@ -136,7 +141,7 @@ export default function NotificationsPage() {
                 });
               }}
             >
-              Mark all read
+              {t("Mark all read")}
             </Button>
           ) : null}
         </header>
@@ -152,20 +157,20 @@ export default function NotificationsPage() {
           <NotificationRowSkeleton />
         ) : items.length === 0 ? (
           <EmptyState
-            title="You’re all caught up"
-            description="Likes, comments, and follows show up here. Chats stay under Messages."
+            title={t("You’re all caught up")}
+            description={t("Likes, comments, and follows show up here. Chats stay under Messages.")}
             icon={<EmptyIcon name="bell" />}
             action={
               <Button variant="secondary" onClick={() => router.push("/search")}>
-                Find people to follow
+                {t("Find people to follow")}
               </Button>
             }
           />
         ) : (
           <div className="space-y-5">
             {groupByAge(items).map((section) => (
-              <section key={section.label} aria-label={section.label}>
-                <h2 className="mb-2 px-1 text-[15px] font-bold">{section.label}</h2>
+              <section key={section.label} aria-label={t(section.label)}>
+                <h2 className="mb-2 px-1 text-[15px] font-bold">{t(section.label)}</h2>
                 <ul className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)]">
                   {section.items.map((n) => (
                     <li key={n.id}>
@@ -184,10 +189,10 @@ export default function NotificationsPage() {
                         />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm leading-snug text-[var(--z-text)]">
-                            {notificationCopy(n)}
+                            {notificationCopy(n, t)}
                           </p>
                           <p className="mt-1 text-xs text-[var(--z-muted)]">
-                            {formatTime(n.createdAt)}
+                            {formatTime(n.createdAt, t)}
                           </p>
                         </div>
                         {!n.readAt ? (

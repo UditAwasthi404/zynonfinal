@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -51,6 +52,7 @@ function pushRecent(term: string) {
 export default function SearchPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const t = useT();
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<Tab>("top");
   const [people, setPeople] = useState<ProfileListUser[]>([]);
@@ -198,10 +200,10 @@ export default function SearchPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && q.trim()) remember(q.trim());
                 }}
-                placeholder="Search"
+                placeholder={t("Search")}
                 autoFocus
                 className="h-10 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] pl-9 pr-3 text-sm outline-none placeholder:text-[var(--z-muted)]"
-                aria-label="Search"
+                aria-label={t("Search")}
               />
             </div>
           </div>
@@ -228,7 +230,7 @@ export default function SearchPage() {
                     : "border border-[var(--z-border)] text-[var(--z-muted)]",
                 ].join(" ")}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -242,14 +244,13 @@ export default function SearchPage() {
           <div className="space-y-8">
             <header className="pt-2 md:pt-4">
               <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--z-like)]">
-                Discovery & exploration
+                {t("Discovery & exploration")}
               </p>
               <h1 className="text-[28px] font-bold tracking-[-0.02em] text-[var(--z-text)] md:text-[36px]">
-                Explore visual culture
+                {t("Explore visual culture")}
               </h1>
               <p className="mt-2 max-w-xl text-[13px] text-[var(--z-muted)] md:text-[15px]">
-                Search creators, immersive soundscapes, and curated topics crafted in
-                obsidian and aurora tones.
+                {t("Search creators, immersive soundscapes, and curated topics crafted in obsidian and aurora tones.")}
               </p>
             </header>
 
@@ -273,9 +274,9 @@ export default function SearchPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && q.trim()) remember(q.trim());
                 }}
-                placeholder="Search #brutalism, creators, exhibitions…"
+                placeholder={t("Search #brutalism, creators, exhibitions…")}
                 className="h-12 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] pl-11 pr-4 text-[14px] outline-none placeholder:text-[var(--z-muted)] focus:shadow-[0_0_0_2px_var(--z-ring)]"
-                aria-label="Search"
+                aria-label={t("Search")}
               />
             </div>
 
@@ -283,7 +284,7 @@ export default function SearchPage() {
               <section>
                 <div className="mb-3 flex items-center justify-between">
                   <p className="text-[12px] font-semibold text-[var(--z-muted)]">
-                    Recent
+                    {t("Recent")}
                   </p>
                   <button
                     type="button"
@@ -293,7 +294,7 @@ export default function SearchPage() {
                       setRecent([]);
                     }}
                   >
-                    Clear all
+                    {t("Clear all")}
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -340,19 +341,19 @@ export default function SearchPage() {
                   className="rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] p-4 text-left shadow-[var(--z-shadow-soft)] transition hover:border-[var(--z-like)]"
                 >
                   <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--z-muted)]">
-                    {card.label}
+                    {t(card.label)}
                   </p>
                   <p className="mt-1 text-[16px] font-bold text-[var(--z-accent)]">
                     {card.title}
                   </p>
-                  <p className="mt-1 text-[12px] text-[var(--z-muted)]">{card.meta}</p>
+                  <p className="mt-1 text-[12px] text-[var(--z-muted)]">{t(card.meta)}</p>
                 </button>
               ))}
             </section>
 
             <div className="flex justify-center">
               <Button variant="secondary" onClick={() => router.push("/explore")}>
-                Browse Explore
+                {t("Browse Explore")}
               </Button>
             </div>
           </div>
@@ -364,12 +365,12 @@ export default function SearchPage() {
           )
         ) : empty ? (
           <EmptyState
-            title={`No results for “${term}”`}
-            description="Check the spelling or try a different word."
+            title={t("No results for “{term}”", { term })}
+            description={t("Check the spelling or try a different word.")}
             icon={<EmptyIcon name="search" />}
             action={
               <Button variant="secondary" onClick={() => router.push("/explore")}>
-                Explore
+                {t("Explore")}
               </Button>
             }
           />

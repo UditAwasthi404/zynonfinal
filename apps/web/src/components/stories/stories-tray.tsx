@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePrefersReducedMotion } from "@/lib/use-media-query";
 import { api } from "@/lib/api";
@@ -22,6 +23,7 @@ export function StoriesTray({
 }) {
   const { user } = useAuth();
   const [groups, setGroups] = useState<StoryTrayGroup[]>([]);
+  const t = useT();
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [addYoursSeed, setAddYoursSeed] = useState<{ rootId: string; prompt: string } | null>(null);
@@ -118,7 +120,7 @@ export function StoriesTray({
       <div className="relative z-[1] mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--z-text)]">
-            Stories
+            {t("Stories")}
           </span>
           {unseenCount > 0 ? (
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--z-like)]" />
@@ -135,7 +137,7 @@ export function StoriesTray({
           }}
           className="flex items-center gap-0.5 text-[11px] font-semibold text-[var(--z-muted)] hover:text-[var(--z-text)]"
         >
-          Watch all
+          {t("Watch all")}
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
             <path d="M8 5v14l11-7z" />
           </svg>
@@ -170,7 +172,7 @@ export function StoriesTray({
       <div
         ref={scrollerRef}
         role="list"
-        aria-label="Stories"
+        aria-label={t("Stories")}
         className="flex snap-x items-center gap-4 overflow-x-auto scroll-px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <button
@@ -183,7 +185,7 @@ export function StoriesTray({
             }
           }}
           role="listitem"
-          aria-label={own?.items.length ? "Your story" : "Add to your story"}
+          aria-label={own?.items.length ? t("Your story") : t("Add to your story")}
           className="z-story-chip group flex w-[74px] shrink-0 snap-start flex-col items-center gap-1.5"
         >
           <span
@@ -209,7 +211,7 @@ export function StoriesTray({
             </span>
           </span>
           <span className="max-w-[70px] truncate text-[11px] font-semibold text-[var(--z-text)]">
-            Your story
+            {t("Your story")}
           </span>
         </button>
 

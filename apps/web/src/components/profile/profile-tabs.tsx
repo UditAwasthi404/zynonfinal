@@ -1,6 +1,14 @@
 "use client";
+import { useT } from "@/lib/i18n";
 
 export type ProfileTab = "posts" | "reels" | "tagged" | "saved";
+
+const TAB_LABEL: Record<ProfileTab, string> = {
+  posts: "Posts",
+  reels: "Reels",
+  tagged: "Tagged",
+  saved: "Saved",
+};
 
 const ICONS: Record<ProfileTab, string> = {
   posts: "M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z",
@@ -19,13 +27,14 @@ export function ProfileTabs({
   onChange: (t: ProfileTab) => void;
   showSaved: boolean;
 }) {
+  const tr = useT();
   const tabs: ProfileTab[] = showSaved
     ? ["posts", "reels", "tagged", "saved"]
     : ["posts", "reels", "tagged"];
   return (
     <div
       role="tablist"
-      aria-label="Profile content"
+      aria-label={tr("Profile content")}
       className="mt-2 flex border-t border-[var(--z-border)]"
       onKeyDown={(e) => {
         // WAI-ARIA tabs: arrows move between tabs, Home/End jump.
@@ -77,7 +86,7 @@ export function ProfileTabs({
             >
               <path d={ICONS[t]} />
             </svg>
-            <span className="hidden sm:inline">{t}</span>
+            <span className="hidden sm:inline">{tr(TAB_LABEL[t])}</span>
             <span className="sr-only sm:hidden">{t}</span>
           </button>
         );

@@ -14,6 +14,7 @@ import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import { useAuth } from "@/providers/auth-provider";
 import { useTheme } from "@/providers/theme-provider";
+import { setLocale, useHtmlLang, useLocale, useT } from "@/lib/i18n";
 import { Avatar } from "@/components/profile/avatar";
 import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
 
@@ -138,6 +139,9 @@ export function AppShell({
   const router = useRouter();
   const { user, logout } = useAuth();
   const { toggleTheme } = useTheme();
+  const t = useT();
+  const locale = useLocale();
+  useHtmlLang();
   const [createOpen, setCreateOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [notifUnread, setNotifUnread] = useState(0);
@@ -266,25 +270,25 @@ export function AppShell({
   };
 
   const items: NavItem[] = [
-    { key: "home", href: "/", label: "Home", exact: true },
-    { key: "search", href: "/search", label: "Search" },
-    { key: "explore", href: "/explore", label: "Explore" },
-    { key: "reels", href: "/reels", label: "Reels" },
-    { key: "messages", href: "/messages", label: "Messages", badge: msgUnread },
+    { key: "home", href: "/", label: t("Home"), exact: true },
+    { key: "search", href: "/search", label: t("Search") },
+    { key: "explore", href: "/explore", label: t("Explore") },
+    { key: "reels", href: "/reels", label: t("Reels") },
+    { key: "messages", href: "/messages", label: t("Messages"), badge: msgUnread },
     {
       key: "notifications",
       href: "/notifications",
-      label: "Notifications",
+      label: t("Notifications"),
       badge: notifUnread,
     },
   ];
 
   const mobileItems: NavItem[] = [
-    { key: "home", href: "/", label: "Home", exact: true },
-    { key: "search", href: "/search", label: "Search" },
-    { key: "create", label: "Create", action: openCreate },
-    { key: "reels", href: "/reels", label: "Reels" },
-    { key: "profile", href: `/${user.username}`, label: "You", exact: true },
+    { key: "home", href: "/", label: t("Home"), exact: true },
+    { key: "search", href: "/search", label: t("Search") },
+    { key: "create", label: t("Create"), action: openCreate },
+    { key: "reels", href: "/reels", label: t("Reels") },
+    { key: "profile", href: `/${user.username}`, label: t("You"), exact: true },
   ];
 
   function isActive(item: NavItem) {
@@ -304,7 +308,7 @@ export function AppShell({
   return (
     <div className="min-h-dvh w-full text-[var(--z-text)]">
       <a href="#z-content" className="z-skip-link">
-        Skip to content
+        {t("Skip to content")}
       </a>
       <aside className="z-rail" aria-label="Main">
         <div className="flex flex-col gap-6">
@@ -351,7 +355,7 @@ export function AppShell({
               className="z-rail-create"
             >
               <NavIcon name="create" />
-              <span>Create</span>
+              <span>{t("Create")}</span>
             </button>
 
             <Link
@@ -367,7 +371,7 @@ export function AppShell({
                 size="sm"
                 className="!h-8 !w-8 ring-2 ring-[var(--z-like)]"
               />
-              <span>Profile</span>
+              <span>{t("Profile")}</span>
             </Link>
           </nav>
         </div>
@@ -394,7 +398,7 @@ export function AppShell({
             aria-expanded={moreOpen}
           >
             <NavIcon name="more" active={moreOpen} />
-            <span>More</span>
+            <span>{t("More")}</span>
           </button>
           {moreOpen ? (
             <div
@@ -402,12 +406,12 @@ export function AppShell({
               className="absolute bottom-14 left-0 z-50 w-56 overflow-hidden rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] py-1.5 shadow-[var(--z-shadow)] z-scale-in"
             >
               {[
-                { href: "/settings", label: "Settings" },
-                { href: "/settings/saved", label: "Saved" },
-                { href: "/channels", label: "Channels" },
-                { href: "/communities", label: "Campus" },
-                { href: "/notes", label: "Notes" },
-                { href: "/drafts", label: "Drafts" },
+                { href: "/settings", label: t("Settings") },
+                { href: "/settings/saved", label: t("Saved") },
+                { href: "/channels", label: t("Channels") },
+                { href: "/communities", label: t("Campus") },
+                { href: "/notes", label: t("Notes") },
+                { href: "/drafts", label: t("Drafts") },
               ].map((row) => (
                 <Link
                   key={row.href}
@@ -428,7 +432,21 @@ export function AppShell({
                   setMoreOpen(false);
                 }}
               >
-                Appearance
+                {t("Appearance")}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[13px] font-medium hover:bg-[var(--z-hover)]"
+                onClick={() => {
+                  setLocale(locale === "hi" ? "en" : "hi");
+                  setMoreOpen(false);
+                }}
+              >
+                <span>{t("Language")}</span>
+                <span className="z-lang-toggle text-[12px] text-[var(--z-muted)]">
+                  {locale === "hi" ? "हिन्दी → English" : "English → हिन्दी"}
+                </span>
               </button>
               <div className="my-1 border-t border-[var(--z-border)]" />
               <button
@@ -442,7 +460,7 @@ export function AppShell({
                   });
                 }}
               >
-                Log out
+                {t("Log out")}
               </button>
             </div>
           ) : null}
@@ -463,8 +481,8 @@ export function AppShell({
             <div className="flex items-center gap-1">
               {(
                 [
-                  { key: "notifications", href: "/notifications", label: "Notifications", badge: notifUnread },
-                  { key: "messages", href: "/messages", label: "Messages", badge: msgUnread },
+                  { key: "notifications", href: "/notifications", label: t("Notifications"), badge: notifUnread },
+                  { key: "messages", href: "/messages", label: t("Messages"), badge: msgUnread },
                 ] as const
               ).map((it) => (
                 <Link
