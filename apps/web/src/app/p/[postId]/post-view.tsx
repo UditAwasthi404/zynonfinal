@@ -137,6 +137,17 @@ export function PostView({ postId }: { postId: string }) {
                   >
                     @{post.author.username}
                   </Link>
+                  {post.collaborators?.map((c, i, all) => (
+                    <span key={c.id}>
+                      {i === all.length - 1 ? " and " : ", "}
+                      <Link
+                        href={`/${c.username}`}
+                        className="font-medium text-[var(--z-text)] hover:underline"
+                      >
+                        @{c.username}
+                      </Link>
+                    </span>
+                  ))}
                 </p>
               ) : null}
             </div>

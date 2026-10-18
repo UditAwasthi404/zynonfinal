@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { BottomSheet, SheetItem, SheetSection } from "@/components/ui/bottom-sheet";
 import { toast } from "@/components/ui/toaster";
 import { MoreIcon } from "./post-icons";
+import { useAuth } from "@/providers/auth-provider";
 
 export function PostMenu({
   post,
@@ -30,6 +31,7 @@ export function PostMenu({
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isOwn = Boolean(post.isOwn);
+  const { user } = useAuth();
 
   async function copyLink() {
     const url = postAbsoluteUrl(post.id);
@@ -194,6 +196,28 @@ export function PostMenu({
     }
   }
 
+  async function leaveCollab() {
+    if (busy) return;
+    if (!window.confirm("Remove yourself as a collaborator? The post will leave your profile.")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.respondCollab(post.id, false);
+      setOpen(false);
+      onUpdated?.({
+        ...post,
+        isCollaborator: false,
+        collaborators: (post.collaborators ?? []).filter(
+          (c) => c.id !== user?.id,
+        ),
+      });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const sheet = (
     <BottomSheet open={open} onClose={() => setOpen(false)} label="Post options" role="menu">
 
@@ -213,6 +237,11 @@ export function PostMenu({
               </SheetItem>
 
               <SheetSection>Manage</SheetSection>
+              {post.isCollaborator ? (
+                <SheetItem onClick={() => void leaveCollab()} disabled={busy}>
+                  Remove me as collaborator
+                </SheetItem>
+              ) : null}
               {isOwn ? (
                 <>
                   <SheetItem onClick={() => void editCaption()} disabled={busy}>

@@ -14,6 +14,7 @@ import { EmptyIcon } from "@/components/ui/empty-icon";
 import { NotificationRowSkeleton } from "@/components/ui/skeleton";
 import { InfiniteSentinel } from "@/components/ui/infinite-sentinel";
 import { LoadingScreen } from "@/components/ui/loading-screen";
+import { CollabInvites } from "@/components/notifications/collab-invites";
 
 function formatTime(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -138,6 +139,8 @@ export default function NotificationsPage() {
             </Button>
           ) : null}
         </header>
+
+        <CollabInvites />
 
         {error ? (
           <p className="mb-4 text-sm text-[var(--z-danger)]">{error}</p>

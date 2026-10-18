@@ -24,6 +24,7 @@ import type {
   NotificationsPage,
   PostDraft,
   PostItem,
+  CollabInvite,
   PostLikersPage,
   ProfileListUser,
   PublicProfile,
@@ -776,6 +777,7 @@ export const api = {
     aspectRatio?: number;
     /** Only the author's followers can see the post. */
     followersOnly?: boolean;
+    collabUsernames?: string[];
     remixOfId?: string;
     scheduledAt?: string;
     distributionDial?: "REACH_NEW" | "NOTIFY_FOLLOWERS";
@@ -784,6 +786,19 @@ export const api = {
       method: "POST",
       body: input,
     });
+  },
+
+  /** Pending collab invites for the current user. */
+  listCollabInvites() {
+    return request<CollabInvite[]>("/posts/collab-invites");
+  },
+
+  /** Accept / decline a collab invite (decline also removes an accepted collab). */
+  respondCollab(postId: string, accept: boolean) {
+    return request<{ status: string }>(
+      `/posts/${encodeURIComponent(postId)}/collab/respond`,
+      { method: "POST", body: { accept } },
+    );
   },
 
   updatePost(

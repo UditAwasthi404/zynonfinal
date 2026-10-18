@@ -6,6 +6,7 @@ import {
   LazySharePostModal as SharePostModal,
 } from "@/components/lazy-modals";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
@@ -192,6 +193,8 @@ export function FeedPostCard({
     lastTap.current = now;
   }
 
+  const router = useRouter();
+  const collabs = post.collaborators ?? [];
   const showSuggested =
     !post.isOwn &&
     post.rankReason &&
@@ -205,7 +208,7 @@ export function FeedPostCard({
             href={`/${author.username}`}
             className="flex min-w-0 flex-1 items-center gap-3 one-press"
           >
-            <span className="z-aurora-ring shrink-0">
+            <span className="z-aurora-ring relative shrink-0">
               <span className="z-aurora-ring-inner">
                 <Avatar
                   src={author.avatarUrl}
@@ -214,11 +217,50 @@ export function FeedPostCard({
                   className="!h-10 !w-10"
                 />
               </span>
+              {collabs[0] ? (
+                <span className="absolute -bottom-1 -right-1 rounded-full ring-2 ring-[var(--z-surface)]">
+                  <Avatar
+                    src={collabs[0].avatarUrl}
+                    name={collabs[0].fullName || collabs[0].username}
+                    size="sm"
+                    className="!h-5 !w-5 !text-[8px]"
+                  />
+                </span>
+              ) : null}
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <p className="truncate text-[12px] font-bold leading-tight hover:text-[var(--z-accent)]">
-                  {author.username}
+                <p className="truncate text-[12px] font-bold leading-tight">
+                  <span className="hover:text-[var(--z-accent)]">{author.username}</span>
+                  {collabs.length ? (
+                    <>
+                      <span className="font-normal text-[var(--z-muted)]"> and </span>
+                      {collabs.length === 1 ? (
+                        <span
+                          role="link"
+                          tabIndex={0}
+                          className="hover:text-[var(--z-accent)]"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            router.push(`/${collabs[0].username}`);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key !== "Enter") return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            router.push(`/${collabs[0].username}`);
+                          }}
+                        >
+                          {collabs[0].username}
+                        </span>
+                      ) : (
+                        <span title={collabs.map((c) => c.username).join(", ")}>
+                          {collabs.length} others
+                        </span>
+                      )}
+                    </>
+                  ) : null}
                 </p>
                 <span className="text-[11px] text-[var(--z-muted)]">·</span>
                 <time

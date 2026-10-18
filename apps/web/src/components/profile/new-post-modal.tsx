@@ -78,6 +78,7 @@ export function NewPostModal({
     { username: string; fullName: string | null }[]
   >([]);
   const [collabChips, setCollabChips] = useState<string[]>([]);
+  const [mentionChips, setMentionChips] = useState<string[]>([]);
   const [stickerChips, setStickerChips] = useState<string[]>([]);
   const [customSticker, setCustomSticker] = useState("");
   const [photoTags, setPhotoTags] = useState<MediaTag[]>([]);
@@ -106,6 +107,7 @@ export function NewPostModal({
     Boolean(altText.trim()) ||
     photoTags.length > 0 ||
     collabChips.length > 0 ||
+    mentionChips.length > 0 ||
     stickerChips.length > 0;
 
   useEffect(() => {
@@ -127,6 +129,7 @@ export function NewPostModal({
     setCollabQuery("");
     setCollabHits([]);
     setCollabChips([]);
+    setMentionChips([]);
     setStickerChips([]);
     setCustomSticker("");
     setPhotoTags([]);
@@ -314,7 +317,7 @@ export function NewPostModal({
       const taggedUsernames = [
         ...new Set([
           ...photoTags.map((t) => t.username),
-          ...collabChips,
+          ...mentionChips,
         ]),
       ];
       const stickerSuffix = stickerChips.length
@@ -343,6 +346,7 @@ export function NewPostModal({
           audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
           aspectRatio: chosenRatio,
           followersOnly: audience === "followers",
+          collabUsernames: collabChips,
         });
         setFiles([]);
         setPreviewUrl(null);
@@ -362,6 +366,7 @@ export function NewPostModal({
           audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
           aspectRatio: chosenRatio,
           followersOnly: audience === "followers",
+          collabUsernames: collabChips,
         });
       }
       onQueued?.();
@@ -379,7 +384,7 @@ export function NewPostModal({
   const canShare =
     mode === "upload" ? files.length > 0 : Boolean(imageUrl.trim());
   const taggedAll = [
-    ...new Set([...photoTags.map((t) => t.username), ...collabChips]),
+    ...new Set([...photoTags.map((t) => t.username), ...mentionChips]),
   ];
 
   return (
@@ -575,7 +580,7 @@ export function NewPostModal({
                     onChange={setCaption}
                     placeholder="Write a caption…"
                     onMentionSelect={(u) => {
-                      setCollabChips((prev) =>
+                      setMentionChips((prev) =>
                         prev.includes(u) ? prev : [...prev, u].slice(0, 20),
                       );
                     }}
@@ -628,6 +633,10 @@ export function NewPostModal({
                     <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
                       Invite collaborators
                     </p>
+                    <p className="text-[12px] leading-snug text-[var(--z-muted)]">
+                      When they accept, the post shows on both profiles and
+                      reaches both audiences. Up to 5.
+                    </p>
                     <Input
                       value={collabQuery}
                       onChange={(e) => setCollabQuery(e.target.value)}
@@ -644,7 +653,7 @@ export function NewPostModal({
                                 setCollabChips((prev) =>
                                   prev.includes(h.username)
                                     ? prev
-                                    : [...prev, h.username].slice(0, 10),
+                                    : [...prev, h.username].slice(0, 5),
                                 );
                                 setCollabQuery("");
                                 setCollabHits([]);
@@ -846,12 +855,12 @@ export function NewPostModal({
                   </label>
                 ) : null}
 
-                {(photoTags.length > 0 || collabChips.length > 0) && (
+                {(photoTags.length > 0 || mentionChips.length > 0) && (
                   <p className="text-[11px] text-[var(--z-muted)]">
                     Tags:{" "}
                     {[
                       ...photoTags.map((t) => `@${t.username}`),
-                      ...collabChips.map((u) => `@${u}`),
+                      ...mentionChips.map((u) => `@${u}`),
                     ]
                       .filter((v, i, a) => a.indexOf(v) === i)
                       .join(", ")}
@@ -872,6 +881,7 @@ export function NewPostModal({
               location={location}
               musicLabel={musicTrack ? trackLabel(musicTrack) : null}
               tagged={taggedAll}
+              collaborators={collabChips}
               altText={altText}
               isReel={asReel}
               slideCount={mode === "upload" ? files.length : 1}

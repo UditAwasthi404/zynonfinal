@@ -150,6 +150,19 @@ export type PostAuthor = {
 
 export type MediaKind = "IMAGE" | "VIDEO";
 
+export type CollabInvite = {
+  id: string;
+  postId: string;
+  status: string;
+  createdAt: string;
+  post: {
+    id: string;
+    imageUrl: string;
+    caption: string | null;
+    user: PostAuthor;
+  };
+};
+
 export type PostMediaItem = {
   url: string;
   mediaType: MediaKind;
@@ -182,6 +195,10 @@ export type PostItem = {
   isReel?: boolean;
   /** Visible to the author's followers only. */
   followersOnly?: boolean;
+  /** Accepted co-authors ("A and B"). */
+  collaborators?: PostAuthor[];
+  /** The viewer is an accepted co-author of this post. */
+  isCollaborator?: boolean;
   audioTitle?: string | null;
   audioUrl?: string | null;
   /** width / height of the first media (null on older posts → 4:5 frame) */

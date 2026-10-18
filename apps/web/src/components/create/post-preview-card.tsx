@@ -20,6 +20,7 @@ export function PostPreviewCard({
   location,
   musicLabel,
   tagged,
+  collaborators = [],
   altText,
   isReel,
   slideCount,
@@ -35,6 +36,8 @@ export function PostPreviewCard({
   location: string;
   musicLabel: string | null;
   tagged: string[];
+  /** Invited co-authors; shown as "you and X" (pending their accept). */
+  collaborators?: string[];
   altText: string;
   isReel: boolean;
   slideCount: number;
@@ -76,7 +79,17 @@ export function PostPreviewCard({
         <header className="flex items-center gap-3 px-3.5 py-2.5">
           <Avatar src={avatarUrl} name={username} size="sm" />
           <div className="min-w-0 leading-tight">
-            <p className="truncate text-[13px] font-semibold">{username}</p>
+            <p className="truncate text-[13px] font-semibold">
+              {username}
+              {collaborators.length ? (
+                <>
+                  <span className="font-normal text-[var(--z-muted)]"> and </span>
+                  {collaborators.length === 1
+                    ? collaborators[0]
+                    : `${collaborators.length} others`}
+                </>
+              ) : null}
+            </p>
             {location.trim() ? (
               <p className="truncate text-[11px] text-[var(--z-muted)]">{location.trim()}</p>
             ) : musicLabel ? (
