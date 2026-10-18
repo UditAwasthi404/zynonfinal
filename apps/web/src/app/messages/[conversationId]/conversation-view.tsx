@@ -75,6 +75,32 @@ function formatPresenceSubtitle(
   return fallback;
 }
 
+/** Set (or clear, when emoji is null) one user's reaction on a message. */
+function withReaction(
+  m: LocalMessage,
+  userId: string,
+  emoji: string | null,
+  who: { username: string; avatarUrl: string | null },
+  viewerId: string | undefined,
+): LocalMessage {
+  const rest = (m.reactions ?? []).filter((r) => r.userId !== userId);
+  return {
+    ...m,
+    reactions: emoji
+      ? [
+          ...rest,
+          {
+            emoji,
+            userId,
+            username: who.username,
+            avatarUrl: who.avatarUrl,
+            isOwn: userId === viewerId,
+          },
+        ]
+      : rest,
+  };
+}
+
 function replyPreviewText(m: LocalMessage) {
   const raw = m.decryptedText ?? m.text;
   if (raw?.trim()) return raw.trim().slice(0, 120);
@@ -168,6 +194,10 @@ export function ConversationView({
 }) {
   const router = useRouter();
   const { user } = useAuth();
+  const viewerIdRef = useRef<string | undefined>(user?.id);
+  useEffect(() => {
+    viewerIdRef.current = user?.id;
+  }, [user?.id]);
   const {
     call: shellCall,
     minimized: callMinimized,
@@ -190,6 +220,35 @@ export function ConversationView({
   );
   const [peerPresence, setPeerPresence] = useState<PresenceState | null>(null);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+
+  function startReply(m: LocalMessage) {
+    setReplyTo({
+      id: m.id,
+      username: m.sender?.username || (m.isOwn ? "You" : "Message"),
+      text: replyPreviewText(m),
+    });
+  }
+
+  /** Optimistic toggle: same emoji again removes your reaction. */
+  function toggleReaction(m: LocalMessage, emoji: string) {
+    if (!user) return;
+    const mine = m.reactions?.find((r) => r.isOwn || r.userId === user.id);
+    const next = mine?.emoji === emoji ? null : emoji;
+    const before = m.reactions;
+    setMessages((prev) =>
+      prev.map((x) =>
+        x.id === m.id
+          ? withReaction(x, user.id, next, { username: user.username, avatarUrl: user.avatarUrl }, user.id)
+          : x,
+      ),
+    );
+    void api.reactToMessage(m.id, next ?? "").catch((err) => {
+      setMessages((prev) =>
+        prev.map((x) => (x.id === m.id ? { ...x, reactions: before } : x)),
+      );
+      setError(err instanceof ApiError ? err.message : "Could not react");
+    });
+  }
   const [actionMsg, setActionMsg] = useState<LocalMessage | null>(null);
   const [infoMsg, setInfoMsg] = useState<LocalMessage | null>(null);
   const [vanishMode, setVanishMode] = useState(false);
@@ -588,15 +647,32 @@ export function ConversationView({
         conversationId?: string;
         messageId?: string;
         reactions?: ChatMessage["reactions"];
+        userId?: string;
+        emoji?: string | null;
       };
       if (!payload?.conversationId || !payload.messageId) return;
       if (payload.conversationId !== conversationIdRef.current) return;
+      const t = threadRef.current;
       setMessages((prev) =>
-        prev.map((m) =>
-          m.id === payload.messageId
-            ? { ...m, reactions: payload.reactions ?? m.reactions }
-            : m,
-        ),
+        prev.map((m) => {
+          if (m.id !== payload.messageId) return m;
+          if (payload.reactions) return { ...m, reactions: payload.reactions };
+          if (!payload.userId) return m;
+          // Server sends a per-user delta: { userId, emoji | null }.
+          const member =
+            t?.members?.find((x) => x.id === payload.userId) ??
+            (t?.otherUser?.id === payload.userId ? t.otherUser : null);
+          return withReaction(
+            m,
+            payload.userId,
+            payload.emoji ?? null,
+            {
+              username: member?.username ?? "",
+              avatarUrl: member?.avatarUrl ?? null,
+            },
+            viewerIdRef.current,
+          );
+        }),
       );
     };
 
@@ -1177,13 +1253,8 @@ export function ConversationView({
           onRetry={retryFailed}
           onOpenActions={setActionMsg}
           onSeenInfo={setInfoMsg}
-          onReactEmoji={(m, emoji) => {
-            void api.reactToMessage(m.id, emoji).catch((err) => {
-              setError(
-                err instanceof ApiError ? err.message : "Could not react",
-              );
-            });
-          }}
+          onReactEmoji={toggleReaction}
+          onReply={startReply}
           header={
             <div className="z-msg-hero flex flex-col items-center px-2 pb-6 pt-6">
               <Avatar
@@ -1624,22 +1695,8 @@ export function ConversationView({
         <MessageActionsSheet
           message={actionMsg}
           onClose={() => setActionMsg(null)}
-          onReact={(emoji) => {
-            void api.reactToMessage(actionMsg.id, emoji).catch((err) => {
-              setError(
-                err instanceof ApiError ? err.message : "Could not react",
-              );
-            });
-          }}
-          onReply={() => {
-            setReplyTo({
-              id: actionMsg.id,
-              username:
-                actionMsg.sender?.username ||
-                (actionMsg.isOwn ? "You" : "Message"),
-              text: replyPreviewText(actionMsg),
-            });
-          }}
+          onReact={(emoji) => toggleReaction(actionMsg, emoji)}
+          onReply={() => startReply(actionMsg)}
           onCopy={() => {
             const text = actionMsg.decryptedText ?? actionMsg.text;
             if (text) void navigator.clipboard.writeText(text);

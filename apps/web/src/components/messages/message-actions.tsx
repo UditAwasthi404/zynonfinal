@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import type { LocalMessage } from "./message-list";
 import { useEscapeLayer } from "@/lib/escape-stack";
 
-const REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
+export const REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
 
 export function MessageActionsSheet({
   message,

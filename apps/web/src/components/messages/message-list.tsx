@@ -13,6 +13,7 @@ import { isEncryptedPayload } from "@/lib/e2e-crypto";
 import { mediaUrl } from "@/lib/media-url";
 import { MediaFrame } from "@/components/media/media-frame";
 import { MediaLightbox } from "@/components/media/media-lightbox";
+import { REACTIONS } from "./message-actions";
 import { Avatar } from "@/components/profile/avatar";
 
 export type LocalMessage = Omit<ChatMessage, "clientId"> & {
@@ -322,6 +323,8 @@ function MessageBubble({
   onRetry,
   onOpenActions,
   onReactEmoji,
+  onReply,
+  onJumpTo,
 }: {
   m: LocalMessage;
   showAvatar: boolean;
@@ -336,8 +339,14 @@ function MessageBubble({
   onRetry?: (m: LocalMessage) => void;
   onOpenActions?: (m: LocalMessage) => void;
   onReactEmoji?: (m: LocalMessage, emoji: string) => void;
+  onReply?: (m: LocalMessage) => void;
+  onJumpTo?: (messageId: string) => void;
 }) {
   const own = m.isOwn;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [swipeX, setSwipeX] = useState(0);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const canInteract = !m.pending && !m.failed && !m.id.startsWith("tmp-");
   const type = m.type ?? "TEXT";
   const longPressRef = useRef<number | null>(null);
   const media = type === "GIF" || type === "IMAGE" ? mediaUrl(m.mediaUrl) : null;
@@ -455,8 +464,9 @@ function MessageBubble({
 
   return (
     <div
+      id={`msg-${m.id}`}
       className={[
-        "z-msg-row flex items-end gap-2",
+        "z-msg-row group/row relative flex items-end gap-2",
         own ? "justify-end" : "justify-start",
         animate ? (own ? "z-msg-row-in-own" : "z-msg-row-in-other") : "",
         isLastInGroup ? "mb-2.5" : "mb-0.5",
@@ -479,11 +489,15 @@ function MessageBubble({
         </div>
       ) : null}
 
-      <div className="flex max-w-[min(78%,440px)] flex-col">
+      <div className="relative flex max-w-[min(78%,440px)] flex-col">
       {replyPreview ? (
-        <div
+        <button
+          type="button"
+          disabled={replyPreview.unavailable}
+          onClick={() => onJumpTo?.(replyPreview.id)}
+          title="Go to original message"
           className={[
-            "mb-0.5 truncate rounded-t-[12px] border-l-2 border-[var(--z-accent)] bg-[var(--z-surface-soft)] px-2.5 py-1 text-[11px] leading-snug text-[var(--z-muted)]",
+            "mb-0.5 max-w-full truncate rounded-t-[12px] border-l-2 border-[var(--z-text)] bg-[var(--z-surface-soft)] px-2.5 py-1 text-left text-[11px] leading-snug text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)]",
             own ? "self-end" : "self-start",
           ].join(" ")}
         >
@@ -502,7 +516,7 @@ function MessageBubble({
                       ? "Voice message"
                       : "Message")}
           </span>
-        </div>
+        </button>
       ) : null}
 
       <div
@@ -512,7 +526,7 @@ function MessageBubble({
           isTexty ? "px-3.5 py-2" : "overflow-hidden p-0.5",
           isTexty
             ? own
-              ? "z-msg-bubble-own text-white"
+              ? "z-msg-bubble-own"
               : "z-msg-bubble-other text-[var(--z-text)]"
             : own
               ? "z-msg-bubble-own-media"
@@ -524,23 +538,57 @@ function MessageBubble({
           e.preventDefault();
           openActions();
         }}
-        onTouchStart={() => {
+        style={
+          swipeX
+            ? { transform: `translateX(${swipeX}px)`, transition: "none" }
+            : { transition: "transform 200ms var(--z-ease-standard)" }
+        }
+        onTouchStart={(e) => {
           clearLongPress();
+          const t = e.touches[0];
+          swipeStart.current = t ? { x: t.clientX, y: t.clientY } : null;
           longPressRef.current = window.setTimeout(() => {
             longPressRef.current = null;
+            swipeStart.current = null;
+            setSwipeX(0);
             openActions();
           }, 480);
         }}
-        onTouchEnd={clearLongPress}
-        onTouchMove={clearLongPress}
-        onTouchCancel={clearLongPress}
-        onDoubleClick={() => openActions()}
+        onTouchMove={(e) => {
+          clearLongPress();
+          const start = swipeStart.current;
+          const t = e.touches[0];
+          if (!start || !t || !canInteract || !onReply) return;
+          const dx = t.clientX - start.x;
+          const dy = Math.abs(t.clientY - start.y);
+          if (dy > 24 && Math.abs(dx) < dy) {
+            swipeStart.current = null;
+            setSwipeX(0);
+            return;
+          }
+          // Swipe right to reply, with resistance past the trigger point.
+          setSwipeX(dx > 0 ? Math.min(72, dx * 0.6) : 0);
+        }}
+        onTouchEnd={() => {
+          clearLongPress();
+          if (swipeX >= 48 && onReply) onReply(m);
+          swipeStart.current = null;
+          setSwipeX(0);
+        }}
+        onTouchCancel={() => {
+          clearLongPress();
+          swipeStart.current = null;
+          setSwipeX(0);
+        }}
+        onDoubleClick={() => {
+          if (canInteract) onReactEmoji?.(m, "❤️");
+        }}
       >
         {m.forwardedFromId ? (
           <p
             className={[
               "mb-0.5 text-[11px] font-medium",
-              own && isTexty ? "text-white/75" : "text-[var(--z-muted)]",
+              own && isTexty ? "opacity-75" : "text-[var(--z-muted)]",
               isMedia ? "px-3 pt-2" : "",
             ].join(" ")}
           >
@@ -640,7 +688,8 @@ function MessageBubble({
         {displayText ? (
           <p
             className={[
-              "whitespace-pre-wrap break-words text-[var(--z-text)]",
+              "whitespace-pre-wrap break-words",
+              own && isTexty ? "" : "text-[var(--z-text)]",
               isMedia ? "px-3 py-2 text-sm" : "",
               type === "STORY_REPLY" || type === "STORY_SHARE"
                 ? "rounded-b-[14px] bg-[var(--z-surface)]"
@@ -652,7 +701,7 @@ function MessageBubble({
               <span
                 className={[
                   "ml-1.5 inline-block align-middle text-[10px]",
-                  own ? "text-white/70" : "text-[var(--z-muted)]",
+                  own ? "opacity-70" : "text-[var(--z-muted)]",
                 ].join(" ")}
                 title="End-to-end encrypted"
               >
@@ -668,7 +717,7 @@ function MessageBubble({
             className={[
               "mt-1 text-left text-[11px] font-semibold underline-offset-2 hover:underline",
               isTexty ? "" : "px-3 pb-2",
-              own && isTexty ? "text-white/90" : "text-[var(--z-danger)]",
+              own && isTexty ? "" : "text-[var(--z-danger)]",
             ].join(" ")}
             onClick={() => onRetry?.(m)}
           >
@@ -694,7 +743,7 @@ function MessageBubble({
               className={[
                 "text-[10px] leading-none",
                 own && isTexty
-                  ? "text-white/65"
+                  ? "opacity-65"
                   : isMedia
                     ? "text-white/80"
                     : "text-[var(--z-muted)]",
@@ -707,7 +756,7 @@ function MessageBubble({
             className={[
               "text-[10px] tabular-nums leading-none",
               own && isTexty
-                ? "text-white/75"
+                ? "opacity-75"
                 : isMedia
                   ? "text-white"
                   : "text-[var(--z-muted)]",
@@ -726,6 +775,97 @@ function MessageBubble({
         </div>
       </div>
 
+      {canInteract ? (
+        <div
+          className={[
+            "z-msg-tools absolute bottom-1 hidden items-center gap-0.5 md:flex",
+            own ? "right-full mr-1.5 flex-row-reverse" : "left-full ml-1.5",
+            pickerOpen ? "is-open" : "",
+          ].join(" ")}
+        >
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="React"
+              aria-expanded={pickerOpen}
+              title="React"
+              onClick={() => setPickerOpen((v) => !v)}
+              className="z-msg-tool"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <circle cx="12" cy="12" r="9" />
+                <path d="M8.5 14.5s1.2 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01" strokeLinecap="round" />
+              </svg>
+            </button>
+            {pickerOpen ? (
+              <div
+                role="menu"
+                aria-label="Quick reactions"
+                className={[
+                  "z-msg-react-pop absolute bottom-full mb-1.5 flex gap-0.5 rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] p-1 shadow-[var(--z-shadow)]",
+                  own ? "right-0" : "left-0",
+                ].join(" ")}
+                onMouseLeave={() => setPickerOpen(false)}
+              >
+                {REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    role="menuitem"
+                    aria-label={`React ${emoji}`}
+                    onClick={() => {
+                      setPickerOpen(false);
+                      onReactEmoji?.(m, emoji);
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-lg transition-transform hover:scale-125 motion-reduce:transform-none"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          {onReply ? (
+            <button
+              type="button"
+              aria-label="Reply"
+              title="Reply"
+              onClick={() => onReply(m)}
+              className="z-msg-tool"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            aria-label="More actions"
+            title="More"
+            onClick={openActions}
+            className="z-msg-tool"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
+              <circle cx="5" cy="12" r="1.8" />
+              <circle cx="12" cy="12" r="1.8" />
+              <circle cx="19" cy="12" r="1.8" />
+            </svg>
+          </button>
+        </div>
+      ) : null}
+
+      {swipeX > 0 ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[var(--z-muted)]"
+          style={{ opacity: Math.min(1, swipeX / 48) }}
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2}>
+            <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      ) : null}
+
       {reactionGroups.length > 0 ? (
         <div
           className={[
@@ -740,9 +880,11 @@ function MessageBubble({
               className={[
                 "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[12px] leading-none",
                 g.mine
-                  ? "border-[var(--z-accent)] bg-[var(--z-accent-soft)]"
+                  ? "border-[var(--z-text)] bg-[var(--z-surface-soft)]"
                   : "border-[var(--z-border)] bg-[var(--z-surface)]",
               ].join(" ")}
+              aria-label={`${g.emoji} ${g.count}${g.mine ? ", tap to remove yours" : ""}`}
+              aria-pressed={g.mine}
               onClick={() => onReactEmoji?.(m, g.emoji)}
             >
               <span>{g.emoji}</span>
@@ -781,6 +923,7 @@ export function MessageList({
   onRetry,
   onOpenActions,
   onReactEmoji,
+  onReply,
   onSeenInfo,
 }: {
   messages: LocalMessage[];
@@ -800,6 +943,7 @@ export function MessageList({
   onRetry?: (m: LocalMessage) => void;
   onOpenActions?: (m: LocalMessage) => void;
   onReactEmoji?: (m: LocalMessage, emoji: string) => void;
+  onReply?: (m: LocalMessage) => void;
   onSeenInfo?: (m: LocalMessage) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -826,6 +970,17 @@ export function MessageList({
   });
   const lastId = visibleMessages[visibleMessages.length - 1]?.id;
   const firstId = visibleMessages[0]?.id;
+
+  function jumpTo(messageId: string) {
+    const el = document.getElementById(`msg-${messageId}`);
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    el.classList.remove("z-msg-flash");
+    void el.offsetWidth;
+    el.classList.add("z-msg-flash");
+    window.setTimeout(() => el.classList.remove("z-msg-flash"), 1600);
+  }
 
   useEffect(() => {
     if (!stickToBottom.current) return;
@@ -1037,6 +1192,8 @@ export function MessageList({
                     onRetry={onRetry}
                     onOpenActions={onOpenActions}
                     onReactEmoji={onReactEmoji}
+                    onReply={onReply}
+                    onJumpTo={jumpTo}
                   />
                   {showSeen && isGroup ? (
                     <button

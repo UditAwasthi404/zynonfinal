@@ -1308,3 +1308,44 @@ body {
   outline: 2px solid var(--z-text);
   outline-offset: 2px;
 }
+
+/* DM hover tools (desktop): react / reply / more beside each bubble */
+.z-msg-tools {
+  opacity: 0;
+  transition: opacity 120ms var(--z-ease-standard);
+}
+.group\/row:hover .z-msg-tools,
+.z-msg-tools:focus-within,
+.z-msg-tools.is-open {
+  opacity: 1;
+}
+.z-msg-tool {
+  display: inline-flex;
+  height: 28px;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: var(--z-muted);
+  transition: background-color 120ms, color 120ms;
+}
+.z-msg-tool:hover,
+.z-msg-tool[aria-expanded="true"] {
+  background: var(--z-surface-soft);
+  color: var(--z-text);
+}
+.z-msg-tool:focus-visible {
+  outline: 2px solid var(--z-text);
+  outline-offset: 1px;
+}
+.z-msg-react-pop {
+  animation: z-pill-drop 160ms var(--z-ease-standard) both;
+  z-index: 5;
+}
+.z-msg-flash > div > .z-msg-bubble {
+  animation: z-msg-flash 1.4s var(--z-ease-standard);
+}
+@keyframes z-msg-flash {
+  0%, 40% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--z-text) 35%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
