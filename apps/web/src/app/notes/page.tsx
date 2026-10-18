@@ -10,6 +10,16 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { NoteComposer } from "@/components/notes/note-composer";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { toast } from "@/components/ui/toaster";
+
+/** "18h left" / "40m left" until a note expires. */
+function timeLeft(expiresAt: string): string {
+  const ms = new Date(expiresAt).getTime() - Date.now();
+  if (!Number.isFinite(ms) || ms <= 0) return "expiring";
+  const h = Math.floor(ms / 3_600_000);
+  return h >= 1 ? `${h}h left` : `${Math.max(1, Math.floor(ms / 60_000))}m left`;
+}
 import { UserRowSkeleton } from "@/components/ui/skeleton";
 
 export default function NotesPage() {
@@ -20,6 +30,23 @@ export default function NotesPage() {
   >([]);
   const [ready, setReady] = useState(false);
   const [composing, setComposing] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [busyDelete, setBusyDelete] = useState(false);
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    setBusyDelete(true);
+    try {
+      await api.deleteNote(deleting);
+      setNotes((prev) => prev.filter((n) => n.id !== deleting));
+      toast.success("Note deleted");
+    } catch {
+      toast.error("Couldn't delete note");
+    } finally {
+      setBusyDelete(false);
+      setDeleting(null);
+    }
+  }
 
   const reload = () =>
     void api
@@ -84,14 +111,38 @@ export default function NotesPage() {
                   className="!h-10 !w-10"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">@{n.user.username}</p>
+                  <p className="text-sm font-semibold">
+                    {n.user.id === user.id ? "Your note" : `@${n.user.username}`}
+                    <span className="ml-2 text-xs font-normal text-[var(--z-muted)]">
+                      {timeLeft(n.expiresAt)}
+                    </span>
+                  </p>
                   <p className="mt-0.5 text-sm leading-snug">{n.text}</p>
                 </div>
+                {n.user.id === user.id ? (
+                  <button
+                    type="button"
+                    onClick={() => setDeleting(n.id)}
+                    className="shrink-0 text-xs font-semibold text-[var(--z-muted)] hover:text-[var(--z-danger)]"
+                  >
+                    Delete
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
         )}
       </main>
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Delete note?"
+        description="Friends will no longer see it."
+        confirmLabel="Delete"
+        tone="danger"
+        busy={busyDelete}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleting(null)}
+      />
       <NoteComposer
         open={composing}
         onClose={() => setComposing(false)}
