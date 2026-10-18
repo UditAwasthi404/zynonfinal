@@ -12,8 +12,9 @@ import { Stack } from "expo-router";
 import { api } from "@/lib/api";
 import type { PostItem, SaveCollection } from "@/lib/types";
 import { colors, radius, space } from "@/lib/theme";
-import { Button, Empty, Field, Loading } from "@/components/ui";
+import { Button, Empty, Field } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
+import { GridSkeleton } from "@/components/skeleton";
 
 type Filter = "all" | "uncategorized" | string;
 
@@ -116,7 +117,7 @@ export default function SavedScreen() {
         )}
       />
       {loading ? (
-        <Loading />
+        <GridSkeleton />
       ) : (
         <FlatList
           data={items}

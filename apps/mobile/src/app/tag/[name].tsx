@@ -12,8 +12,9 @@ import { Pressable } from "react-native";
 import { api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
-import { Button, Empty, Loading } from "@/components/ui";
+import { Button, Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
+import { GridSkeleton } from "@/components/skeleton";
 
 export default function TagScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
@@ -85,7 +86,7 @@ export default function TagScreen() {
         />
       </View>
       {loading ? (
-        <Loading />
+        <GridSkeleton />
       ) : (
         <FlatList
           data={items}

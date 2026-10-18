@@ -12,8 +12,9 @@ import { Stack, useLocalSearchParams, router } from "expo-router";
 import { api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
-import { Empty, Loading } from "@/components/ui";
+import { Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
+import { GridSkeleton } from "@/components/skeleton";
 
 export default function PlaceScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
@@ -65,7 +66,7 @@ export default function PlaceScreen() {
       <Stack.Screen options={{ title: label || "Place", headerShown: true }} />
       <Text style={styles.subtitle}>Posts at {label}</Text>
       {loading ? (
-        <Loading />
+        <GridSkeleton />
       ) : (
         <FlatList
           data={items}

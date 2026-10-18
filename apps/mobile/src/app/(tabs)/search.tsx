@@ -11,8 +11,9 @@ import { router } from "expo-router";
 import { api } from "@/lib/api";
 import type { PostItem, ProfileListUser } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
-import { Avatar, Button, Empty, Field, Loading } from "@/components/ui";
+import { Avatar, Button, Empty, Field } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
+import { GridSkeleton } from "@/components/skeleton";
 
 export default function SearchScreen() {
   const { width } = useWindowDimensions();
@@ -137,7 +138,7 @@ export default function SearchScreen() {
           )}
         />
       ) : exploreLoading ? (
-        <Loading />
+        <GridSkeleton count={15} />
       ) : (
         <FlatList
           data={explore}
