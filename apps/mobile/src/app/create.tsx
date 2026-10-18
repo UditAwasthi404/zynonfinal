@@ -37,6 +37,8 @@ import type { StorySticker } from "@/lib/types";
 import { colors, radius, space } from "@/lib/theme";
 import { Button, Field } from "@/components/ui";
 import { MentionField } from "@/components/mention-field";
+import { haptics } from "@/lib/haptics";
+import { toast } from "@/lib/toast";
 
 type SoundHandle = {
   unloadAsync: () => Promise<unknown>;
@@ -469,6 +471,8 @@ export default function CreatePostScreen() {
           ttlHours,
           stickers: buildStickers(),
         });
+        haptics.success();
+        toast.success(closeFriendsOnly ? "Shared to Close Friends" : "Story shared");
         router.back();
         return;
       }
@@ -526,6 +530,8 @@ export default function CreatePostScreen() {
         trim,
       });
       void api.clearDraft().catch(() => undefined);
+      haptics.tap();
+      toast.info(mode === "reel" ? "Uploading your reel…" : "Uploading your post…");
       router.back();
     } catch (err) {
       Alert.alert(
