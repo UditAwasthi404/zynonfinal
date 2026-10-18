@@ -5,7 +5,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { UserStatus } from '@prisma/client';
+import { NotificationType, UserStatus } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const userCard = {
@@ -34,7 +35,10 @@ export function slugify(name: string) {
  */
 @Injectable()
 export class CommunitiesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   private async blockedIds(viewerId: string) {
     const rows = await this.prisma.block.findMany({
@@ -302,6 +306,22 @@ export class CommunitiesService {
         likes: { where: { userId }, select: { id: true } },
       },
     });
+    void this.prisma.communityMember
+      .findMany({
+        where: { communityId: c.id, userId: { not: userId } },
+        select: { userId: true },
+        take: 1000,
+      })
+      .then((members) =>
+        this.notifications.fanout({
+          recipientIds: members.map((m) => m.userId),
+          actorId: userId,
+          type: NotificationType.COMMUNITY_POST,
+          link: `/communities/${c.slug}`,
+          preview: `${c.name}: ${text || '📷 Photo'}`.slice(0, 140),
+        }),
+      )
+      .catch(() => undefined);
     return this.toPostDto(p, userId, false);
   }
 

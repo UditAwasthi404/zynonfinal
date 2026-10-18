@@ -123,6 +123,10 @@ enum NotificationType {
   FOLLOW_REQUEST
   FOLLOW_ACCEPT
   MESSAGE
+  /// Web-era types: hidden from clients that don't ask for ?include=extended
+  COLLAB_INVITE
+  CHANNEL_POST
+  COMMUNITY_POST
 }
 
 model User {
@@ -845,6 +849,8 @@ model Notification {
   messageId      String?
   /// Optional short preview (comment/message snippet)
   preview        String?
+  /// In-app path to open (extended types), e.g. /channels/abc
+  link           String?
   readAt         DateTime?
   createdAt      DateTime         @default(now())
 

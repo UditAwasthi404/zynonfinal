@@ -6,4 +6,8 @@ export class MarkReadDto {
   @IsArray()
   @IsString({ each: true })
   ids?: string[];
+
+  @IsOptional()
+  @IsString()
+  include?: string;
 }

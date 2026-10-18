@@ -20,6 +20,25 @@ const ACTIVITY_TYPES: NotificationType[] = [
   NotificationType.FOLLOW_ACCEPT,
 ];
 
+/**
+ * Newer types only go to clients that ask for them (?include=extended), so
+ * older mobile builds never see rows they can't render or navigate.
+ */
+const EXTENDED_TYPES: NotificationType[] = [
+  ...ACTIVITY_TYPES,
+  NotificationType.COLLAB_INVITE,
+  NotificationType.CHANNEL_POST,
+  NotificationType.COMMUNITY_POST,
+];
+
+/** Broadcast-style types: in-app only (no phone buzz), coalesced. */
+const IN_APP_ONLY = new Set<NotificationType>([
+  NotificationType.CHANNEL_POST,
+  NotificationType.COMMUNITY_POST,
+]);
+
+const FANOUT_CAP = 1000;
+
 type PrefCategory = 'posts' | 'following';
 
 const TYPE_PREF: Partial<Record<NotificationType, PrefCategory>> = {
@@ -28,7 +47,12 @@ const TYPE_PREF: Partial<Record<NotificationType, PrefCategory>> = {
   FOLLOW: 'following',
   FOLLOW_REQUEST: 'following',
   FOLLOW_ACCEPT: 'following',
+  COLLAB_INVITE: 'posts',
+  CHANNEL_POST: 'following',
+  COMMUNITY_POST: 'following',
 };
+
+const typesFor = (extended?: boolean) => (extended ? EXTENDED_TYPES : ACTIVITY_TYPES);
 
 @Injectable()
 export class NotificationsService {
@@ -47,6 +71,7 @@ export class NotificationsService {
     conversationId?: string;
     messageId?: string;
     preview?: string;
+    link?: string;
   }) {
     if (input.recipientId === input.actorId) return null;
     // Messages are handled in the Messages UI, not the activity feed.
@@ -79,12 +104,15 @@ export class NotificationsService {
         conversationId: input.conversationId,
         messageId: input.messageId,
         preview: input.preview?.slice(0, 280),
+        link: input.link ?? null,
       },
       include: { actor: { select: actorSelect } },
     });
 
     const dto = this.toDto(created);
     this.realtime.emitNotification(input.recipientId, dto);
+
+    if (IN_APP_ONLY.has(input.type)) return created;
 
     const title = this.pushTitle(input.type);
     const body =
@@ -121,6 +149,8 @@ export class NotificationsService {
         return 'Follow request';
       case NotificationType.FOLLOW_ACCEPT:
         return 'Request accepted';
+      case NotificationType.COLLAB_INVITE:
+        return 'Collab invite';
       default:
         return 'Zynon';
     }
@@ -138,16 +168,93 @@ export class NotificationsService {
         return `@${username} requested to follow you`;
       case NotificationType.FOLLOW_ACCEPT:
         return `@${username} accepted your follow request`;
+      case NotificationType.COLLAB_INVITE:
+        return `@${username} invited you to collaborate on a post`;
       default:
         return 'You have a new notification';
     }
   }
 
-  async list(userId: string, opts?: { cursor?: string; limit?: number }) {
+  /**
+   * One-to-many in-app notice (channel broadcast, community post). If the
+   * recipient still has an unread notice for the same link, it's refreshed
+   * instead of stacking a new row.
+   */
+  async fanout(input: {
+    recipientIds: string[];
+    actorId: string;
+    type: NotificationType;
+    link: string;
+    preview?: string;
+  }) {
+    const ids = [...new Set(input.recipientIds)]
+      .filter((id) => id !== input.actorId)
+      .slice(0, FANOUT_CAP);
+    if (!ids.length) return { notified: 0 };
+    const pref = TYPE_PREF[input.type];
+    const [prefs, blocks] = await Promise.all([
+      this.prisma.userSettings.findMany({
+        where: { userId: { in: ids } },
+        select: { userId: true, notifications: true },
+      }),
+      this.prisma.block.findMany({
+        where: {
+          OR: [
+            { blockerId: input.actorId, blockedId: { in: ids } },
+            { blockedId: input.actorId, blockerId: { in: ids } },
+          ],
+        },
+        select: { blockerId: true, blockedId: true },
+      }),
+    ]);
+    const off = new Set(
+      prefs
+        .filter((p) => pref && ((p.notifications ?? {}) as Record<string, unknown>)[pref] === false)
+        .map((p) => p.userId),
+    );
+    for (const b of blocks) off.add(b.blockerId === input.actorId ? b.blockedId : b.blockerId);
+    const targets = ids.filter((id) => !off.has(id));
+    if (!targets.length) return { notified: 0 };
+
+    const preview = input.preview?.slice(0, 280) ?? null;
+    const now = new Date();
+    const existing = await this.prisma.notification.findMany({
+      where: { recipientId: { in: targets }, type: input.type, link: input.link, readAt: null },
+      select: { id: true, recipientId: true },
+    });
+    const have = new Set(existing.map((e) => e.recipientId));
+    await this.prisma.$transaction([
+      this.prisma.notification.updateMany({
+        where: { id: { in: existing.map((e) => e.id) } },
+        data: { preview, actorId: input.actorId, createdAt: now },
+      }),
+      this.prisma.notification.createMany({
+        data: targets
+          .filter((id) => !have.has(id))
+          .map((recipientId) => ({
+            recipientId,
+            actorId: input.actorId,
+            type: input.type,
+            link: input.link,
+            preview,
+            createdAt: now,
+          })),
+      }),
+    ]);
+
+    const rows = await this.prisma.notification.findMany({
+      where: { recipientId: { in: targets }, type: input.type, link: input.link, createdAt: now },
+      include: { actor: { select: actorSelect } },
+    });
+    for (const r of rows) this.realtime.emitNotification(r.recipientId, this.toDto(r));
+    return { notified: rows.length };
+  }
+
+  async list(userId: string, opts?: { cursor?: string; limit?: number; extended?: boolean }) {
     const take = Math.min(Math.max(opts?.limit ?? 30, 1), 50);
     const where: Prisma.NotificationWhereInput = {
       recipientId: userId,
-      type: { in: ACTIVITY_TYPES },
+      type: { in: typesFor(opts?.extended) },
     };
 
     if (opts?.cursor) {
@@ -179,22 +286,22 @@ export class NotificationsService {
     };
   }
 
-  async unreadCount(userId: string) {
+  async unreadCount(userId: string, extended?: boolean) {
     const count = await this.prisma.notification.count({
       where: {
         recipientId: userId,
         readAt: null,
-        type: { in: ACTIVITY_TYPES },
+        type: { in: typesFor(extended) },
       },
     });
     return { count };
   }
 
-  async markRead(userId: string, ids?: string[]) {
+  async markRead(userId: string, ids?: string[], extended?: boolean) {
     const where: Prisma.NotificationWhereInput = {
       recipientId: userId,
       readAt: null,
-      type: { in: ACTIVITY_TYPES },
+      type: { in: typesFor(extended) },
     };
     if (ids?.length) where.id = { in: ids };
 
@@ -227,6 +334,7 @@ export class NotificationsService {
       conversationId: n.conversationId,
       messageId: n.messageId,
       preview: n.preview,
+      link: n.link ?? null,
       readAt: n.readAt,
       createdAt: n.createdAt,
       actor: n.actor,

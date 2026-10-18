@@ -12,4 +12,9 @@ export class ListNotificationsDto {
   @Min(1)
   @Max(50)
   limit?: number;
+
+  /** "extended" = also return newer types (collab, channel, community). */
+  @IsOptional()
+  @IsString()
+  include?: string;
 }

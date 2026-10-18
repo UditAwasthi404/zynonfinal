@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { NotificationType } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Members react to broadcasts with one of these (reactions-only channels). */
@@ -18,7 +20,10 @@ const ownerSelect = {
 
 @Injectable()
 export class ChannelsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async create(ownerId: string, name: string, description?: string) {
     const trimmed = name.trim().slice(0, 60);
@@ -296,6 +301,26 @@ export class ChannelsService {
     return { left: true as const };
   }
 
+  /** In-app notice to un-muted members (coalesced per channel). */
+  private async notifyMembers(channelId: string, ownerId: string, text: string) {
+    try {
+      const members = await this.prisma.channelMember.findMany({
+        where: { channelId, muted: false, userId: { not: ownerId } },
+        select: { userId: true },
+        take: 1000,
+      });
+      await this.notifications.fanout({
+        recipientIds: members.map((m) => m.userId),
+        actorId: ownerId,
+        type: NotificationType.CHANNEL_POST,
+        link: `/channels/${channelId}`,
+        preview: text.slice(0, 140),
+      });
+    } catch {
+      /* best effort */
+    }
+  }
+
   async broadcast(userId: string, channelId: string, text: string) {
     const channel = await this.prisma.channel.findUnique({
       where: { id: channelId },
@@ -306,13 +331,15 @@ export class ChannelsService {
     }
     const trimmed = text.trim();
     if (!trimmed) throw new BadRequestException('Empty message');
-    return this.prisma.channelMessage.create({
+    const msg = await this.prisma.channelMessage.create({
       data: {
         channelId,
         senderId: userId,
         text: trimmed.slice(0, 2000),
       },
     });
+    void this.notifyMembers(channelId, userId, trimmed);
+    return msg;
   }
 
   /**
@@ -330,13 +357,15 @@ export class ChannelsService {
     }
     const trimmed = text.trim();
     if (!trimmed) throw new BadRequestException('Empty message');
-    return this.prisma.channelMessage.create({
+    const msg = await this.prisma.channelMessage.create({
       data: {
         channelId,
         senderId: userId,
         text: trimmed.slice(0, 2000),
       },
     });
+    void this.notifyMembers(channelId, userId, trimmed);
+    return msg;
   }
 
   async messages(userId: string, channelId: string) {

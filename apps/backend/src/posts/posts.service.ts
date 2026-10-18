@@ -1838,6 +1838,18 @@ export class PostsService {
         update: { status: 'PENDING' },
       });
       invited += 1;
+      // Only notify on a fresh invite, not on a repeat of a pending one.
+      if (existing?.status !== 'PENDING') {
+        void this.notifications
+          .create({
+            recipientId: u.id,
+            actorId: authorId,
+            type: NotificationType.COLLAB_INVITE,
+            postId,
+            link: `/p/${postId}`,
+          })
+          .catch(() => undefined);
+      }
     }
     return { invited };
   }
