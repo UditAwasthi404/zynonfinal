@@ -15,6 +15,7 @@ import {
   MsgKeys,
   clearInboxUnread,
   patchInboxFromMessage as patchCachedInbox,
+  publishUnread,
   setCachedInbox,
   setCachedRequests,
 } from "@/lib/message-cache";
@@ -573,6 +574,14 @@ export function MessagesShell({
       window.removeEventListener("focus", syncDrafts);
     };
   }, [threads]);
+
+  // Keep the nav badge equal to the unread chats the inbox is showing.
+  useEffect(() => {
+    if (loading || tab !== "inbox") return;
+    publishUnread(
+      threads.filter((t) => t.unread || (t.unreadCount ?? 0) > 0).length,
+    );
+  }, [threads, loading, tab]);
 
   // Clear unread badge for the open conversation locally + cache
   useEffect(() => {

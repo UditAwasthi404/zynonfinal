@@ -4,7 +4,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
-import { MsgKeys, setCachedUnread } from "@/lib/message-cache";
+import {
+  MSG_UNREAD_EVENT,
+  MsgKeys,
+  setCachedUnread,
+} from "@/lib/message-cache";
 import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import { useAuth } from "@/providers/auth-provider";
@@ -190,11 +194,18 @@ export function AppShell({
       }
     });
 
+    const onLocalUnread = (e: Event) => {
+      const n = (e as CustomEvent<number>).detail;
+      if (!cancelled && typeof n === "number") setMsgUnread(n);
+    };
+    window.addEventListener(MSG_UNREAD_EVENT, onLocalUnread);
+
     getRealtimeSocket()?.connect();
     return () => {
       cancelled = true;
       offNotif();
       offInbox();
+      window.removeEventListener(MSG_UNREAD_EVENT, onLocalUnread);
     };
   }, [user?.id, pathname]);
 

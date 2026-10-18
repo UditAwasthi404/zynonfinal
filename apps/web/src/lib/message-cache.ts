@@ -96,6 +96,20 @@ export function setCachedUnread(count: number) {
   cacheSet(MsgKeys.unread, { count }, CacheTTL.msgUnread);
 }
 
+/** Window event carrying the DM unread-conversation count. */
+export const MSG_UNREAD_EVENT = "zynon:msg-unread";
+
+/**
+ * Cache the unread count and tell the nav badge right away, so the badge
+ * always matches what the inbox shows (no wait for the next socket event).
+ */
+export function publishUnread(count: number) {
+  setCachedUnread(count);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(MSG_UNREAD_EVENT, { detail: count }));
+  }
+}
+
 export function setCachedThread(thread: ConversationThread) {
   cacheSet(
     MsgKeys.thread(thread.id),
