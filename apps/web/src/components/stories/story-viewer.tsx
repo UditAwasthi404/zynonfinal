@@ -12,6 +12,7 @@ import { useAutoMusic } from "@/hooks/use-auto-music";
 import { storyCaptionText } from "@/lib/media-aspect";
 import { Portal } from "@/components/ui/portal";
 import { ShareStoryModal } from "./share-story-modal";
+import { StoryPoll } from "./story-poll";
 
 type Sheet = "viewers" | "likes" | "more" | "share" | null;
 
@@ -341,24 +342,14 @@ export function StoryViewer({
                   }
                   if (s.type === "poll") {
                     return (
-                      <div
-                        key={i}
-                        className="w-full max-w-[220px] rounded-xl bg-black/55 p-3 text-white"
-                      >
-                        <p className="mb-2 text-center text-sm font-semibold">
-                          {s.question}
-                        </p>
-                        <div className="space-y-1.5">
-                          {s.options.map((o) => (
-                            <div
-                              key={o}
-                              className="rounded-lg border border-white/40 px-2 py-1.5 text-center text-xs"
-                            >
-                              {o}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                      <StoryPoll
+                        key={`${item.id}:${i}`}
+                        storyId={item.id}
+                        stickerIndex={i}
+                        question={s.question}
+                        options={s.options}
+                        isOwn={Boolean(item.isOwn)}
+                      />
                     );
                   }
                   return null;
