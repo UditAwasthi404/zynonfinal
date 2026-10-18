@@ -10,6 +10,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { MediaFrame } from "@/components/media/media-frame";
 import { EmptyState } from "@/components/ui/empty-state";
+import { GridSkeleton } from "@/components/ui/skeleton";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 
 export function TagView({ tag }: { tag: string }) {
@@ -59,7 +60,7 @@ export function TagView({ tag }: { tag: string }) {
           <p className="mt-4 text-sm text-red-600">{error}</p>
         ) : null}
         {loading ? (
-          <p className="mt-8 text-sm text-[var(--z-muted)]">Loading…</p>
+          <GridSkeleton />
         ) : items.length === 0 ? (
           <EmptyState
             title="No public posts yet"
