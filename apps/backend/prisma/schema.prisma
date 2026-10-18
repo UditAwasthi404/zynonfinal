@@ -219,6 +219,7 @@ model User {
   stories              Story[]
   storyViews           StoryView[]
   storyLikes           StoryLike[]
+  storyPollVotes       StoryPollVote[]
   passwordResetTokens  PasswordResetToken[]
   presence             UserPresence?
   linkedDevices        LinkedDevice[]
@@ -928,6 +929,7 @@ model Story {
   views              StoryView[]
   likes              StoryLike[]
   shares             Message[]        @relation("SharedStory")
+  pollVotes          StoryPollVote[]
 
   @@index([userId, expiresAt])
   @@index([expiresAt, createdAt])
@@ -997,6 +999,21 @@ model StoryView {
   @@unique([storyId, viewerId])
   @@index([viewerId])
   @@index([storyId])
+}
+
+/// One vote per viewer per poll sticker (stickerIndex into Story.stickers)
+model StoryPollVote {
+  id           String   @id @default(cuid())
+  storyId      String
+  story        Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stickerIndex Int
+  option       Int
+  createdAt    DateTime @default(now())
+
+  @@unique([storyId, userId, stickerIndex])
+  @@index([storyId, stickerIndex])
 }
 
 model StoryLike {
