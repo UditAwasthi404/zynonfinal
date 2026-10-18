@@ -11,6 +11,7 @@ import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NotificationRowSkeleton } from "@/components/ui/skeleton";
+import { InfiniteSentinel } from "@/components/ui/infinite-sentinel";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 
 function formatTime(iso: string) {
@@ -187,17 +188,11 @@ export default function NotificationsPage() {
           </ul>
         )}
 
-        {cursor ? (
-          <div className="mt-4 flex justify-center">
-            <Button
-              variant="secondary"
-              disabled={loadingMore}
-              onClick={() => void load(false)}
-            >
-              {loadingMore ? "Loading…" : "Load more"}
-            </Button>
-          </div>
-        ) : null}
+        <InfiniteSentinel
+          enabled={Boolean(cursor) && !loading && !error}
+          busy={loadingMore}
+          onMore={() => void load(false)}
+        />
       </main>
     </AppShell>
   );
