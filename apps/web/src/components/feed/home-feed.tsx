@@ -25,6 +25,7 @@ import { FeedLoadingBlock } from "@/components/ui/skeleton";
 import { ProgressBar, Spinner } from "@/components/ui/spinner";
 import { FeedPostCard } from "./feed-post-card";
 import { FollowSuggestions } from "./follow-suggestions";
+import { PullToRefresh } from "./pull-to-refresh";
 
 const FEED_MODE_KEY = "zynon.feedMode";
 
@@ -154,6 +155,7 @@ export function HomeFeed() {
     hasNextPage,
     onNearEnd,
     onPostPressIn,
+    refetch,
   } = useHomeFeed(enabled, mode);
 
   useEffect(() => {
@@ -163,8 +165,11 @@ export function HomeFeed() {
 
   async function softRefresh() {
     setRefreshing(true);
-    router.refresh();
-    window.setTimeout(() => setRefreshing(false), 700);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   if (authLoading || !user) {
@@ -186,7 +191,8 @@ export function HomeFeed() {
       </Suspense>
 
       <div className="flex w-full justify-center gap-10 px-4 py-6 md:px-6">
-        <main className="flex w-full max-w-[640px] shrink-0 flex-col gap-6">
+        <main className="relative flex w-full max-w-[640px] shrink-0 flex-col gap-6">
+          <PullToRefresh onRefresh={softRefresh} disabled={refreshing} />
           {(refreshing || (isLoading && items.length === 0)) && (
             <ProgressBar />
           )}
