@@ -16,7 +16,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiError, api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
-import type { StoryItem, StoryTrayGroup } from "@/lib/types";
+import type { StoryItem, StorySticker, StoryTrayGroup } from "@/lib/types";
+import { STORY_RATIO } from "@/lib/media-aspect";
+import { useAutoMusic } from "@/lib/music-player";
+import { MusicChip } from "@/components/music-chip";
 import { PeopleSheet } from "@/components/people-sheet";
 import { Loading } from "@/components/ui";
 
@@ -57,6 +60,15 @@ export default function StoryViewerScreen() {
     replyFocused ||
     reply.trim().length > 0 ||
     shareOpen;
+  const storyMusic = item?.stickers?.find(
+    (s): s is Extract<StorySticker, { type: "music" }> => s.type === "music",
+  );
+  // Song plays while this story is shown; switches on next, stops on close.
+  const song = useAutoMusic(
+    `story:${item?.id ?? "none"}`,
+    storyMusic?.url ?? null,
+    Boolean(item) && !paused,
+  );
 
   const patchItem = useCallback(
     (id: string, patch: Partial<StoryItem>) => {
@@ -293,7 +305,7 @@ export default function StoryViewerScreen() {
         </View>
       </SafeAreaView>
       <Pressable
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, styles.stage]}
         onPress={(e) => {
           if (paused) return;
           const x = e.nativeEvent.locationX;
@@ -310,17 +322,27 @@ export default function StoryViewerScreen() {
           <VideoView
             player={player}
             style={styles.image}
-            contentFit="contain"
+            contentFit="cover"
             nativeControls={false}
           />
         ) : (
           <Image
             source={{ uri: media }}
             style={styles.image}
-            contentFit="contain"
+            contentFit="cover"
+            transition={150}
           />
         )}
       </Pressable>
+      {storyMusic ? (
+        <MusicChip
+          position="top"
+          title={storyMusic.title}
+          soundOn={song.soundOn}
+          playing={song.playing}
+          onToggleSound={song.toggleSound}
+        />
+      ) : null}
       {item.caption ? (
         <Text style={styles.caption}>{item.caption}</Text>
       ) : null}
@@ -471,7 +493,9 @@ const styles = StyleSheet.create({
   user: { color: "#fff", fontWeight: "600" },
   close: { padding: 16 },
   closeText: { color: "#fff", fontSize: 18 },
-  image: { width: "100%", height: "100%" },
+  // Always a full-height 9:16 frame, cover-filled (sides crop on tall phones).
+  stage: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  image: { height: "100%", aspectRatio: STORY_RATIO, backgroundColor: "#111" },
   caption: {
     position: "absolute",
     bottom: 108,

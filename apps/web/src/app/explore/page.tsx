@@ -196,14 +196,19 @@ export default function ExplorePage() {
                     href={postPath(post.id)}
                     className="group relative mb-3 block break-inside-avoid overflow-hidden rounded-xl bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)]"
                   >
-                    <div className={tall ? "aspect-[3/4]" : "aspect-square"}>
+                    <div
+                      className={[
+                        "relative",
+                        tall ? "aspect-[3/4]" : "aspect-square",
+                      ].join(" ")}
+                    >
                       <MediaFrame
                         src={post.imageUrl}
                         mediaType={post.mediaType}
                         alt={post.caption ?? "Post"}
                         mode="grid"
                         muted
-                        className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                        className="transition duration-500 group-hover:scale-[1.03]"
                       />
                     </div>
                     {(post.mediaType === "VIDEO" || post.isReel) ? (

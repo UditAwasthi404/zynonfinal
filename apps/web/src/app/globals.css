@@ -552,7 +552,6 @@ body {
 .z-moment-media {
   background: #0c0e12;
   border: none;
-  min-height: 200px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -852,9 +851,23 @@ body {
   height: 100%;
   background: #000;
 }
-.ik-video--feed .video-js {
-  aspect-ratio: 4 / 5;
-  max-height: min(70dvh, 640px);
+/* Feed video fills its fixed-ratio MediaBox (never sized by the video). */
+.ik-video--feed {
+  position: absolute !important;
+  inset: 0;
+}
+.ik-video--feed .video-js,
+.ik-video--feed .video-js .vjs-tech,
+.ik-video--feed .video-js .vjs-poster img {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+}
+.ik-video--contain .video-js .vjs-tech,
+.ik-video--contain .video-js .vjs-poster img {
+  object-fit: contain;
 }
 .ik-video--reel .video-js,
 .ik-video--reel .video-js .vjs-tech {
@@ -882,4 +895,22 @@ body {
   height: 3rem;
   line-height: 3rem;
   margin: 0;
+}
+
+/* Fixed-ratio media frames (MediaBox) */
+.z-media-box {
+  background: var(--z-surface-soft);
+  contain: layout paint;
+}
+
+@keyframes z-music-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+.z-music-bounce {
+  display: inline-block;
+  animation: z-music-bounce 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .z-music-bounce { animation: none; }
 }

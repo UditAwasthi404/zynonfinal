@@ -72,6 +72,8 @@ export type PostItem = {
   altText?: string | null;
   audioTitle?: string | null;
   audioUrl?: string | null;
+  /** width / height of the first media (null on older posts → 4:5 frame) */
+  aspectRatio?: number | null;
   remixOfId?: string | null;
   pinnedAt?: string | null;
   isTrialReel?: boolean;
@@ -90,6 +92,7 @@ export type PostDraft = {
 
 export type StorySticker =
   | { type: "text"; text: string; x?: number; y?: number }
+  | { type: "music"; title: string; url?: string; x?: number; y?: number }
   | { type: "mention"; username: string; x?: number; y?: number }
   | {
       type: "poll";

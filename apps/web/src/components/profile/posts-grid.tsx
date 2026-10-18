@@ -121,7 +121,7 @@ export function PostsGrid({
                 mediaType={post.mediaType}
                 alt={post.caption ?? "Post"}
                 mode="grid"
-                className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
+                className="transition duration-200 group-hover:scale-[1.02]"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_srgb,var(--z-text)_25%,transparent)] to-transparent opacity-0 transition group-hover:opacity-100" />
               {selectMode ? (

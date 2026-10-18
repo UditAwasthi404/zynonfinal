@@ -15,16 +15,17 @@ import {
   View,
 } from "react-native";
 import * as Linking from "expo-linking";
-import { Image } from "expo-image";
-import { useVideoPlayer, VideoView } from "expo-video";
 import { Link } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
-import { isVideoMedia, mediaUrl } from "@/lib/config";
+import { postFrameRatio } from "@/lib/media-aspect";
+import { useAutoMusic } from "@/lib/music-player";
 import type { PostItem, SaveCollection } from "@/lib/types";
 import { colors, radius, space } from "@/lib/theme";
 import { Avatar, Button, Field } from "./ui";
+import { MediaFrame } from "./media-frame";
+import { MusicChip } from "./music-chip";
 import { CommentsSheet } from "./comments-sheet";
 import { PeopleSheet } from "./people-sheet";
 import { RichCaption } from "./rich-caption";
@@ -53,46 +54,7 @@ function formatTime(iso: string) {
   return new Date(iso).toLocaleDateString();
 }
 
-function Slide({
-  url,
-  mediaType,
-  active,
-}: {
-  url: string;
-  mediaType: string;
-  active: boolean;
-}) {
-  const uri = mediaUrl(url);
-  const isVideo = isVideoMedia(mediaType, url);
-  const player = useVideoPlayer(isVideo && active ? uri : null, (p) => {
-    p.loop = true;
-    p.muted = true;
-    p.play();
-  });
-
-  if (!uri) {
-    return <View style={[styles.image, { width: SCREEN_W }]} />;
-  }
-  if (isVideo) {
-    return (
-      <VideoView
-        player={player}
-        style={[styles.image, { width: SCREEN_W }]}
-        contentFit="cover"
-        nativeControls={active}
-      />
-    );
-  }
-  return (
-    <Image
-      source={{ uri }}
-      style={[styles.image, { width: SCREEN_W }]}
-      contentFit="cover"
-    />
-  );
-}
-
-function PostMedia({ post }: { post: PostItem }) {
+function PostMedia({ post, active }: { post: PostItem; active: boolean }) {
   const slides =
     post.media && post.media.length > 0
       ? [...post.media].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -104,6 +66,10 @@ function PostMedia({ post }: { post: PostItem }) {
           },
         ];
   const [index, setIndex] = useState(0);
+  // Every slide shares the first item's (clamped) ratio → card never reshapes.
+  const ratio = postFrameRatio(post);
+  const song = useAutoMusic(`post:${post.id}`, post.audioUrl, active);
+  const volume = post.audioUrl ? 0.25 : 1;
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const x = e.nativeEvent.contentOffset.x;
@@ -111,17 +77,34 @@ function PostMedia({ post }: { post: PostItem }) {
     if (i !== index && i >= 0 && i < slides.length) setIndex(i);
   }
 
+  const chip = post.audioUrl ? (
+    <MusicChip
+      title={post.audioTitle?.trim() || "Original audio"}
+      soundOn={song.soundOn}
+      playing={song.playing}
+      onToggleSound={song.toggleSound}
+    />
+  ) : null;
+
   if (slides.length === 1) {
     const only = slides[0]!;
     return (
-      <View style={styles.mediaWrap}>
-        <Slide url={only.url} mediaType={only.mediaType} active />
-      </View>
+      <MediaFrame
+        url={only.url}
+        mediaType={only.mediaType}
+        ratio={ratio}
+        width={SCREEN_W}
+        active={active}
+        volume={volume}
+        style={styles.mediaWrap}
+      >
+        {chip}
+      </MediaFrame>
     );
   }
 
   return (
-    <View style={styles.mediaWrap}>
+    <View style={[styles.mediaWrap, { width: SCREEN_W, aspectRatio: ratio }]}>
       <ScrollView
         horizontal
         pagingEnabled
@@ -130,15 +113,18 @@ function PostMedia({ post }: { post: PostItem }) {
         scrollEventThrottle={16}
       >
         {slides.map((s, i) => (
-          <Slide
+          <MediaFrame
             key={`${s.url}-${i}`}
             url={s.url}
             mediaType={s.mediaType}
-            active={i === index}
+            ratio={ratio}
+            width={SCREEN_W}
+            active={active && i === index}
+            volume={volume}
           />
         ))}
       </ScrollView>
-      <View style={styles.dots}>
+      <View style={[styles.dots, post.audioUrl ? { bottom: 48 } : null]}>
         {slides.map((_, i) => (
           <View
             key={i}
@@ -151,6 +137,7 @@ function PostMedia({ post }: { post: PostItem }) {
           {index + 1}/{slides.length}
         </Text>
       </View>
+      {chip}
     </View>
   );
 }
@@ -159,10 +146,13 @@ export function PostCard({
   post: initial,
   onUpdated,
   onRemoved,
+  active = true,
 }: {
   post: PostItem;
   onUpdated?: (p: PostItem) => void;
   onRemoved?: (id: string) => void;
+  /** ≥60% on screen (FlashList viewability) → play video + attached song. */
+  active?: boolean;
 }) {
   const [post, setPost] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -514,7 +504,7 @@ export function PostCard({
           }
         }}
       >
-        <PostMedia post={post} />
+        <PostMedia post={post} active={active} />
         {heartBurst ? (
           <View style={styles.burst} pointerEvents="none">
             <Ionicons name="heart" size={88} color="#fff" />
@@ -561,7 +551,7 @@ export function PostCard({
       {post.remixOfId ? (
         <Text style={styles.metaLine}>Remix · credit chain</Text>
       ) : null}
-      {post.audioTitle ? (
+      {post.audioTitle && !post.audioUrl ? (
         <Text style={styles.metaLine}>♪ {post.audioTitle}</Text>
       ) : null}
 
@@ -789,7 +779,6 @@ const styles = StyleSheet.create({
   },
   moreBtn: { padding: 4 },
   mediaWrap: { width: "100%", backgroundColor: colors.black },
-  image: { width: "100%", aspectRatio: 1, backgroundColor: colors.black },
   burst: {
     position: "absolute",
     top: 0,

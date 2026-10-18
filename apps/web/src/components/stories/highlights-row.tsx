@@ -165,15 +165,17 @@ export function HighlightsRow({
             </p>
           ) : (
             <div className="relative">
-              <MediaFrame
-                src={active.imageUrl}
-                mediaType={
-                  (active.mediaType as "IMAGE" | "VIDEO" | undefined) ?? "IMAGE"
-                }
-                alt={active.caption ?? detail?.title ?? "Highlight"}
-                mode="feed"
-                className="max-h-[60vh] w-full object-contain"
-              />
+              <div className="relative mx-auto aspect-[9/16] max-h-[60vh] max-w-full overflow-hidden rounded-xl bg-black">
+                <MediaFrame
+                  key={active.id}
+                  src={active.imageUrl}
+                  mediaType={
+                    (active.mediaType as "IMAGE" | "VIDEO" | undefined) ?? "IMAGE"
+                  }
+                  alt={active.caption ?? detail?.title ?? "Highlight"}
+                  mode="story"
+                />
+              </div>
               {detail && detail.items.length > 1 ? (
                 <div className="mt-3 flex justify-between">
                   <Button

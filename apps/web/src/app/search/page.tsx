@@ -442,7 +442,6 @@ export default function SearchPage() {
                         mediaType={post.mediaType}
                         alt={post.altText ?? post.caption ?? "Post"}
                         mode="grid"
-                        className="h-full w-full object-cover"
                       />
                       {post.mediaType === "VIDEO" || post.isReel ? (
                         <span className="absolute right-1.5 top-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-bold text-white">

@@ -8,13 +8,12 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, router } from "expo-router";
 import { api } from "@/lib/api";
-import { mediaUrl } from "@/lib/config";
 import type { PostItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { Empty, Loading } from "@/components/ui";
+import { GridTile } from "@/components/grid-tile";
 
 export default function PlaceScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
@@ -105,10 +104,10 @@ export default function PlaceScreen() {
                   : undefined
               }
             >
-              <Image
-                source={{ uri: mediaUrl(item.imageUrl) }}
-                style={{ width: tile, height: tile, margin: 0.5 }}
-                contentFit="cover"
+              <GridTile
+                url={item.imageUrl}
+                mediaType={item.mediaType}
+                size={tile}
               />
             </Pressable>
           )}

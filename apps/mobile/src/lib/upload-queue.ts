@@ -7,6 +7,7 @@ type Job = {
   uri: string;
   name: string;
   type: string;
+  aspectRatio?: number;
   extras?: Array<{ uri: string; name: string; type: string }>;
   coverUri?: { uri: string; name: string; type: string };
   caption?: string;
@@ -59,6 +60,7 @@ export function enqueueMobilePost(input: {
   uri: string;
   name: string;
   type: string;
+  aspectRatio?: number;
   extras?: Array<{ uri: string; name: string; type: string }>;
   coverUri?: { uri: string; name: string; type: string };
   caption?: string;
@@ -111,6 +113,7 @@ async function pump() {
           uri: job.uri,
           name: job.name,
           type: job.type,
+          aspectRatio: job.aspectRatio,
           extras: job.extras,
           coverUri: job.coverUri,
           caption: job.caption,

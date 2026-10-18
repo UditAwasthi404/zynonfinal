@@ -68,7 +68,7 @@ export function HomeDiscover() {
                   alt={post.caption ?? "Post"}
                   mode="grid"
                   muted
-                  className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                  className="transition duration-300 group-hover:scale-105"
                 />
                 {(post.mediaType === "VIDEO" || post.isReel) ? (
                   <span className="absolute left-1 top-1 border border-[var(--z-border-strong)] bg-[var(--z-accent)] px-1 py-0.5 text-[9px] font-extrabold uppercase text-[var(--z-accent-ink)]">

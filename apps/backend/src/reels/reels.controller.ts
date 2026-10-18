@@ -73,9 +73,14 @@ export class ReelsController {
       audioUrl?: string;
       remixOfId?: string;
       alsoOnFeed?: boolean;
+      aspectRatio?: number;
     },
   ) {
-    return this.reels.create(user.id, body);
+    return this.reels.create(user.id, {
+      ...body,
+      aspectRatio:
+        typeof body.aspectRatio === 'number' ? body.aspectRatio : undefined,
+    });
   }
 
   @Post(':id/watch')

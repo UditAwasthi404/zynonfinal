@@ -6,10 +6,13 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsNumber,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
@@ -93,6 +96,16 @@ export class CreatePostDto {
   @IsString()
   @MaxLength(2000)
   audioUrl?: string;
+
+  /** Width / height of the first media (captured client-side on upload). */
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === '' || value == null ? undefined : Number(value),
+  )
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0.1)
+  @Max(10)
+  aspectRatio?: number;
 
   @IsOptional()
   @IsString()

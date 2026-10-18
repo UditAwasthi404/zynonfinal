@@ -7,13 +7,12 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Image } from "expo-image";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "@/lib/api";
-import { mediaUrl } from "@/lib/config";
 import type { PostItem, PublicProfile } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { Avatar, Button, Empty, Loading } from "@/components/ui";
+import { GridTile } from "@/components/grid-tile";
 
 export default function UserProfileScreen() {
   const { username } = useLocalSearchParams<{ username: string }>();
@@ -161,10 +160,10 @@ export default function UserProfileScreen() {
           )
         }
         renderItem={({ item }) => (
-          <Image
-            source={{ uri: mediaUrl(item.imageUrl) }}
-            style={{ width: tile, height: tile, margin: 0.5 }}
-            contentFit="cover"
+          <GridTile
+            url={item.imageUrl}
+            mediaType={item.mediaType}
+            size={tile}
           />
         )}
       />

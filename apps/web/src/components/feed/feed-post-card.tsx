@@ -11,12 +11,11 @@ import { createIdempotencyKey } from "@zynon/shared";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { toast } from "@/components/ui/toaster";
-import { MediaFrame } from "@/components/media/media-frame";
+import { FeedMedia, postSlides } from "@/components/media/feed-media";
 import { Avatar } from "@/components/profile/avatar";
 import { formatPostTime } from "./comment-tree";
 import { CommentsModal } from "./comments-modal";
 import { PostLikersModal } from "./likers-modal";
-import { PostAttachedMusic } from "./post-attached-music";
 import {
   BookmarkIcon,
   CommentIcon,
@@ -73,17 +72,7 @@ export function FeedPostCard({
   const queryClient = useQueryClient();
   const { user: me } = useAuth();
 
-  const slides =
-    post.media?.length && post.media.length > 0
-      ? post.media
-      : [
-          {
-            url: post.imageUrl,
-            mediaType: post.mediaType ?? "IMAGE",
-            sortOrder: 0,
-          },
-        ];
-  const active = slides[Math.min(slide, slides.length - 1)] ?? slides[0]!;
+  const slides = postSlides(post);
 
   const author = post.author;
   const captionLong = (post.caption?.length ?? 0) > 125;
@@ -269,29 +258,17 @@ export function FeedPostCard({
         />
       </header>
 
-      <div
-        className="z-moment-media group relative aspect-[4/5] select-none overflow-hidden"
-        onDoubleClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
+      <FeedMedia
+        post={post}
+        slide={slide}
+        className="z-moment-media"
+        onDoubleClick={() => {
           setHeartBurst(true);
           window.setTimeout(() => setHeartBurst(false), 700);
           likeFromGesture(true);
         }}
         onClick={onMediaDoubleIntent}
       >
-        <MediaFrame
-          src={active.url}
-          mediaType={active.mediaType}
-          alt={post.altText ?? post.caption ?? "Post"}
-          mode="feed"
-          autoPlay={active.mediaType === "VIDEO"}
-          muted
-          loop
-          controls={false}
-          volume={post.audioUrl ? 0.25 : 1}
-          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
-        />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/60 via-black/20 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#0c0e12]/90 via-[#0c0e12]/30 to-transparent" />
         {slides.length > 1 ? (
@@ -325,7 +302,12 @@ export function FeedPostCard({
             >
               ›
             </button>
-            <div className="absolute bottom-3 right-3 z-[5] flex items-center gap-1.5">
+            <div
+              className={[
+                "absolute left-1/2 z-[5] flex -translate-x-1/2 items-center gap-1.5",
+                post.audioUrl ? "bottom-12" : "bottom-3",
+              ].join(" ")}
+            >
               {slides.map((_, i) => (
                 <span
                   key={i}
@@ -351,16 +333,10 @@ export function FeedPostCard({
             </span>
           </div>
         ) : null}
-      </div>
+      </FeedMedia>
 
       <div className="px-4 pb-4 pt-3">
-        {post.audioUrl ? (
-          <PostAttachedMusic
-            postId={post.id}
-            audioUrl={post.audioUrl}
-            audioTitle={post.audioTitle}
-          />
-        ) : post.audioTitle ? (
+        {!post.audioUrl && post.audioTitle ? (
           <p className="mb-2 truncate text-[12px] text-[var(--z-muted)]">
             ♪ {post.audioTitle}
           </p>

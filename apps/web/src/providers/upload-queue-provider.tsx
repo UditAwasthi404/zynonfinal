@@ -11,7 +11,9 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError, api } from "@/lib/api";
+import { measureFileAspect, measureUrlAspect } from "@/lib/media-aspect";
 import { inferMediaKind } from "@/lib/media-kind";
+import { mediaUrl } from "@/lib/media-url";
 import { prependCachedPost } from "@/lib/optimistic-cache";
 import { cacheInvalidate } from "@/lib/query-cache";
 import type { MediaKind, PostItem } from "@/lib/types";
@@ -132,7 +134,17 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             imageUrl,
             mediaType,
           });
+          // First media's ratio → fixed-ratio feed frame (IG technique).
+          const firstFile = next.files?.[0] ?? next.file;
+          const aspectRatio =
+            (firstFile
+              ? await measureFileAspect(firstFile)
+              : await measureUrlAspect(
+                  mediaUrl(imageUrl),
+                  mediaType === "VIDEO",
+                )) ?? undefined;
           const post = await api.createPost({
+            aspectRatio,
             imageUrl,
             mediaUrls,
             mediaType,

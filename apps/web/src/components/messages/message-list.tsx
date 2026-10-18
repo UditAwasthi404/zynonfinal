@@ -555,15 +555,18 @@ function MessageBubble({
         {media ? (
           <button
             type="button"
-            className="z-msg-media block overflow-hidden rounded-[14px]"
+            className={[
+              "z-msg-media relative block max-w-full overflow-hidden rounded-[14px] bg-[var(--z-surface-soft)]",
+              // Fixed-size bubble: media never sizes the chat row.
+              type === "GIF" ? "h-[200px] w-[200px]" : "h-[260px] w-[208px]",
+            ].join(" ")}
             onClick={() => onOpenMedia?.(media)}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <MediaFrame
               src={media}
+              mediaType="IMAGE"
               alt={type === "GIF" ? "GIF" : "Image"}
-              className="max-h-72 max-w-full object-cover"
-              loading="lazy"
+              mode="thumb"
             />
           </button>
         ) : null}
@@ -581,13 +584,12 @@ function MessageBubble({
             href={`/p/${encodeURIComponent(m.sharedPost.id)}`}
             className="block w-[220px] overflow-hidden rounded-[14px] bg-[var(--z-surface)] text-[var(--z-text)]"
           >
-            <div className="aspect-square w-full bg-[var(--z-surface-soft)]">
+            <div className="relative aspect-square w-full bg-[var(--z-surface-soft)]">
               <MediaFrame
                 src={m.sharedPost.imageUrl}
                 mediaType={m.sharedPost.mediaType}
                 alt={m.sharedPost.caption ?? "Shared post"}
                 mode="thumb"
-                className="aspect-square h-full w-full object-cover"
               />
             </div>
             <div className="px-3 py-2">
@@ -605,7 +607,7 @@ function MessageBubble({
 
         {(type === "STORY_REPLY" || type === "STORY_SHARE") && storyPreview ? (
           <div className="w-[220px] overflow-hidden rounded-[14px] bg-[var(--z-surface)] text-[var(--z-text)]">
-            <div className="relative aspect-[9/16] max-h-56 w-full bg-[var(--z-surface-soft)]">
+            <div className="relative mx-auto aspect-[9/16] h-56 bg-[var(--z-surface-soft)]">
               <MediaFrame
                 src={storyPreview.imageUrl}
                 mediaType={storyPreview.mediaType}
@@ -615,7 +617,6 @@ function MessageBubble({
                     : (storyPreview.caption ?? "Shared story")
                 }
                 mode="thumb"
-                className="h-full w-full object-cover"
               />
               <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
                 Story

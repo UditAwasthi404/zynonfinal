@@ -61,6 +61,7 @@ export class ReelsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         createdAt: true,
         userId: true,
@@ -84,6 +85,7 @@ export class ReelsService {
       audioUrl?: string;
       remixOfId?: string;
       alsoOnFeed?: boolean;
+      aspectRatio?: number;
     },
   ) {
     return this.posts.create(userId, {
@@ -95,6 +97,7 @@ export class ReelsService {
       audioTitle: dto.audioTitle,
       audioUrl: dto.audioUrl,
       remixOfId: dto.remixOfId,
+      aspectRatio: dto.aspectRatio,
     });
   }
 
@@ -148,6 +151,7 @@ export class ReelsService {
             id: true,
             imageUrl: true,
             mediaType: true,
+            aspectRatio: true,
             caption: true,
             createdAt: true,
             userId: true,
@@ -228,6 +232,7 @@ export class ReelsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         createdAt: true,
         userId: true,

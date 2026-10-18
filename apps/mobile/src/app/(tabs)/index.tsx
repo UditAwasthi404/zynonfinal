@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, memo } from "react";
+import { useCallback, useEffect, useRef, useState, memo } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { FlashList } from "@shopify/flash-list";
-import { router, Stack } from "expo-router";
+import { router, Stack, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@zynon/shared";
@@ -38,12 +38,17 @@ const FEED_MODES: { id: FeedMode; label: string }[] = [
 const FeedRow = memo(function FeedRow({
   post,
   onUpdated,
+  active,
 }: {
   post: PostItem;
   onUpdated: (next: PostItem) => void;
+  active: boolean;
 }) {
-  return <PostCard post={post} onUpdated={onUpdated} />;
+  return <PostCard post={post} onUpdated={onUpdated} active={active} />;
 });
+
+/** Instagram: a post "plays" (video + song) once ≥60% of it is on screen. */
+const VIEWABILITY = { itemVisiblePercentThreshold: 60, minimumViewTime: 150 };
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -96,11 +101,31 @@ export default function HomeScreen() {
     });
   }, [client, mode]);
 
+  const [activeId, setActiveId] = useState<string | null>(null);
+  // Leaving the tab pauses video + music (like switching away on Instagram).
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: { item: PostItem; isViewable: boolean }[] }) => {
+      const first = viewableItems.find((v) => v.isViewable);
+      setActiveId(first?.item?.id ?? null);
+    },
+  ).current;
+
   const renderItem = useCallback(
     ({ item }: { item: PostItem }) => (
-      <FeedRow post={item} onUpdated={patchItem} />
+      <FeedRow
+        post={item}
+        onUpdated={patchItem}
+        active={focused && item.id === activeId}
+      />
     ),
-    [patchItem],
+    [patchItem, activeId, focused],
   );
 
   const keyExtractor = useCallback((item: PostItem) => item.id, []);
@@ -219,6 +244,9 @@ export default function HomeScreen() {
           data={items}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
+          extraData={`${activeId}:${focused}`}
+          viewabilityConfig={VIEWABILITY}
+          onViewableItemsChanged={onViewableItemsChanged}
           contentContainerStyle={styles.list}
           refreshControl={
             <RefreshControl

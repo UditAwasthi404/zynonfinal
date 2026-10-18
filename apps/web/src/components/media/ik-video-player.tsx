@@ -31,6 +31,8 @@ type Props = {
   className?: string;
   /** feed = IG-style card · reel = full-bleed immersive · plain = bare */
   variant?: "feed" | "reel" | "plain";
+  /** How the video fills its (fixed) frame. */
+  fit?: "cover" | "contain";
   autoPlay?: boolean;
   muted?: boolean;
   loop?: boolean;
@@ -52,6 +54,7 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
     poster,
     className = "",
     variant = "feed",
+    fit = "cover",
     autoPlay = false,
     muted = true,
     loop = true,
@@ -96,8 +99,10 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
       muted,
       loop,
       preload,
-      fluid: variant === "feed",
-      fill: variant === "reel",
+      // Never `fluid`: that sizes the player from the video's own ratio,
+      // which reshapes feed cards. The parent frame owns the shape.
+      fluid: false,
+      fill: variant === "reel" || variant === "feed",
       playsinline: true,
       bigPlayButton: variant !== "reel",
       controlBar:
@@ -181,7 +186,8 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
       className={[
         "ik-video relative overflow-hidden bg-black",
         variant === "reel" ? "ik-video--reel h-full w-full" : "",
-        variant === "feed" ? "ik-video--feed w-full" : "",
+        variant === "feed" ? "ik-video--feed h-full w-full" : "",
+        fit === "contain" ? "ik-video--contain" : "",
         className,
       ]
         .filter(Boolean)

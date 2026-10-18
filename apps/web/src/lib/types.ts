@@ -182,6 +182,8 @@ export type PostItem = {
   isReel?: boolean;
   audioTitle?: string | null;
   audioUrl?: string | null;
+  /** width / height of the first media (null on older posts → 4:5 frame) */
+  aspectRatio?: number | null;
   remixOfId?: string | null;
   distributionDial?: string | null;
 };
@@ -388,6 +390,7 @@ export type GifItem = {
 
 export type StorySticker =
   | { type: "text"; text: string; x?: number; y?: number }
+  | { type: "music"; title: string; url?: string; x?: number; y?: number }
   | { type: "mention"; username: string; x?: number; y?: number }
   | {
       type: "poll";

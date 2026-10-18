@@ -90,3 +90,163 @@ export function stopPreview() {
   sharedKey = null;
   emit();
 }
+
+/* ------------------------------------------------------------------ */
+/* Instagram-style autoplay music (feed posts, stories)               */
+/* ------------------------------------------------------------------ */
+
+const SOUND_KEY = "zynon.music.sound";
+
+export type AutoMusicState = {
+  /** Id of the post / story whose song is loaded. */
+  owner: string | null;
+  playing: boolean;
+  /** Sound preference (persisted). false = muted. */
+  soundOn: boolean;
+  /** Browser refused unmuted autoplay — waiting for a tap. */
+  blocked: boolean;
+};
+
+let auto: HTMLAudioElement | null = null;
+let autoState: AutoMusicState = {
+  owner: null,
+  playing: false,
+  soundOn: false,
+  blocked: false,
+};
+let soundLoaded = false;
+let gestureHooked = false;
+const autoListeners = new Set<() => void>();
+
+const SERVER_STATE: AutoMusicState = {
+  owner: null,
+  playing: false,
+  soundOn: false,
+  blocked: false,
+};
+
+function setAuto(patch: Partial<AutoMusicState>) {
+  autoState = { ...autoState, ...patch };
+  for (const fn of autoListeners) fn();
+}
+
+function loadSoundPref() {
+  if (soundLoaded || typeof window === "undefined") return;
+  soundLoaded = true;
+  try {
+    autoState = {
+      ...autoState,
+      // Default ON: we try sound, fall back to muted + "Tap for sound" if
+      // the browser blocks it, then unmute on the first gesture.
+      soundOn: window.localStorage.getItem(SOUND_KEY) !== "0",
+    };
+  } catch {
+    /* private mode */
+  }
+}
+
+/** First real user gesture lets us unmute (browser autoplay policy). */
+function hookFirstGesture() {
+  if (gestureHooked || typeof document === "undefined") return;
+  gestureHooked = true;
+  const onGesture = () => {
+    document.removeEventListener("pointerdown", onGesture, true);
+    document.removeEventListener("keydown", onGesture, true);
+    document.removeEventListener("touchend", onGesture, true);
+    if (auto && autoState.blocked && autoState.soundOn && autoState.owner) {
+      auto.muted = false;
+      void auto
+        .play()
+        .then(() => setAuto({ blocked: false, playing: true }))
+        .catch(() => undefined);
+    }
+  };
+  document.addEventListener("pointerdown", onGesture, true);
+  document.addEventListener("keydown", onGesture, true);
+  document.addEventListener("touchend", onGesture, true);
+}
+
+function ensureAuto(): HTMLAudioElement {
+  if (auto) return auto;
+  const el = new Audio();
+  el.loop = true;
+  el.preload = "auto";
+  el.addEventListener("play", () => setAuto({ playing: true }));
+  el.addEventListener("pause", () => setAuto({ playing: false }));
+  auto = el;
+  return el;
+}
+
+export function getAutoMusicState(): AutoMusicState {
+  loadSoundPref();
+  return autoState;
+}
+
+export function getAutoMusicServerState(): AutoMusicState {
+  return SERVER_STATE;
+}
+
+export function subscribeAutoMusic(fn: () => void) {
+  autoListeners.add(fn);
+  return () => {
+    autoListeners.delete(fn);
+  };
+}
+
+/**
+ * Start (or keep) looping `url` for `owner`. Plays unmuted when the user
+ * opted into sound; if the browser blocks that, falls back to muted and
+ * flags `blocked` so the UI can show "Tap for sound".
+ */
+export async function playAutoMusic(owner: string, url: string) {
+  loadSoundPref();
+  hookFirstGesture();
+  const el = ensureAuto();
+  if (autoState.owner !== owner || el.dataset.src !== url) {
+    el.pause();
+    el.src = url;
+    el.dataset.src = url;
+    el.currentTime = 0;
+    setAuto({ owner, blocked: false });
+  }
+  claimPlayback(el);
+  el.muted = !autoState.soundOn;
+  try {
+    await el.play();
+    if (autoState.owner === owner) setAuto({ blocked: false });
+  } catch {
+    if (autoState.owner !== owner) return;
+    // Unmuted autoplay refused → keep the song running muted until a tap.
+    el.muted = true;
+    try {
+      await el.play();
+    } catch {
+      /* fully blocked (rare) */
+    }
+    if (autoState.owner === owner) setAuto({ blocked: autoState.soundOn });
+  }
+}
+
+/** Pause the song if `owner` still holds it (scrolled away / story changed). */
+export function stopAutoMusic(owner: string) {
+  if (!auto || autoState.owner !== owner) return;
+  auto.pause();
+  setAuto({ owner: null, playing: false, blocked: false });
+}
+
+/** User toggled sound (a gesture, so unmuted play is allowed). */
+export function setAutoMusicSound(on: boolean) {
+  loadSoundPref();
+  try {
+    window.localStorage.setItem(SOUND_KEY, on ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+  setAuto({ soundOn: on, blocked: false });
+  if (!auto) return;
+  auto.muted = !on;
+  if (on && autoState.owner && auto.paused) {
+    claimPlayback(auto);
+    void auto.play().catch(() => undefined);
+  }
+}

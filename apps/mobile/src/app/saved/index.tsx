@@ -8,13 +8,12 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import { api } from "@/lib/api";
-import { mediaUrl } from "@/lib/config";
 import type { PostItem, SaveCollection } from "@/lib/types";
 import { colors, radius, space } from "@/lib/theme";
 import { Button, Empty, Field, Loading } from "@/components/ui";
+import { GridTile } from "@/components/grid-tile";
 
 type Filter = "all" | "uncategorized" | string;
 
@@ -137,10 +136,10 @@ export default function SavedScreen() {
             <Empty title="Nothing saved" subtitle="Bookmark posts to collect them here." />
           }
           renderItem={({ item }) => (
-            <Image
-              source={{ uri: mediaUrl(item.imageUrl) }}
-              style={{ width: tile, height: tile, margin: 0.5 }}
-              contentFit="cover"
+            <GridTile
+              url={item.imageUrl}
+              mediaType={item.mediaType}
+              size={tile}
             />
           )}
         />

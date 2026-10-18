@@ -755,7 +755,7 @@ const styles = StyleSheet.create({
     gap: 8,
     minWidth: 140,
   },
-  media: { width: 220, height: 220, borderRadius: 14 },
+  media: { width: 208, height: 260, borderRadius: 14, backgroundColor: "#eee" },
   storyCard: {
     width: 180,
     borderRadius: 12,

@@ -313,6 +313,8 @@ export const api = {
     uri: string;
     name?: string;
     type?: string;
+    /** First media width / height; drives the fixed feed frame. */
+    aspectRatio?: number;
     /** Extra carousel slides (cover is `uri`). Max 9 extras → 10 total. */
     extras?: Array<{ uri: string; name?: string; type?: string }>;
     /** Still image used as grid/cover ahead of a video (Reels). */
@@ -422,6 +424,10 @@ export const api = {
         imageUrl: urls[0],
         mediaUrls: urls.length > 1 ? urls : undefined,
         mediaType,
+        aspectRatio:
+          input.aspectRatio && Number.isFinite(input.aspectRatio)
+            ? Math.round(input.aspectRatio * 10000) / 10000
+            : undefined,
         caption: input.caption,
         altText: input.altText,
         isReel: input.isReel,

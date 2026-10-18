@@ -17,6 +17,7 @@ import type { PostItem, PublicProfile, StoryHighlight } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar, Button, Empty, Loading } from "@/components/ui";
+import { GridTile } from "@/components/grid-tile";
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
@@ -143,10 +144,10 @@ export default function ProfileScreen() {
           <Empty title="No posts yet" subtitle="Share your first photo." />
         }
         renderItem={({ item }) => (
-          <Image
-            source={{ uri: mediaUrl(item.imageUrl) }}
-            style={{ width: tile, height: tile, margin: 0.5 }}
-            contentFit="cover"
+          <GridTile
+            url={item.imageUrl}
+            mediaType={item.mediaType}
+            size={tile}
           />
         )}
       />

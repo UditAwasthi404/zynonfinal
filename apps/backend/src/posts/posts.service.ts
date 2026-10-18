@@ -65,6 +65,7 @@ type PostRow = {
   isReel?: boolean;
   audioTitle?: string | null;
   audioUrl?: string | null;
+  aspectRatio?: number | null;
   remixOfId?: string | null;
   distributionDial?: string | null;
   pinnedAt?: Date | null;
@@ -155,6 +156,11 @@ export class PostsService {
         alsoOnFeed: isReel ? alsoOnFeed : true,
         audioTitle: dto.audioTitle?.trim() || null,
         audioUrl: dto.audioUrl?.trim() || null,
+        aspectRatio:
+          typeof dto.aspectRatio === 'number' && Number.isFinite(dto.aspectRatio)
+            ? Math.round(Math.min(10, Math.max(0.1, dto.aspectRatio)) * 10000) /
+              10000
+            : null,
         remixOfId,
         scheduledAt,
         publishedAt: scheduledAt ? null : new Date(),
@@ -174,6 +180,7 @@ export class PostsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         altText: true,
         location: true,
@@ -239,6 +246,7 @@ export class PostsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         altText: true,
         createdAt: true,
@@ -404,6 +412,7 @@ export class PostsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         altText: true,
         location: true,
@@ -412,6 +421,7 @@ export class PostsService {
         archivedAt: true,
         isReel: true,
         audioTitle: true,
+        audioUrl: true,
         remixOfId: true,
         distributionDial: true,
         user: { select: authorSelect },
@@ -574,6 +584,7 @@ export class PostsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         createdAt: true,
         userId: true,
@@ -646,6 +657,7 @@ export class PostsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         altText: true,
         location: true,
@@ -669,6 +681,7 @@ export class PostsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         createdAt: true,
         userId: true,
@@ -698,6 +711,7 @@ export class PostsService {
             id: true,
             imageUrl: true,
             mediaType: true,
+            aspectRatio: true,
             caption: true,
             altText: true,
             createdAt: true,
@@ -998,6 +1012,7 @@ export class PostsService {
             id: true,
             imageUrl: true,
             mediaType: true,
+            aspectRatio: true,
             caption: true,
             altText: true,
             createdAt: true,
@@ -1061,6 +1076,7 @@ export class PostsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         altText: true,
         location: true,
@@ -1500,6 +1516,7 @@ export class PostsService {
         isReel: Boolean(p.isReel),
         audioTitle: p.audioTitle ?? null,
         audioUrl: p.audioUrl ?? null,
+        aspectRatio: p.aspectRatio ?? null,
         remixOfId: p.remixOfId ?? null,
         distributionDial: p.distributionDial ?? null,
         pinnedAt: p.pinnedAt?.toISOString?.() ?? p.pinnedAt ?? null,
@@ -1534,6 +1551,7 @@ export class PostsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         altText: true,
         location: true,
@@ -1673,6 +1691,7 @@ export class PostsService {
         id: true,
         imageUrl: true,
         mediaType: true,
+        aspectRatio: true,
         caption: true,
         altText: true,
         createdAt: true,

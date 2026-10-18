@@ -88,14 +88,14 @@ function ReelSlide({
         <VideoView
           player={player}
           style={StyleSheet.absoluteFill}
-          contentFit="contain"
+          contentFit="cover"
           nativeControls={false}
         />
       ) : (
         <Image
           source={mediaUrl(post.imageUrl)}
           style={StyleSheet.absoluteFill}
-          contentFit="contain"
+          contentFit="cover"
         />
       )}
       <View style={styles.meta}>

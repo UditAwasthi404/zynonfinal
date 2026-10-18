@@ -424,6 +424,8 @@ model Post {
   alsoOnFeed Boolean     @default(true)
   audioTitle String?
   audioUrl   String?
+  /// Width / height of the first media, captured on upload (null = unknown → clients default to 4:5)
+  aspectRatio Float?
   remixOfId  String?
   remixOf    Post?       @relation("RemixChain", fields: [remixOfId], references: [id], onDelete: SetNull)
   remixes    Post[]      @relation("RemixChain")

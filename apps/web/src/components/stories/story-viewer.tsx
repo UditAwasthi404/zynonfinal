@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { cacheInvalidate } from "@/lib/query-cache";
-import type { StoryItem, StoryTrayGroup } from "@/lib/types";
+import type { StoryItem, StorySticker, StoryTrayGroup } from "@/lib/types";
 import { LikersModal } from "@/components/feed/likers-modal";
 import { HeartIcon } from "@/components/feed/post-icons";
 import { MediaFrame } from "@/components/media/media-frame";
+import { MusicChip } from "@/components/music/music-chip";
+import { useAutoMusic } from "@/hooks/use-auto-music";
 import { Portal } from "@/components/ui/portal";
 import { ShareStoryModal } from "./share-story-modal";
 
@@ -44,6 +46,15 @@ export function StoryViewer({
   const isVideo = item?.mediaType === "VIDEO";
   const paused =
     sheet !== null || holding || replyFocused || reply.trim().length > 0;
+  const storyMusic = item?.stickers?.find(
+    (s): s is Extract<StorySticker, { type: "music" }> => s.type === "music",
+  );
+  // Song plays while this story is shown; switches / stops on next & close.
+  const song = useAutoMusic(
+    `story:${item?.id ?? "none"}`,
+    storyMusic?.url ?? null,
+    Boolean(item) && !paused,
+  );
 
   const patchItem = useCallback((id: string, patch: Partial<StoryItem>) => {
     setLocalItems((prev) => {
@@ -240,7 +251,9 @@ export function StoryViewer({
           aria-label="Close"
           onClick={onClose}
         />
-        <div className="relative z-10 flex h-[min(90dvh,720px)] w-full max-w-md flex-col">
+        {/* Instagram story frame: always 9:16, media cover-fills it. */}
+        <div className="relative z-10 flex aspect-[9/16] h-[min(92dvh,820px)] max-w-full flex-col overflow-hidden rounded-[var(--z-radius)] bg-black">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/60 to-transparent px-3 pb-8 pt-3">
           <div className="mb-2 flex gap-1">
             {group.items.map((s, i) => (
               <div
@@ -256,7 +269,7 @@ export function StoryViewer({
               </div>
             ))}
           </div>
-          <div className="mb-2 flex items-center justify-between gap-2 text-sm text-white">
+          <div className="pointer-events-auto flex items-center justify-between gap-2 text-sm text-white">
             <p className="min-w-0 truncate font-medium">@{group.user.username}</p>
             <div className="flex items-center gap-1">
               {!item.isOwn ? (
@@ -277,7 +290,8 @@ export function StoryViewer({
               </button>
             </div>
           </div>
-          <div className="relative min-h-0 flex-1 overflow-hidden rounded-[var(--z-radius)] bg-black">
+          </div>
+          <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
             <MediaFrame
               key={item.id}
               src={item.imageUrl}
@@ -288,9 +302,18 @@ export function StoryViewer({
               muted
               loop={false}
               controls={false}
-              className="h-full w-full object-contain"
               onEnded={isVideo && !paused ? goNext : undefined}
             />
+            {storyMusic ? (
+              <MusicChip
+                className="absolute inset-x-3 top-16 z-[6]"
+                title={storyMusic.title}
+                playing={song.playing}
+                soundOn={song.soundOn}
+                blocked={song.blocked}
+                onToggleSound={song.toggleSound}
+              />
+            ) : null}
             {item.stickers?.length ? (
               <div className="pointer-events-none absolute inset-0 z-[4] flex flex-col items-center justify-center gap-2 p-6">
                 {item.stickers.map((s, i) => {

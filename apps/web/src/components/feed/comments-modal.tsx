@@ -211,7 +211,7 @@ export function CommentsModal({
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(180px,42%)_minmax(0,1fr)] lg:grid-rows-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,1fr)]">
-        <div className="flex min-h-0 items-center justify-center overflow-hidden border-b border-[var(--z-border)] bg-black lg:border-b-0 lg:border-r">
+        <div className="relative min-h-0 overflow-hidden border-b border-[var(--z-border)] bg-black lg:border-b-0 lg:border-r">
           <MediaFrame
             src={post.imageUrl}
             mediaType={post.mediaType}
@@ -221,7 +221,7 @@ export function CommentsModal({
             muted
             loop
             controls={post.mediaType === "VIDEO"}
-            className="max-h-full max-w-full object-contain"
+            fit="contain"
           />
         </div>
 

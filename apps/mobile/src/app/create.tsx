@@ -21,6 +21,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { api, ApiError } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
 import { ASPECTS, cropImageToAspect, type AspectId } from "@/lib/media-edit";
+import { assetRatio } from "@/lib/media-aspect";
 import {
   MEDIA_FILTERS,
   type FilterId,
@@ -50,6 +51,8 @@ type Asset = {
   uri: string;
   mime: string;
   name: string;
+  /** width / height reported by the picker (or the crop target). */
+  ratio?: number;
 };
 
 const TTL_OPTIONS = [
@@ -214,6 +217,7 @@ export default function CreatePostScreen() {
       return {
         uri: asset.uri,
         mime: type,
+        ratio: assetRatio(asset),
         name:
           asset.fileName ??
           (type.startsWith("video/") ? `video-${i}.mp4` : `photo-${i}.jpg`),
@@ -233,7 +237,13 @@ export default function CreatePostScreen() {
       setAssets((prev) =>
         prev.map((a, i) =>
           i === active
-            ? { ...a, uri, name: a.name.replace(/\.\w+$/, ".jpg"), mime: "image/jpeg" }
+            ? {
+                ...a,
+                uri,
+                name: a.name.replace(/\.\w+$/, ".jpg"),
+                mime: "image/jpeg",
+                ratio: ASPECTS.find((x) => x.id === aspect)?.ratio ?? a.ratio,
+              }
             : a,
         ),
       );
@@ -477,6 +487,7 @@ export default function CreatePostScreen() {
         uri: first.uri,
         name: first.name,
         type: first.mime,
+        aspectRatio: first.ratio,
         extras: assets.slice(1).map((a) => ({
           uri: a.uri,
           name: a.name,

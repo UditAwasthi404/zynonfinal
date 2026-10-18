@@ -57,11 +57,14 @@ export default function HighlightViewerScreen() {
           else router.back();
         }}
       >
-        <Image
-          source={{ uri: mediaUrl(current.imageUrl) }}
-          style={StyleSheet.absoluteFill}
-          contentFit="contain"
-        />
+        <View style={styles.frame}>
+          <Image
+            source={{ uri: mediaUrl(current.imageUrl) }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            transition={150}
+          />
+        </View>
         <View style={styles.progress}>
           {items.map((_, i) => (
             <View
@@ -80,7 +83,22 @@ export default function HighlightViewerScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#000" },
-  media: { width: W, height: H - 100, justifyContent: "flex-end" },
+  media: {
+    width: W,
+    height: H - 100,
+    justifyContent: "flex-end",
+    overflow: "hidden",
+  },
+  // Fixed 9:16 story frame, centred; media covers it.
+  frame: {
+    position: "absolute",
+    top: 0,
+    height: H - 100,
+    width: ((H - 100) * 9) / 16,
+    left: (W - ((H - 100) * 9) / 16) / 2,
+    overflow: "hidden",
+    backgroundColor: "#111",
+  },
   progress: {
     position: "absolute",
     top: space.md,

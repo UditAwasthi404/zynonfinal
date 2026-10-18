@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { isVideoMedia } from "@/lib/media-kind";
-import { mediaUrl } from "@/lib/media-url";
+import { cld, CldSize, mediaUrl } from "@/lib/media-url";
 import { IkVideo } from "@/components/media/ik-video-player";
 
 export type MediaKind = "IMAGE" | "VIDEO";
@@ -11,9 +11,15 @@ type MediaFrameProps = {
   src: string;
   mediaType?: MediaKind | string | null;
   alt?: string;
+  /** Extra classes for the media element (transitions, hover scale…). */
   className?: string;
-  /** Feed / story full playback */
+  /**
+   * feed = post card / detail · grid = profile & explore tiles ·
+   * story = 9:16 viewer · thumb = small previews (messages, sheets)
+   */
   mode?: "feed" | "grid" | "story" | "thumb";
+  /** cover (default, Instagram) or contain (lightbox / letterboxed panels). */
+  fit?: "cover" | "contain";
   autoPlay?: boolean;
   muted?: boolean;
   loop?: boolean;
@@ -32,12 +38,22 @@ function showFirstFrame(el: HTMLVideoElement) {
   }
 }
 
+/**
+ * Media that FILLS its parent frame (`absolute inset-0`).
+ *
+ * The parent decides the shape — a `MediaBox` with a fixed ratio, a square
+ * grid tile, a 9:16 story frame — so the media's natural size can never
+ * change the widget's height. Parents must be `position: relative` with a
+ * definite size. A blurred low-res preview (Cloudinary) or neutral surface
+ * shows until the media is ready.
+ */
 export function MediaFrame({
   src,
   mediaType,
   alt = "",
   className = "",
   mode = "feed",
+  fit = "cover",
   autoPlay,
   muted,
   loop,
@@ -49,77 +65,91 @@ export function MediaFrame({
   const url = mediaUrl(src);
   const video = isVideoMedia(mediaType, src || url);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const gridLike = mode === "grid" || mode === "thumb";
+  const fitClass = fit === "contain" ? "object-contain" : "object-cover";
 
-  if (!url) return null;
+  // Cached images can finish before hydration attaches onLoad.
+  const imgRef = useCallback((el: HTMLImageElement | null) => {
+    if (el?.complete && el.naturalWidth > 0) setLoaded(true);
+  }, []);
 
-  const feedClass =
-    "mx-auto max-h-[min(70dvh,640px)] min-h-[200px] w-full object-contain bg-[#171923]";
-  const gridClass = "h-full w-full object-cover bg-[#171923]";
+  if (!url) {
+    return <div className="absolute inset-0 bg-[var(--z-surface-soft)]" />;
+  }
 
   if (failed) {
     return (
-      <div
-        className={
-          className ||
-          (mode === "grid" || mode === "thumb"
-            ? "flex h-full w-full items-center justify-center bg-[var(--z-surface-soft)] text-xs text-[var(--z-muted)]"
-            : "flex min-h-[200px] w-full items-center justify-center bg-[#171923] text-sm text-white/60")
-        }
-      >
+      <div className="absolute inset-0 flex items-center justify-center bg-[var(--z-surface-soft)] text-xs text-[var(--z-muted)]">
         Couldn’t load media
       </div>
     );
   }
 
   if (!video) {
-    // eslint-disable-next-line @next/next/no-img-element
+    const full = cld(url, { w: gridLike ? CldSize.grid : CldSize.feed });
+    const tiny = cld(url, { w: 32, low: true });
+    const hasTiny = tiny !== url && tiny !== full;
     return (
-      <img
-        src={url}
-        alt={alt}
-        className={
-          className ||
-          (mode === "grid" || mode === "thumb" ? gridClass : feedClass)
-        }
-        onError={() => setFailed(true)}
-      />
+      <div className="absolute inset-0 overflow-hidden bg-[var(--z-surface-soft)]">
+        {hasTiny && !loaded ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={tiny}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl"
+          />
+        ) : null}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={imgRef}
+          src={full}
+          alt={alt}
+          loading={mode === "story" ? "eager" : "lazy"}
+          decoding="async"
+          draggable={false}
+          className={[
+            "absolute inset-0 h-full w-full transition-opacity duration-300",
+            fitClass,
+            loaded ? "opacity-100" : "opacity-0",
+            className,
+          ].join(" ")}
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+        />
+      </div>
     );
   }
 
-  const gridLike = mode === "grid" || mode === "thumb";
-
-  // Posts (feed): ImageKit player. Grids stay on lightweight native <video>.
+  // Posts (feed): ImageKit player, forced to fill the fixed frame.
   if (mode === "feed") {
     return (
-      <IkVideo
-        src={url}
-        poster={poster}
-        variant="feed"
-        autoPlay={autoPlay ?? true}
-        muted={muted ?? true}
-        loop={loop ?? true}
-        controls={controls ?? false}
-        volume={volume}
-        className={className || "h-full w-full"}
-      />
+      <div className="absolute inset-0 bg-black">
+        <IkVideo
+          src={url}
+          poster={poster}
+          variant="feed"
+          fit={fit}
+          autoPlay={autoPlay ?? true}
+          muted={muted ?? true}
+          loop={loop ?? true}
+          controls={controls ?? false}
+          volume={volume}
+          className={["h-full w-full", className].join(" ")}
+        />
+      </div>
     );
   }
 
   return (
-    <div
-      className={["relative", gridLike ? "h-full w-full" : "w-full"].join(" ")}
-    >
+    <div className="absolute inset-0 bg-black">
       <video
         src={url}
         poster={poster ? mediaUrl(poster) : undefined}
-        className={
-          className ||
-          (gridLike
-            ? gridClass
-            : mode === "story"
-              ? "h-full w-full object-contain"
-              : feedClass)
-        }
+        className={["absolute inset-0 h-full w-full", fitClass, className].join(
+          " ",
+        )}
         playsInline
         preload={gridLike ? "metadata" : "auto"}
         muted={muted ?? (gridLike || mode === "story" || autoPlay !== false)}
@@ -137,11 +167,7 @@ export function MediaFrame({
           className="pointer-events-none absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white"
           aria-hidden
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-3.5 w-3.5 fill-current"
-            aria-hidden
-          >
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-hidden>
             <path d="M8 5v14l11-7z" />
           </svg>
         </span>

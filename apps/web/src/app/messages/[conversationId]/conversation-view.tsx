@@ -1526,7 +1526,7 @@ export function ConversationView({
                       return (
                         <div
                           key={m.id}
-                          className="aspect-square overflow-hidden rounded-lg bg-[var(--z-surface-soft)]"
+                          className="relative aspect-square overflow-hidden rounded-lg bg-[var(--z-surface-soft)]"
                         >
                           <MediaFrame
                             src={src}

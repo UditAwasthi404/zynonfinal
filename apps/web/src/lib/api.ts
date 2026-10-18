@@ -752,6 +752,8 @@ export const api = {
     alsoOnFeed?: boolean;
     audioTitle?: string;
     audioUrl?: string;
+    /** width / height of the first media (fixed-ratio feed frames) */
+    aspectRatio?: number;
     remixOfId?: string;
     scheduledAt?: string;
     distributionDial?: "REACH_NEW" | "NOTIFY_FOLLOWERS";

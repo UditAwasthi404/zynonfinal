@@ -316,11 +316,11 @@ export function NewStoryModal({
               </div>
             </MediaDropzone>
           ) : (
-            <div className="relative overflow-hidden rounded-xl bg-black">
+            <div className="relative mx-auto aspect-[9/16] max-h-[min(60dvh,480px)] max-w-full overflow-hidden rounded-xl bg-black">
               {isVideo ? (
                 <video
                   src={preview}
-                  className="mx-auto max-h-80 w-full object-contain"
+                  className="absolute inset-0 h-full w-full object-cover"
                   controls
                   playsInline
                   muted
@@ -330,7 +330,7 @@ export function NewStoryModal({
                 <img
                   src={preview}
                   alt="Story preview"
-                  className="mx-auto max-h-80 w-full object-contain"
+                  className="absolute inset-0 h-full w-full object-cover"
                 />
               )}
               <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/70 to-transparent px-3 pb-3 pt-10">
