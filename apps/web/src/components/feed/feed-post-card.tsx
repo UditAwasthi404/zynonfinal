@@ -262,11 +262,8 @@ export function FeedPostCard({
         post={post}
         slide={slide}
         className="z-moment-media"
-        onDoubleClick={() => {
-          setHeartBurst(true);
-          window.setTimeout(() => setHeartBurst(false), 700);
-          likeFromGesture(true);
-        }}
+        // One tap detector handles double-tap (no separate onDoubleClick,
+        // which fired a second like + burst on desktop double-clicks).
         onClick={onMediaDoubleIntent}
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/60 via-black/20 to-transparent" />
