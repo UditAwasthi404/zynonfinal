@@ -47,6 +47,8 @@ export function StoryViewer({
   const [actionBusy, setActionBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [holding, setHolding] = useState(false);
+  // Space / K toggles pause from the keyboard (like video players).
+  const [keyPaused, setKeyPaused] = useState(false);
   const [replyFocused, setReplyFocused] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -58,7 +60,11 @@ export function StoryViewer({
     : undefined;
   const isVideo = item?.mediaType === "VIDEO";
   const paused =
-    sheet !== null || holding || replyFocused || reply.trim().length > 0;
+    sheet !== null ||
+    holding ||
+    keyPaused ||
+    replyFocused ||
+    reply.trim().length > 0;
   const storyMusic = item?.stickers?.find(
     (s): s is Extract<StorySticker, { type: "music" }> => s.type === "music",
   );
@@ -121,6 +127,7 @@ export function StoryViewer({
   useEffect(() => {
     setReply("");
     setReplySent(false);
+    setKeyPaused(false);
   }, [item?.id]);
 
   useEffect(() => {
@@ -160,6 +167,10 @@ export function StoryViewer({
       if (replyFocused) return;
       if (e.key === "ArrowRight") goNext();
       if (e.key === "ArrowLeft") goPrev();
+      if (e.key === " " || e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setKeyPaused((p) => !p);
+      }
     };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -314,6 +325,11 @@ export function StoryViewer({
               <span className="shrink-0 text-xs text-white/70">
                 {storyAge(item.createdAt)}
               </span>
+              {keyPaused ? (
+                <span className="shrink-0 text-xs text-white/80" aria-live="polite">
+                  Paused
+                </span>
+              ) : null}
               {item.closeFriendsOnly ? (
                 <span
                   className="shrink-0 rounded-full bg-[#0b7a2e] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
