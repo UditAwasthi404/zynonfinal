@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +13,7 @@ import { api, ApiError } from "@/lib/api";
 import { colors, radius, space } from "@/lib/theme";
 import { Avatar, Button, Empty, Field, Loading } from "@/components/ui";
 import { useAuth } from "@/providers/auth-provider";
+import { toast } from "@/lib/toast";
 
 type LiveDetail = Awaited<ReturnType<typeof api.getLive>>;
 
@@ -38,10 +38,7 @@ export default function LiveRoomScreen() {
       .joinLive(id)
       .then(() => refresh())
       .catch((err) => {
-        Alert.alert(
-          "Could not join",
-          err instanceof ApiError ? err.message : "Live unavailable",
-        );
+        toast.error(err instanceof ApiError ? err.message : "This live isn’t available.");
         router.back();
       })
       .finally(() => setLoading(false));
@@ -60,10 +57,7 @@ export default function LiveRoomScreen() {
       setText("");
       await refresh();
     } catch (err) {
-      Alert.alert(
-        "Comment failed",
-        err instanceof ApiError ? err.message : "Try again",
-      );
+      toast.error(err instanceof ApiError ? err.message : "Comment failed. Try again.");
     } finally {
       setBusy(false);
     }
@@ -75,10 +69,7 @@ export default function LiveRoomScreen() {
       await api.endLive(id);
       router.replace("/live" as unknown as Href);
     } catch (err) {
-      Alert.alert(
-        "Could not end",
-        err instanceof ApiError ? err.message : "Try again",
-      );
+      toast.error(err instanceof ApiError ? err.message : "Couldn’t end the live. Try again.");
     }
   }
 

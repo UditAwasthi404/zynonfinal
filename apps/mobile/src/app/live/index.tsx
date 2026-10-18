@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -15,6 +14,7 @@ import { api, ApiError } from "@/lib/api";
 import { colors, radius, space } from "@/lib/theme";
 import { Avatar, Button, Empty, Field, Loading } from "@/components/ui";
 import { useAuth } from "@/providers/auth-provider";
+import { toast } from "@/lib/toast";
 
 type LiveRow = Awaited<ReturnType<typeof api.listLive>>[number];
 
@@ -54,10 +54,7 @@ export default function LiveLobbyScreen() {
       });
       router.push(`/live/${live.id}` as unknown as Href);
     } catch (err) {
-      Alert.alert(
-        "Could not go live",
-        err instanceof ApiError ? err.message : "Try again",
-      );
+      toast.error(err instanceof ApiError ? err.message : "Couldn’t go live. Try again.");
     } finally {
       setBusy(false);
     }
@@ -110,12 +107,9 @@ export default function LiveLobbyScreen() {
                 title: title.trim() || undefined,
                 startsAt: new Date(Date.now() + 3600_000).toISOString(),
               })
-              .then(() => Alert.alert("Scheduled", "Live starts in about an hour."))
+              .then(() => toast.success("Live scheduled for about an hour from now"))
               .catch((err) =>
-                Alert.alert(
-                  "Could not schedule",
-                  err instanceof ApiError ? err.message : "Try again",
-                ),
+                toast.error(err instanceof ApiError ? err.message : "Couldn’t schedule. Try again."),
               );
           }}
         />
