@@ -438,6 +438,37 @@ export function AppShell({
           wide ? "overflow-hidden" : "",
         ].join(" ")}
       >
+        {pathname === "/" ? (
+          <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-[var(--z-border)] bg-[color-mix(in_srgb,var(--z-bg)_88%,transparent)] px-4 backdrop-blur-md md:hidden">
+            <Link href="/" className="z-logo text-[22px]" aria-label="Zynon home">
+              Zynon
+            </Link>
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { key: "notifications", href: "/notifications", label: "Notifications", badge: notifUnread },
+                  { key: "messages", href: "/messages", label: "Messages", badge: msgUnread },
+                ] as const
+              ).map((it) => (
+                <Link
+                  key={it.key}
+                  href={it.href}
+                  aria-label={
+                    it.badge ? `${it.label} (${it.badge} unread)` : it.label
+                  }
+                  className="relative flex h-10 w-10 items-center justify-center text-[var(--z-text)]"
+                >
+                  <NavIcon name={it.key} />
+                  {it.badge ? (
+                    <span className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--z-like)] px-1 text-[10px] font-bold leading-none text-white">
+                      {it.badge > 99 ? "99+" : it.badge}
+                    </span>
+                  ) : null}
+                </Link>
+              ))}
+            </div>
+          </header>
+        ) : null}
         {children}
       </div>
 
