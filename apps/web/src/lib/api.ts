@@ -740,6 +740,13 @@ export const api = {
     );
   },
 
+  /** Posts this user is tagged in (profile Tagged tab). */
+  listTaggedPosts(username: string) {
+    return request<PostItem[]>(
+      `/profiles/${encodeURIComponent(username)}/tagged`,
+    );
+  },
+
   createPost(input: {
     imageUrl?: string;
     mediaUrls?: string[];

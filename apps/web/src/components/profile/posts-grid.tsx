@@ -13,11 +13,18 @@ export function PostsGrid({
   isOwnProfile,
   onDeleted,
   onPostUpdated,
+  emptyTitle = "No posts yet",
+  emptyText,
+  selectable = true,
 }: {
   posts: PostItem[];
   isOwnProfile: boolean;
   onDeleted: (postId: string) => void;
   onPostUpdated?: (post: PostItem) => void;
+  emptyTitle?: string;
+  emptyText?: string;
+  /** Bulk select/archive (only meaningful on your own Posts tab). */
+  selectable?: boolean;
 }) {
   void onPostUpdated;
   const [selectMode, setSelectMode] = useState(false);
@@ -43,11 +50,12 @@ export function PostsGrid({
             />
           </svg>
         </div>
-        <h3 className="z-page-title">No posts yet</h3>
+        <h3 className="z-page-title">{emptyTitle}</h3>
         <p className="z-page-sub mt-2 max-w-xs">
-          {isOwnProfile
-            ? "When you share, they show up here."
-            : "When they share, you’ll see it here."}
+          {emptyText ??
+            (isOwnProfile
+              ? "When you share, they show up here."
+              : "When they share, you’ll see it here.")}
         </p>
       </div>
     );
@@ -81,7 +89,7 @@ export function PostsGrid({
 
   return (
     <div>
-      {isOwnProfile ? (
+      {isOwnProfile && selectable ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
