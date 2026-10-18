@@ -13,6 +13,7 @@ import { useHomeFeed } from "@/hooks/use-home-feed";
 import { patchPostInFeeds } from "@/lib/feed-cache";
 import { AppShell } from "@/components/layout/app-shell";
 import { NewPostModal } from "@/components/profile/new-post-modal";
+import { NotesTray } from "@/components/notes/notes-tray";
 import { StoriesTray } from "@/components/stories/stories-tray";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -132,6 +133,7 @@ export function HomeFeed() {
         </div>
 
         <StoriesTray />
+        <NotesTray />
         <FollowSuggestions />
 
         {errMsg ? (

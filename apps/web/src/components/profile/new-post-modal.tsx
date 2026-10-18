@@ -44,6 +44,9 @@ export function NewPostModal({
   const [caption, setCaption] = useState("");
   const [altText, setAltText] = useState("");
   const [location, setLocation] = useState("");
+  const [asReel, setAsReel] = useState(false);
+  const [alsoOnFeed, setAlsoOnFeed] = useState(false);
+  const [audioTitle, setAudioTitle] = useState("");
   const [tagsInput, setTagsInput] = useState("");
   const [tagChips, setTagChips] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<
@@ -65,6 +68,9 @@ export function NewPostModal({
     setCaption("");
     setAltText("");
     setLocation("");
+    setAsReel(false);
+    setAlsoOnFeed(false);
+    setAudioTitle("");
     setTagsInput("");
     setTagChips([]);
     setTagSuggestions([]);
@@ -235,6 +241,9 @@ export function NewPostModal({
           altText,
           location: locationValue,
           taggedUsernames,
+          isReel: asReel,
+          alsoOnFeed: asReel ? alsoOnFeed : true,
+          audioTitle: asReel ? audioTitle.trim() || undefined : undefined,
         });
         setFiles([]);
         setPreviewUrl(null);
@@ -249,6 +258,9 @@ export function NewPostModal({
           altText,
           location: locationValue,
           taggedUsernames,
+          isReel: asReel,
+          alsoOnFeed: asReel ? alsoOnFeed : true,
+          audioTitle: asReel ? audioTitle.trim() || undefined : undefined,
         });
       }
       onQueued?.();
@@ -485,6 +497,39 @@ export function NewPostModal({
                   disabled={pending}
                 />
               </Field>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={asReel}
+                  disabled={pending}
+                  onChange={(e) => setAsReel(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--z-accent)]"
+                />
+                Share as Reel
+              </label>
+              {asReel ? (
+                <>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={alsoOnFeed}
+                      disabled={pending}
+                      onChange={(e) => setAlsoOnFeed(e.target.checked)}
+                      className="h-4 w-4 accent-[var(--z-accent)]"
+                    />
+                    Also post to Feed
+                  </label>
+                  <Field label="Audio title" hint="Optional original audio label">
+                    <Input
+                      value={audioTitle}
+                      onChange={(e) => setAudioTitle(e.target.value)}
+                      maxLength={200}
+                      placeholder="Original audio"
+                      disabled={pending}
+                    />
+                  </Field>
+                </>
+              ) : null}
               <Field label="Tag people" hint="Search and add chips">
                 {tagChips.length ? (
                   <div className="mb-2 flex flex-wrap gap-1.5">

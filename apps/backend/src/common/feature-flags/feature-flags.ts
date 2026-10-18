@@ -18,11 +18,11 @@ export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
 
 /** Defaults: ship safe surfaces on; experimental off. */
 const DEFAULTS: Record<FeatureFlagKey, boolean> = {
-  ranked_feed: false,
-  suggested_feed: false,
-  reels: false,
-  e2e_default: false,
-  story_highlights: false,
+  ranked_feed: true,
+  suggested_feed: true,
+  reels: true,
+  e2e_default: true,
+  story_highlights: true,
   carousel: true,
   public_roadmap: true,
 };

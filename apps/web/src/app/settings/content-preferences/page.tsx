@@ -5,6 +5,7 @@ import { ApiError, api } from "@/lib/api";
 import type { FeedMode, UserSettings } from "@/lib/types";
 import { SettingsPage, SettingsCard } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
+// ApiError used for panic mute + settings save errors
 
 const MODES: { id: FeedMode; label: string; hint: string }[] = [
   {
@@ -107,6 +108,43 @@ export default function ContentPreferencesPage() {
               className="h-4 w-4 accent-[var(--z-accent)]"
             />
           </label>
+
+          <div>
+            <p className="text-sm font-semibold">Reels focus limit</p>
+            <p className="mt-1 text-xs text-[var(--z-muted)]">
+              Hard stop after N watches per hour (0 = off)
+            </p>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              disabled={busy || !settings}
+              value={settings?.reelsFocusLimit ?? 0}
+              onChange={(e) =>
+                void save({
+                  reelsFocusLimit: Number(e.target.value) || 0,
+                })
+              }
+              className="mt-2 h-10 w-28 rounded-[var(--z-radius-sm)] border border-[var(--z-border)] px-3 text-sm"
+            />
+          </div>
+
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() =>
+              void api
+                .panicMute(24)
+                .then(() => setSaved(true))
+                .catch((err) =>
+                  setError(
+                    err instanceof ApiError ? err.message : "Panic mute failed",
+                  ),
+                )
+            }
+          >
+            Panic mute 24h
+          </Button>
 
           {error ? (
             <p className="text-sm text-[var(--z-danger)]">{error}</p>

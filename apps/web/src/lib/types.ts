@@ -83,6 +83,9 @@ export type UserSettings = {
   notifications: Record<string, boolean>;
   feedMode?: FeedMode;
   suggestedFeedEnabled?: boolean;
+  reelsFocusLimit?: number | null;
+  hideReadReceipts?: boolean;
+  panicMuteUntil?: string | null;
   updatedAt: string;
 };
 
@@ -168,6 +171,11 @@ export type PostItem = {
   fromFavorite?: boolean;
   /** Why this post appears in the ranked feed (Z4) */
   rankReason?: string | null;
+  isReel?: boolean;
+  audioTitle?: string | null;
+  audioUrl?: string | null;
+  remixOfId?: string | null;
+  distributionDial?: string | null;
 };
 
 export type PostDraft = {

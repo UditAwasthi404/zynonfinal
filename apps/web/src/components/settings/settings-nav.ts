@@ -130,6 +130,11 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
     description: "Favorites, muted accounts, and content preferences",
     items: [
       {
+        href: "/settings/insights",
+        title: "Insights",
+        description: "Reach and engagement for your content",
+      },
+      {
         href: "/settings/favorites",
         title: "Favorites",
         description: "People you want to see first",

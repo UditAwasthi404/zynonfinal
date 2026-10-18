@@ -451,6 +451,209 @@ export const api = {
     return request<FeedPage>(`/posts/explore${q ? `?${q}` : ""}`);
   },
 
+  getReelsForYou(opts?: { cursor?: string; limit?: number }) {
+    const params = new URLSearchParams();
+    if (opts?.cursor) params.set("cursor", opts.cursor);
+    if (opts?.limit) params.set("limit", String(opts.limit));
+    const q = params.toString();
+    return request<FeedPage>(`/reels/foryou${q ? `?${q}` : ""}`);
+  },
+
+  getReelsFollowing(opts?: { cursor?: string; limit?: number }) {
+    const params = new URLSearchParams();
+    if (opts?.cursor) params.set("cursor", opts.cursor);
+    if (opts?.limit) params.set("limit", String(opts.limit));
+    const q = params.toString();
+    return request<FeedPage>(`/reels/following${q ? `?${q}` : ""}`);
+  },
+
+  listUserReels(username: string) {
+    return request<PostItem[]>(
+      `/reels/user/${encodeURIComponent(username)}`,
+    );
+  },
+
+  createReel(input: {
+    imageUrl: string;
+    caption?: string;
+    audioTitle?: string;
+    alsoOnFeed?: boolean;
+  }) {
+    return request<PostItem>("/reels", { method: "POST", body: input });
+  },
+
+  recordReelWatch(id: string, durationMs?: number) {
+    return request<{ ok: true; focusStop: boolean }>(
+      `/reels/${encodeURIComponent(id)}/watch`,
+      { method: "POST", body: { durationMs } },
+    );
+  },
+
+  clearReelHistory() {
+    return request<{ cleared: number }>("/reels/history", {
+      method: "DELETE",
+    });
+  },
+
+  notesTray() {
+    return request<
+      {
+        id: string;
+        text: string;
+        expiresAt: string;
+        user: { id: string; username: string; avatarUrl: string | null };
+      }[]
+    >("/notes/tray");
+  },
+
+  createNote(text: string) {
+    return request<{ id: string; text: string }>("/notes", {
+      method: "POST",
+      body: { text },
+    });
+  },
+
+  deleteNote(id: string) {
+    return request<{ deleted: true }>(`/notes/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  listHiddenWords() {
+    return request<{ id: string; word: string }[]>("/settings/hidden-words");
+  },
+
+  addHiddenWord(word: string) {
+    return request<{ id: string; word: string }>("/settings/hidden-words", {
+      method: "POST",
+      body: { word },
+    });
+  },
+
+  removeHiddenWord(word: string) {
+    return request<{ deleted: true }>(
+      `/settings/hidden-words/${encodeURIComponent(word)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  panicMute(hours = 24) {
+    return request<{ panicMuteUntil: string }>("/settings/panic-mute", {
+      method: "POST",
+      body: { hours },
+    });
+  },
+
+  clearPanicMute() {
+    return request<{ cleared: true }>("/settings/panic-mute", {
+      method: "DELETE",
+    });
+  },
+
+  reportContent(input: {
+    targetType: "POST" | "COMMENT" | "STORY" | "USER" | "MESSAGE" | "REEL";
+    targetId: string;
+    reason:
+      | "SPAM"
+      | "HARASSMENT"
+      | "HATE"
+      | "NUDITY"
+      | "VIOLENCE"
+      | "IMPERSONATION"
+      | "OTHER";
+    details?: string;
+  }) {
+    return request<{ caseId: string; id: string }>("/reports", {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  getInsights(days?: number) {
+    const q = days ? `?days=${days}` : "";
+    return request<{
+      days: number;
+      postsPublished: number;
+      reelsPublished: number;
+      likes: number;
+      comments: number;
+      saves: number;
+      newFollowers: number;
+      profileVisitsApprox: number;
+      reachApprox: number;
+    }>(`/insights${q}`);
+  },
+
+  setProfessional(enabled: boolean) {
+    return request<{ isProfessional: boolean }>("/insights/professional", {
+      method: "POST",
+      body: { enabled },
+    });
+  },
+
+  exportPostPack(postId: string) {
+    return request<unknown>(
+      `/insights/export/${encodeURIComponent(postId)}`,
+    );
+  },
+
+  listLive() {
+    return request<
+      {
+        id: string;
+        title: string | null;
+        viewerCount: number;
+        host: { username: string; avatarUrl: string | null };
+      }[]
+    >("/live");
+  },
+
+  goLive(input?: { title?: string; isPrivate?: boolean }) {
+    return request<{ id: string }>("/live", {
+      method: "POST",
+      body: input ?? {},
+    });
+  },
+
+  endLive(id: string, recordingUrl?: string) {
+    return request<{ id: string }>(`/live/${encodeURIComponent(id)}/end`, {
+      method: "POST",
+      body: { recordingUrl },
+    });
+  },
+
+  listChannels() {
+    return request<
+      {
+        id: string;
+        name: string;
+        description: string | null;
+        membersCount: number;
+      }[]
+    >("/channels");
+  },
+
+  createChannel(name: string, description?: string) {
+    return request<{ id: string; name: string }>("/channels", {
+      method: "POST",
+      body: { name, description },
+    });
+  },
+
+  broadcastChannel(id: string, text: string) {
+    return request<{ id: string }>(
+      `/channels/${encodeURIComponent(id)}/broadcast`,
+      { method: "POST", body: { text } },
+    );
+  },
+
+  rankingExplain() {
+    return request<{
+      enabled: boolean;
+      items: { postId: string; reason: string | null; author?: string }[];
+    }>("/ranking/explain");
+  },
+
   listSavedPosts(opts?: { collectionId?: string | null }) {
     const params = new URLSearchParams();
     if (opts?.collectionId === null) params.set("collectionId", "all");
@@ -513,6 +716,13 @@ export const api = {
     altText?: string;
     location?: string;
     taggedUsernames?: string[];
+    isReel?: boolean;
+    alsoOnFeed?: boolean;
+    audioTitle?: string;
+    audioUrl?: string;
+    remixOfId?: string;
+    scheduledAt?: string;
+    distributionDial?: "REACH_NEW" | "NOTIFY_FOLLOWERS";
   }) {
     return request<PostItem>("/posts", {
       method: "POST",

@@ -143,6 +143,25 @@ export function PostMenu({
     }
   }
 
+  async function report() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.reportContent({
+        targetType: post.isReel ? "REEL" : "POST",
+        targetId: post.id,
+        reason: "OTHER",
+      });
+      setOpen(false);
+      window.alert(`Report filed. Case ${res.caseId}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not report");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function editCaption() {
     if (!isOwn || busy) return;
     const next = window.prompt("Edit caption", post.caption ?? "");
@@ -245,6 +264,11 @@ export function PostMenu({
               <SheetItem onClick={() => void copyLink()}>
                 {copied ? "Link copied" : "Copy link"}
               </SheetItem>
+              {!isOwn ? (
+                <SheetItem danger onClick={() => void report()} disabled={busy}>
+                  Report
+                </SheetItem>
+              ) : null}
               <SheetItem onClick={() => setOpen(false)}>Cancel</SheetItem>
               {error ? (
                 <p className="border-t border-[var(--z-border)] px-4 py-3 text-center text-xs text-[var(--z-danger)]">

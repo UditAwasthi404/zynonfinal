@@ -15,6 +15,7 @@ type NavKey =
   | "home"
   | "search"
   | "explore"
+  | "reels"
   | "notifications"
   | "messages"
   | "create"
@@ -59,6 +60,13 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
             d="m9.2 14.8 5.2-1.6 1.6-5.2-5.2 1.6L9.2 14.8z"
             fill={active ? "currentColor" : "none"}
           />
+        </svg>
+      );
+    case "reels":
+      return (
+        <svg {...common}>
+          <rect x="4" y="3.5" width="16" height="17" rx="3" />
+          <path strokeLinecap="round" d="M8 3.5v17M16 3.5v17M4 9h16M4 15h16" />
         </svg>
       );
     case "notifications":
@@ -207,6 +215,7 @@ export function AppShell({
     { key: "home", href: "/", label: "Home", exact: true },
     { key: "search", href: "/search", label: "Search" },
     { key: "explore", href: "/explore", label: "Explore" },
+    { key: "reels", href: "/reels", label: "Reels" },
     {
       key: "notifications",
       href: "/notifications",

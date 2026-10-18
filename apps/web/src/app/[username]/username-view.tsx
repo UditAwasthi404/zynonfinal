@@ -10,12 +10,16 @@ const RESERVED = new Set([
   "settings",
   "explore",
   "reels",
+  "live",
+  "channels",
   "messages",
   "notifications",
   "search",
   "stories",
   "p",
   "posts",
+  "insights",
+  "notes",
 ]);
 
 export function UsernameView({ username }: { username: string }) {

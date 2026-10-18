@@ -16,6 +16,7 @@ import {
   passesAudience,
   type AudienceOption as PrivacyAudience,
 } from '../common/privacy/privacy-policy';
+import { ModerationService } from '../moderation/moderation.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateCommentDto } from './dto/create-comment.dto';
@@ -59,6 +60,11 @@ type PostRow = {
   createdAt: Date;
   userId?: string;
   archivedAt?: Date | null;
+  isReel?: boolean;
+  audioTitle?: string | null;
+  audioUrl?: string | null;
+  remixOfId?: string | null;
+  distributionDial?: string | null;
   user: Author;
 };
 
@@ -86,6 +92,7 @@ export class PostsService {
     private readonly notifications: NotificationsService,
     private readonly cache: MemoryCacheService,
     private readonly library: PostsLibraryService,
+    private readonly moderation: ModerationService,
   ) {}
 
   async create(userId: string, dto: CreatePostDto) {
@@ -112,15 +119,40 @@ export class PostsService {
     const caption = dto.caption?.trim() || null;
     const altText = dto.altText?.trim() || null;
     const location = dto.location?.trim() || null;
+    const isReel = Boolean(dto.isReel);
+    const alsoOnFeed = dto.alsoOnFeed !== false;
+    let remixOfId: string | null = null;
+    if (dto.remixOfId) {
+      const src = await this.prisma.post.findUnique({
+        where: { id: dto.remixOfId },
+        select: { id: true },
+      });
+      if (!src) throw new BadRequestException('remixOfId not found');
+      remixOfId = src.id;
+    }
+    const scheduledAt = dto.scheduledAt ? new Date(dto.scheduledAt) : null;
+    if (scheduledAt && scheduledAt.getTime() < Date.now() - 60_000) {
+      throw new BadRequestException('scheduledAt must be in the future');
+    }
+    const dial =
+      dto.distributionDial === 'REACH_NEW' ? 'REACH_NEW' : 'NOTIFY_FOLLOWERS';
 
     const post = await this.prisma.post.create({
       data: {
         userId,
         imageUrl: coverUrl,
-        mediaType: coverType,
+        mediaType: isReel ? MediaKind.VIDEO : coverType,
         caption,
         altText,
         location,
+        isReel,
+        alsoOnFeed: isReel ? alsoOnFeed : true,
+        audioTitle: dto.audioTitle?.trim() || null,
+        audioUrl: dto.audioUrl?.trim() || null,
+        remixOfId,
+        scheduledAt,
+        publishedAt: scheduledAt ? null : new Date(),
+        distributionDial: dial,
         media: {
           create: urls.map((url, sortOrder) => ({
             url,
@@ -139,6 +171,10 @@ export class PostsService {
         createdAt: true,
         userId: true,
         archivedAt: true,
+        isReel: true,
+        audioTitle: true,
+        audioUrl: true,
+        remixOfId: true,
         user: { select: authorSelect },
       },
     });
@@ -322,6 +358,8 @@ export class PostsService {
       where: {
         userId: { in: authorIds },
         archivedAt: null,
+        scheduledAt: null,
+        OR: [{ isReel: false }, { alsoOnFeed: true }],
         user: { status: UserStatus.ACTIVE },
         ...(cursorPost
           ? {
@@ -347,6 +385,10 @@ export class PostsService {
         createdAt: true,
         userId: true,
         archivedAt: true,
+        isReel: true,
+        audioTitle: true,
+        remixOfId: true,
+        distributionDial: true,
         user: { select: authorSelect },
       },
     });
@@ -951,6 +993,16 @@ export class PostsService {
     await this.assertCanComment(viewerId, post.userId);
 
     const text = dto.text.trim();
+    if (await this.moderation.textBlockedFor(post.userId, text)) {
+      throw new BadRequestException('Comment blocked by author filters');
+    }
+    if (
+      (await this.moderation.isPanicMuted(post.userId)) &&
+      !(await this.moderation.isCloseFriendOf(post.userId, viewerId)) &&
+      post.userId !== viewerId
+    ) {
+      throw new ForbiddenException('Author has paused interactions');
+    }
     let parentId: string | null = null;
     let parentAuthorId: string | null = null;
 
@@ -1152,6 +1204,15 @@ export class PostsService {
     }
   }
 
+  /** Public wrapper for Reels / Insights modules */
+  enrichPostsPublic(
+    viewerId: string,
+    posts: PostRow[],
+    opts?: { favoriteIds?: Set<string> },
+  ) {
+    return this.enrichPosts(viewerId, posts, opts);
+  }
+
   private async enrichPosts(
     viewerId: string,
     posts: PostRow[],
@@ -1297,6 +1358,11 @@ export class PostsService {
         archived: Boolean(p.archivedAt),
         isOwn: p.user.id === viewerId,
         fromFavorite: favoriteIds.has(p.user.id),
+        isReel: Boolean(p.isReel),
+        audioTitle: p.audioTitle ?? null,
+        audioUrl: p.audioUrl ?? null,
+        remixOfId: p.remixOfId ?? null,
+        distributionDial: p.distributionDial ?? null,
       };
     });
   }

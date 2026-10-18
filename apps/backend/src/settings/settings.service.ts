@@ -71,6 +71,9 @@ export class SettingsService {
         (settings.notifications as Record<string, boolean> | null) ?? {},
       feedMode: settings.feedMode ?? 'FOLLOWING',
       suggestedFeedEnabled: settings.suggestedFeedEnabled ?? false,
+      reelsFocusLimit: settings.reelsFocusLimit ?? null,
+      hideReadReceipts: settings.hideReadReceipts ?? false,
+      panicMuteUntil: settings.panicMuteUntil ?? null,
       updatedAt: settings.updatedAt,
     };
   }
@@ -159,6 +162,19 @@ export class SettingsService {
     }
     if (dto.suggestedFeedEnabled !== undefined)
       settingsData.suggestedFeedEnabled = dto.suggestedFeedEnabled;
+    if (dto.reelsFocusLimit !== undefined) {
+      settingsData.reelsFocusLimit =
+        dto.reelsFocusLimit === null || dto.reelsFocusLimit === 0
+          ? null
+          : dto.reelsFocusLimit;
+    }
+    if (dto.hideReadReceipts !== undefined)
+      settingsData.hideReadReceipts = dto.hideReadReceipts;
+    if (dto.limitInteractions === true) {
+      settingsData.limitInteractionsUntil = new Date(
+        Date.now() + 24 * 3600_000,
+      );
+    }
 
     if (Object.keys(settingsData).length > 0) {
       await this.prisma.userSettings.update({

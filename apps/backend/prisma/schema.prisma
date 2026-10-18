@@ -134,6 +134,10 @@ model User {
   passwordHash String
   fullName     String?
   bio          String?
+  /// Multi link-in-bio entries [{ title, url }] (Z8)
+  bioLinks     Json       @default("[]")
+  /// Creator / professional label (Z8)
+  isProfessional Boolean  @default(false)
   avatarUrl    String?
   status       UserStatus @default(ACTIVE)
   emailVerifiedAt     DateTime?
@@ -204,6 +208,15 @@ model User {
   linkedDevices        LinkedDevice[]
   callsInitiated       CallSession[]   @relation("CallInitiator")
   encryptedBackup      EncryptedBackup?
+  notes                Note[]
+  hiddenWords          HiddenWord[]
+  reportsFiled         Report[]        @relation("ReportsFiled")
+  reportsAgainst       Report[]        @relation("ReportedUser")
+  channelsOwned        Channel[]       @relation("ChannelOwner")
+  channelMembers       ChannelMember[]
+  liveSessions         LiveSession[]
+  reelWatches          ReelWatch[]
+  notesMuted           NoteMute[]
 
   @@index([deletionScheduledAt])
   @@index([status, deletionScheduledAt])
@@ -244,6 +257,14 @@ model UserSettings {
   feedMode                   String         @default("FOLLOWING")
   /// Suggested / ranked mix opt-in (default off — above IG)
   suggestedFeedEnabled       Boolean        @default(false)
+  /// Panic mute: suppress non–Close Friends interactions until (Z7)
+  panicMuteUntil             DateTime?
+  /// Limit interactions auto-expire (Z7)
+  limitInteractionsUntil     DateTime?
+  /// Reels focus mode: stop after N watches (null = off) (Z5)
+  reelsFocusLimit            Int?
+  /// Hide read receipts in DMs (Z6)
+  hideReadReceipts           Boolean        @default(false)
   updatedAt                  DateTime       @updatedAt
 }
 
@@ -370,6 +391,20 @@ model Post {
   location   String?
   /// When set, post is archived (hidden from profile grid / feed for others)
   archivedAt DateTime?
+  /// Short-video / Reels surface (Z5)
+  isReel     Boolean     @default(false)
+  /// Dual-publish: also appear on main feed when isReel
+  alsoOnFeed Boolean     @default(true)
+  audioTitle String?
+  audioUrl   String?
+  remixOfId  String?
+  remixOf    Post?       @relation("RemixChain", fields: [remixOfId], references: [id], onDelete: SetNull)
+  remixes    Post[]      @relation("RemixChain")
+  /// Scheduled publish (Z8); null = live now
+  scheduledAt DateTime?
+  publishedAt DateTime?
+  /// REACH_NEW | NOTIFY_FOLLOWERS (Z8)
+  distributionDial String  @default("NOTIFY_FOLLOWERS")
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
   likes      Like[]
@@ -379,12 +414,17 @@ model Post {
   media      PostMedia[]
   hashtags   PostHashtag[]
   userTags   PostUserTag[]
+  reelWatches ReelWatch[]
+  reports    Report[]
 
   @@index([userId, createdAt])
   /// Matches profile/list ordering: author + createdAt desc + id tie-break
   @@index([userId, createdAt, id])
   @@index([archivedAt, createdAt])
   @@index([mediaType, createdAt])
+  @@index([isReel, createdAt])
+  @@index([scheduledAt])
+  @@index([remixOfId])
 }
 
 /// People tagged in a post (Z1). Visibility gated by tagged user’s allowTagsFrom.
@@ -529,6 +569,10 @@ model Conversation {
   disappearAfterSec Int?
   vanishMode   Boolean            @default(false)
   theme        String?
+  /// Group slow-mode seconds between sends (Z6)
+  slowModeSec  Int?
+  /// Group: only admins can send media (Z6)
+  mediaOnlyAdmins Boolean         @default(false)
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
   /// Per-member AES room-key wraps for group E2E: { [userId]: "iv.ct" }
@@ -585,6 +629,8 @@ model Message {
   editedAt       DateTime?
   expiresAt      DateTime?
   vanishMode     Boolean      @default(false)
+  /// Scheduled send — held until this time (Z6)
+  scheduledAt    DateTime?
   sharedPostId   String?
   sharedPost     Post?        @relation("SharedPost", fields: [sharedPostId], references: [id], onDelete: SetNull)
   sharedStoryId  String?
@@ -598,6 +644,7 @@ model Message {
   @@index([sharedStoryId])
   @@index([replyToId])
   @@index([expiresAt])
+  @@index([scheduledAt])
   @@unique([conversationId, clientId])
 }
 
@@ -865,4 +912,185 @@ model StoryLike {
   @@unique([storyId, userId])
   @@index([storyId])
   @@index([userId])
+}
+
+// ─── Z5 Reels watch history ─────────────────────────────────────────
+
+model ReelWatch {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  watchedAt DateTime @default(now())
+  durationMs Int?
+
+  @@index([userId, watchedAt])
+  @@index([postId])
+  @@index([userId, postId])
+}
+
+// ─── Z6 Notes ───────────────────────────────────────────────────────
+
+model Note {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model NoteMute {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mutedUserId String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, mutedUserId])
+  @@index([userId])
+}
+
+// ─── Z7 Safety ──────────────────────────────────────────────────────
+
+model HiddenWord {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word      String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, word])
+  @@index([userId])
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  HATE
+  NUDITY
+  VIOLENCE
+  IMPERSONATION
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  ACTIONED
+  DISMISSED
+}
+
+enum ReportTargetType {
+  POST
+  COMMENT
+  STORY
+  USER
+  MESSAGE
+  REEL
+}
+
+model Report {
+  id           String           @id @default(cuid())
+  reporterId   String
+  reporter     User             @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType   ReportTargetType
+  targetId     String
+  reportedUserId String?
+  reportedUser User?            @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
+  postId       String?
+  post         Post?            @relation(fields: [postId], references: [id], onDelete: SetNull)
+  reason       ReportReason
+  details      String?
+  status       ReportStatus     @default(OPEN)
+  caseId       String           @unique @default(cuid())
+  reviewerNote String?
+  resolvedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@index([reportedUserId])
+  @@index([targetType, targetId])
+}
+
+// ─── Z9 Live & Channels ─────────────────────────────────────────────
+
+model Channel {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation("ChannelOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  members     ChannelMember[]
+  messages    ChannelMessage[]
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
+model ChannelMember {
+  id        String   @id @default(cuid())
+  channelId String
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  muted     Boolean  @default(false)
+  joinedAt  DateTime @default(now())
+
+  @@unique([channelId, userId])
+  @@index([userId])
+}
+
+model ChannelMessage {
+  id        String   @id @default(cuid())
+  channelId String
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  senderId  String
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([channelId, createdAt])
+}
+
+enum LiveStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+}
+
+model LiveSession {
+  id          String     @id @default(cuid())
+  hostId      String
+  host        User       @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  title       String?
+  status      LiveStatus @default(LIVE)
+  /// Optional friends-only / private room
+  isPrivate   Boolean    @default(false)
+  viewerCount Int        @default(0)
+  recordingUrl String?
+  startedAt   DateTime   @default(now())
+  endedAt     DateTime?
+  comments    LiveComment[]
+
+  @@index([hostId, status])
+  @@index([status, startedAt])
+}
+
+model LiveComment {
+  id        String      @id @default(cuid())
+  liveId    String
+  live      LiveSession @relation(fields: [liveId], references: [id], onDelete: Cascade)
+  userId    String
+  text      String
+  createdAt DateTime    @default(now())
+
+  @@index([liveId, createdAt])
 }

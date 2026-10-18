@@ -2,10 +2,14 @@ import { AudienceOption } from '@prisma/client';
 import {
   IsBoolean,
   IsEnum,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
+  Max,
+  Min,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class UpdateSettingsDto {
   @IsOptional()
@@ -67,6 +71,17 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsBoolean()
   suggestedFeedEnabled?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  reelsFocusLimit?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  hideReadReceipts?: boolean;
 }
 
 export class UsernameBodyDto {

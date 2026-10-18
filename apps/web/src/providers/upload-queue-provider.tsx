@@ -23,6 +23,9 @@ export type UploadJob = {
   caption: string;
   altText?: string;
   location?: string;
+  isReel?: boolean;
+  alsoOnFeed?: boolean;
+  audioTitle?: string;
   taggedUsernames?: string[];
   mode: "file" | "url";
   file?: File;
@@ -45,6 +48,9 @@ type UploadQueueContextValue = {
     caption?: string;
     altText?: string;
     location?: string;
+    isReel?: boolean;
+    alsoOnFeed?: boolean;
+    audioTitle?: string;
     taggedUsernames?: string[];
     previewUrl: string;
   }) => string;
@@ -119,6 +125,9 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             taggedUsernames: next.taggedUsernames?.length
               ? next.taggedUsernames
               : undefined,
+            isReel: next.isReel,
+            alsoOnFeed: next.alsoOnFeed,
+            audioTitle: next.audioTitle,
           });
 
           void api.clearDraft().catch(() => undefined);
@@ -168,6 +177,9 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       caption?: string;
       altText?: string;
       location?: string;
+      isReel?: boolean;
+      alsoOnFeed?: boolean;
+      audioTitle?: string;
       taggedUsernames?: string[];
       previewUrl: string;
     }) => {
@@ -189,6 +201,9 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         caption: input.caption?.trim() ?? "",
         altText: input.altText?.trim() || undefined,
         location: input.location?.trim() || undefined,
+        isReel: input.isReel,
+        alsoOnFeed: input.alsoOnFeed,
+        audioTitle: input.audioTitle?.trim() || undefined,
         taggedUsernames: input.taggedUsernames,
         mode: files?.length || input.file ? "file" : "url",
         file: primary,

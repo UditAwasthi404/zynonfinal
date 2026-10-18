@@ -10,11 +10,18 @@ import { IdempotencyInterceptor } from './common/idempotency.interceptor';
 import { TimingInterceptor } from './common/timing.interceptor';
 import { ThrottleGuard } from './common/throttle';
 import { MailModule } from './mail/mail.module';
+import { ChannelsModule } from './channels/channels.module';
+import { InsightsModule } from './insights/insights.module';
+import { LiveModule } from './live/live.module';
 import { MessagesModule } from './messages/messages.module';
+import { ModerationModule } from './moderation/moderation.module';
+import { NotesModule } from './notes/notes.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PostsModule } from './posts/posts.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProfilesModule } from './profiles/profiles.module';
+import { RankingModule } from './ranking/ranking.module';
+import { ReelsModule } from './reels/reels.module';
 import { SettingsModule } from './settings/settings.module';
 import { ObjectStorageModule } from './storage/object-storage.module';
 import { StoriesModule } from './stories/stories.module';
@@ -32,10 +39,17 @@ import { UsersModule } from './users/users.module';
     MailModule,
     ObjectStorageModule,
     PrismaModule,
+    ModerationModule,
     UsersModule,
     AuthModule,
     ProfilesModule,
     PostsModule,
+    ReelsModule,
+    NotesModule,
+    InsightsModule,
+    LiveModule,
+    ChannelsModule,
+    RankingModule,
     SettingsModule,
     MessagesModule,
     NotificationsModule,

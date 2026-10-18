@@ -3,6 +3,8 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  IsDateString,
   IsEnum,
   IsOptional,
   IsString,
@@ -10,6 +12,7 @@ import {
   MaxLength,
   ValidateIf,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 // tagged usernames validated as plain strings (lowercase applied in service)
 
@@ -70,4 +73,36 @@ export class CreatePostDto {
   @IsString()
   @MaxLength(120)
   location?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  isReel?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  alsoOnFeed?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  audioTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  audioUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  remixOfId?: string;
+
+  @IsOptional()
+  @IsDateString()
+  scheduledAt?: string;
+
+  @IsOptional()
+  @IsString()
+  distributionDial?: 'REACH_NEW' | 'NOTIFY_FOLLOWERS';
 }
