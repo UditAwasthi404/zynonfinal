@@ -40,8 +40,8 @@ function buildFromInbox(
   suggestions: ProfileListUser[],
   inbox: InboxThread[],
 ): RecipientRow[] {
+  // Recent chats first (inbox order), then suggestions not already listed.
   const map = new Map<string, RecipientRow>();
-  for (const u of suggestions) map.set(`u:${u.username}`, rowFromUser(u));
   for (const t of inbox) {
     if (t.kind === "GROUP") {
       map.set(`c:${t.id}`, {
@@ -60,6 +60,10 @@ function buildFromInbox(
         avatarUrl: t.otherUser.avatarUrl,
       });
     }
+  }
+  for (const u of suggestions) {
+    const key = `u:${u.username}`;
+    if (!map.has(key)) map.set(key, rowFromUser(u));
   }
   return [...map.values()];
 }
@@ -233,7 +237,9 @@ export function RecipientPicker({
             <UserRowSkeleton count={6} />
           ) : list.length === 0 ? (
             <p className="px-3 py-10 text-center text-sm text-[var(--z-muted)]">
-              No matches. Try another name.
+              {query.trim()
+                ? "No matches. Try another name."
+                : "Search for someone to send this to."}
             </p>
           ) : (
             <ul className="space-y-0.5">
