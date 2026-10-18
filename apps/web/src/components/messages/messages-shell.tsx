@@ -31,6 +31,8 @@ import { MessagesUiProvider } from "@/components/messages/messages-context";
 import { NewGroupModal } from "@/components/messages/new-group-modal";
 import { NewMessageModal } from "@/components/messages/new-message-modal";
 import { Avatar } from "@/components/profile/avatar";
+import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyIcon } from "@/components/ui/empty-icon";
 import { useCall } from "@/providers/call-provider";
 
 function formatTime(iso: string) {
@@ -762,35 +764,38 @@ export function MessagesShell({
               {loading ? (
                 <InboxSkeleton />
               ) : filtered.length === 0 ? (
-                <div className="px-6 py-14 text-center">
-                  <p className="text-sm font-medium text-[var(--z-text)]">
-                    {query.trim()
+                <EmptyState
+                  icon={<EmptyIcon name={query.trim() ? "search" : "chat"} />}
+                  title={
+                    query.trim()
                       ? "No matches"
                       : tab === "inbox"
                         ? filter === "unread"
                           ? "You're all caught up"
                           : "No messages yet"
-                        : "No requests"}
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--z-muted)]">
-                    {query.trim()
+                        : "No requests"
+                  }
+                  description={
+                    query.trim()
                       ? "Try another name or preview text."
                       : tab === "inbox" && filter === "all"
                         ? "Send a private message to a friend or group."
                         : tab === "requests"
                           ? "Message requests from people you don’t follow show up here."
-                          : null}
-                  </p>
-                  {tab === "inbox" && filter === "all" && !query.trim() ? (
-                    <button
-                      type="button"
-                      onClick={() => openCompose()}
-                      className="mt-4 inline-flex h-9 items-center rounded-full bg-[var(--z-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--z-accent-hover)]"
-                    >
-                      Send message
-                    </button>
-                  ) : null}
-                </div>
+                          : undefined
+                  }
+                  action={
+                    tab === "inbox" && filter === "all" && !query.trim() ? (
+                      <button
+                        type="button"
+                        onClick={() => openCompose()}
+                        className="inline-flex h-9 items-center rounded-full bg-[var(--z-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--z-accent-hover)]"
+                      >
+                        Send message
+                      </button>
+                    ) : undefined
+                  }
+                />
               ) : (
                 <ul>
                   {filtered.map((t) => {
