@@ -8,6 +8,7 @@ import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { SettingsCard } from "./settings-page";
+import { UserRowSkeleton } from "@/components/ui/skeleton";
 
 type Mode =
   | "blocked"
@@ -141,9 +142,7 @@ export function UserListManager({ mode }: { mode: Mode }) {
       ) : null}
       <SettingsCard>
         {loading ? (
-          <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
-            Loading…
-          </p>
+          <UserRowSkeleton count={4} />
         ) : users.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
             {cfg.empty}

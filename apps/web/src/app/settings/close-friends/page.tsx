@@ -8,6 +8,7 @@ import { Avatar } from "@/components/profile/avatar";
 import { SettingsPage, SettingsCard } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { UserRowSkeleton } from "@/components/ui/skeleton";
 
 export default function CloseFriendsPage() {
   const [lists, setLists] = useState<CloseFriendList[]>([]);
@@ -179,9 +180,7 @@ export default function CloseFriendsPage() {
 
         <SettingsCard>
           {loading ? (
-            <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
-              Loading…
-            </p>
+            <UserRowSkeleton count={4} />
           ) : users.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-[var(--z-muted)]">
               People you add will appear here.

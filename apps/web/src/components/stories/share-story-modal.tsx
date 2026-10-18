@@ -8,6 +8,7 @@ import type { InboxThread, ProfileListUser } from "@/lib/types";
 import { Modal } from "@/components/profile/modal";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
+import { UserRowSkeleton } from "@/components/ui/skeleton";
 
 type PickRow =
   | { key: string; kind: "user"; username: string; label: string; avatarUrl: string | null }
@@ -140,9 +141,7 @@ export function ShareStoryModal({
     <Modal open={open} title="Send story" onClose={onClose} layer="story">
       <div className="space-y-3 p-4">
         {loading ? (
-          <p className="py-8 text-center text-sm text-[var(--z-muted)]">
-            Loading…
-          </p>
+          <UserRowSkeleton count={5} />
         ) : rows.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--z-muted)]">
             Follow people or start chats to share.
