@@ -196,6 +196,7 @@ export class PostsService {
         remixOfId: true,
         pinnedAt: true,
         isTrialReel: true,
+        followersOnly: true,
         user: { select: authorSelect },
       },
     });
@@ -380,14 +381,35 @@ export class PostsService {
     // Fetch a wider window then rank/filter for better Favorites/Suggested UX
     const fetchTake = Math.min(80, Math.max(limit * 3, limit + 1));
     const followingIds = following.map((f) => f.followingId);
+    const collabAuthorIds = authorIds.filter((id) => id !== viewerId);
     const rows = await this.prisma.post.findMany({
       where: {
-        userId: { in: authorIds },
         archivedAt: null,
         scheduledAt: null,
         OR: [{ isReel: false }, { alsoOnFeed: true }],
         // Trial Reels: hidden from existing followers (Wave 10)
         AND: [
+          {
+            OR: [
+              { userId: { in: authorIds } },
+              // Collab posts reach the co-author's followers too.
+              ...(collabAuthorIds.length
+                ? [
+                    {
+                      followersOnly: false,
+                      userId: { notIn: [...blockedIds] },
+                      user: { isPrivate: false },
+                      collabs: {
+                        some: {
+                          userId: { in: collabAuthorIds },
+                          status: 'ACCEPTED',
+                        },
+                      },
+                    },
+                  ]
+                : []),
+            ],
+          },
           {
             OR: [
               { isTrialReel: false },
@@ -792,10 +814,23 @@ export class PostsService {
 
     const rows = await this.prisma.post.findMany({
       where: {
-        userId: user.id,
         archivedAt: null,
-        ...(isOwn ? {} : { scheduledAt: null }),
-        ...(isOwn || follows ? {} : { followersOnly: false }),
+        OR: [
+          {
+            userId: user.id,
+            ...(isOwn ? {} : { scheduledAt: null }),
+            ...(isOwn || follows ? {} : { followersOnly: false }),
+          },
+          // Accepted collab posts show on the co-author's grid too. Only
+          // public-audience posts from public authors, so the host's own
+          // audience rules are never widened.
+          {
+            scheduledAt: null,
+            followersOnly: false,
+            user: { isPrivate: false, status: UserStatus.ACTIVE },
+            collabs: { some: { userId: user.id, status: 'ACCEPTED' } },
+          },
+        ],
       },
       orderBy: [{ pinnedAt: 'desc' }, { createdAt: 'desc' }],
       select: {
@@ -1563,6 +1598,7 @@ export class PostsService {
       settings,
       tagLinks,
       userTagRows,
+      collabRows,
     ] = await Promise.all([
       this.prisma.like.groupBy({
         by: ['postId'],
@@ -1600,6 +1636,14 @@ export class PostsService {
           user: { select: authorSelect },
         },
       }),
+      this.prisma.postCollab.findMany({
+        where: { postId: { in: postIds }, status: 'ACCEPTED' },
+        orderBy: { updatedAt: 'asc' },
+        select: {
+          postId: true,
+          user: { select: authorSelect },
+        },
+      }),
     ]);
 
     const likesMap = new Map(
@@ -1624,6 +1668,13 @@ export class PostsService {
       const list = peopleByPost.get(row.postId) ?? [];
       list.push(row.user);
       peopleByPost.set(row.postId, list);
+    }
+
+    const collabsByPost = new Map<string, Author[]>();
+    for (const row of collabRows) {
+      const list = collabsByPost.get(row.postId) ?? [];
+      list.push(row.user);
+      collabsByPost.set(row.postId, list);
     }
 
     const mediaRows = await this.prisma.postMedia.findMany({
@@ -1692,6 +1743,10 @@ export class PostsService {
         captionsUrl: p.captionsUrl ?? null,
         templateId: p.templateId ?? null,
         followersOnly: Boolean(p.followersOnly),
+        collaborators: collabsByPost.get(p.id) ?? [],
+        isCollaborator: (collabsByPost.get(p.id) ?? []).some(
+          (u) => u.id === viewerId,
+        ),
       };
     });
   }
@@ -1749,13 +1804,34 @@ export class PostsService {
       ),
     ].slice(0, 5);
     if (!names.length) return { invited: 0 };
+    const post = await this.prisma.post.findUnique({
+      where: { id: postId },
+      select: { userId: true },
+    });
+    if (!post) throw new NotFoundException('Post not found');
+    if (post.userId !== authorId) {
+      throw new ForbiddenException('Only the author can invite collaborators');
+    }
+    const blocks = await this.prisma.block.findMany({
+      where: { OR: [{ blockerId: authorId }, { blockedId: authorId }] },
+      select: { blockerId: true, blockedId: true },
+    });
+    const blockedIds = new Set(
+      blocks.map((b) => (b.blockerId === authorId ? b.blockedId : b.blockerId)),
+    );
     const users = await this.prisma.user.findMany({
       where: { username: { in: names }, status: UserStatus.ACTIVE },
       select: { id: true },
     });
     let invited = 0;
     for (const u of users) {
-      if (u.id === authorId) continue;
+      if (u.id === authorId || blockedIds.has(u.id)) continue;
+      const existing = await this.prisma.postCollab.findUnique({
+        where: { postId_userId: { postId, userId: u.id } },
+        select: { status: true },
+      });
+      // Don't downgrade an accepted collab back to pending.
+      if (existing?.status === 'ACCEPTED') continue;
       await this.prisma.postCollab.upsert({
         where: { postId_userId: { postId, userId: u.id } },
         create: { postId, userId: u.id, status: 'PENDING' },
@@ -1775,6 +1851,7 @@ export class PostsService {
       where: { postId_userId: { postId, userId } },
     });
     if (!row) throw new NotFoundException('Collab invite not found');
+    if (row.status === 'ACCEPTED' && accept) return row;
     const updated = await this.prisma.postCollab.update({
       where: { id: row.id },
       data: { status: accept ? 'ACCEPTED' : 'DECLINED' },
