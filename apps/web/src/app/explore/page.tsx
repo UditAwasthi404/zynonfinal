@@ -162,7 +162,7 @@ export default function ExplorePage() {
                 className={[
                   "shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
                   active
-                    ? "bg-[var(--z-like)] text-white shadow-[0_0_16px_rgba(255,79,115,0.35)]"
+                    ? "bg-[var(--z-like)] text-[var(--z-ink-fg)] shadow-[0_0_16px_rgba(255,79,115,0.35)]"
                     : "bg-[var(--z-surface)] text-[var(--z-muted)] hover:text-[var(--z-text)]",
                 ].join(" ")}
               >

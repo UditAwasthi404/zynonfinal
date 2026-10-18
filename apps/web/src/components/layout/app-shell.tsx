@@ -331,7 +331,7 @@ export function AppShell({
                   <span className="relative">
                     <NavIcon name={item.key} active={active} />
                     {item.badge && item.badge > 0 ? (
-                      <span className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[var(--z-like)] px-1 text-[9px] font-bold text-white">
+                      <span className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[var(--z-like)] px-1 text-[9px] font-bold text-[var(--z-ink-fg)]">
                         {formatBadge(item.badge)}
                       </span>
                     ) : null}
@@ -471,7 +471,7 @@ export function AppShell({
                 >
                   <NavIcon name={it.key} />
                   {it.badge ? (
-                    <span className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--z-like)] px-1 text-[10px] font-bold leading-none text-white">
+                    <span className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--z-like)] px-1 text-[10px] font-bold leading-none text-[var(--z-ink-fg)]">
                       {it.badge > 99 ? "99+" : it.badge}
                     </span>
                   ) : null}

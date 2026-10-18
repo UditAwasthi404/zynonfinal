@@ -316,7 +316,7 @@ export function StoryViewer({
               </span>
               {item.closeFriendsOnly ? (
                 <span
-                  className="shrink-0 rounded-full bg-[#1fbf4c] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
+                  className="shrink-0 rounded-full bg-[#0b7a2e] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
                   title="Only close friends can see this"
                 >
                   Close friends

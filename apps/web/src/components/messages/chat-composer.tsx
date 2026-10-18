@@ -591,7 +591,7 @@ export function ChatComposer({
             className={[
               "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors",
               recording
-                ? "bg-[var(--z-danger)] text-white"
+                ? "bg-[var(--z-danger)] text-[var(--z-ink-fg)]"
                 : "text-[var(--z-muted)] hover:bg-[var(--z-hover)]",
             ].join(" ")}
             aria-label={recording ? "Stop recording" : "Record voice"}
