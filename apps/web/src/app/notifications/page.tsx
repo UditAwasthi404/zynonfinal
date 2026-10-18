@@ -10,6 +10,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { NotificationRowSkeleton } from "@/components/ui/skeleton";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 
 function formatTime(iso: string) {
@@ -141,9 +142,7 @@ export default function NotificationsPage() {
         ) : null}
 
         {loading ? (
-          <p className="py-16 text-center text-sm text-[var(--z-muted)]">
-            Loading…
-          </p>
+          <NotificationRowSkeleton />
         ) : items.length === 0 ? (
           <EmptyState
             title="You’re all caught up"
