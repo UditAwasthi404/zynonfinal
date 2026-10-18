@@ -388,6 +388,14 @@ export type GifItem = {
   kind?: "gif" | "sticker";
 };
 
+/** Live tally for a story poll sticker. */
+export type StoryPollResult = {
+  stickerIndex: number;
+  counts: number[];
+  total: number;
+  myVote: number | null;
+};
+
 export type StorySticker =
   | { type: "text"; text: string; x?: number; y?: number }
   | { type: "music"; title: string; url?: string; x?: number; y?: number }

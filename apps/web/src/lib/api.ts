@@ -4,6 +4,7 @@ import { getDevicePayload } from "./device";
 import { syncRealtimeAuth } from "./socket";
 import { tokenStorage } from "./storage";
 import type {
+  StoryPollResult,
   AuthResponse,
   AuthTokens,
   ChatMessage,
@@ -1603,6 +1604,19 @@ export const api = {
     return request<StoryPeoplePage>(
       `/stories/${encodeURIComponent(id)}/viewers`,
     );
+  },
+
+  storyPoll(id: string, stickerIndex: number) {
+    return request<StoryPollResult>(
+      `/stories/${encodeURIComponent(id)}/poll?sticker=${stickerIndex}`,
+    );
+  },
+
+  voteStoryPoll(id: string, stickerIndex: number, option: number) {
+    return request<StoryPollResult>(`/stories/${encodeURIComponent(id)}/poll`, {
+      method: "POST",
+      body: { stickerIndex, option },
+    });
   },
 
   likeStory(id: string) {
