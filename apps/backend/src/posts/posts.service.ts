@@ -921,16 +921,35 @@ export class PostsService {
 
   async getById(viewerId: string, postId: string) {
     const post = await this.requireVisiblePost(viewerId, postId);
+    // Detail view needs the same fields the feed returns (music, reel flags,
+    // aspect ratio…); the visibility check only selects the minimum.
+    const extra = await this.prisma.post.findUnique({
+      where: { id: post.id },
+      select: {
+        location: true,
+        isReel: true,
+        audioTitle: true,
+        audioUrl: true,
+        remixOfId: true,
+        distributionDial: true,
+        pinnedAt: true,
+        isTrialReel: true,
+        captionsUrl: true,
+        templateId: true,
+      },
+    });
     const [enriched] = await this.enrichPosts(viewerId, [
       {
         id: post.id,
         imageUrl: post.imageUrl,
         mediaType: post.mediaType,
+        aspectRatio: post.aspectRatio,
         caption: post.caption,
         altText: post.altText,
         createdAt: post.createdAt,
         userId: post.userId,
         archivedAt: post.archivedAt,
+        ...(extra ?? {}),
         user: {
           id: post.user.id,
           username: post.user.username,
