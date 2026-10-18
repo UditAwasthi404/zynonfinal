@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { toast } from "@/components/ui/toaster";
 import { Toggle } from "@/components/settings/toggle";
+import { Input, Textarea } from "@/components/ui/field";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/auth-provider";
 import { useUploadQueue } from "@/providers/upload-queue-provider";
@@ -218,8 +219,7 @@ export default function NewPollPage() {
 
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold text-[var(--z-text)]">{t("Question")}</span>
-            <input
-              className="z-input w-full"
+            <Input
               maxLength={140}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
@@ -233,8 +233,8 @@ export default function NewPollPage() {
             <div className="space-y-2">
               {options.map((o, i) => (
                 <div key={i} className="flex gap-2">
-                  <input
-                    className="z-input min-w-0 flex-1"
+                  <Input
+                    className="min-w-0 flex-1"
                     maxLength={40}
                     value={o}
                     onChange={(e) => setOptions((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))}
@@ -284,7 +284,7 @@ export default function NewPollPage() {
 
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold text-[var(--z-text)]">{t("Caption (optional)")}</span>
-            <textarea className="z-input min-h-[72px] w-full" maxLength={2200} value={caption} onChange={(e) => setCaption(e.target.value)} />
+            <Textarea className="min-h-[72px]" maxLength={2200} value={caption} onChange={(e) => setCaption(e.target.value)} />
           </label>
 
           <div className="flex items-center justify-between gap-3 rounded-[14px] border border-[var(--z-border)] px-4 py-3">
