@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Dimensions,
+  FlatList,
   Pressable,
   StyleSheet,
   Text,
@@ -8,18 +8,15 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { FlashList } from "@shopify/flash-list";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
 import { getExpoAv } from "@/lib/safe-native";
 import type { PostItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { Avatar, Empty, Loading } from "@/components/ui";
-
-const { height: SCREEN_H } = Dimensions.get("window");
-const REEL_H = Math.max(520, SCREEN_H - 160);
 
 type Rail = "foryou" | "following";
 
@@ -76,11 +73,6 @@ function ReelSlide({
     },
   );
   useAttachedSong(post.audioUrl ? mediaUrl(post.audioUrl) : null, active);
-
-  useEffect(() => {
-    if (!active || !isVideo) return;
-    void api.recordReelWatch(post.id).catch(() => undefined);
-  }, [active, isVideo, post.id]);
 
   return (
     <View style={styles.slide}>
@@ -150,7 +142,19 @@ export default function ReelsScreen() {
   const [loading, setLoading] = useState(true);
   const [index, setIndex] = useState(0);
   const [focusStop, setFocusStop] = useState(false);
+  const [pageH, setPageH] = useState(0);
+  const insets = useSafeAreaInsets();
+  const [focused, setFocused] = useState(true);
   const loadingMore = useRef(false);
+
+  // Pause everything when the Reels tab loses focus (audit: audio kept
+  // playing after switching tabs).
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
 
   const load = useCallback(
     async (mode: Rail, reset: boolean) => {
@@ -189,11 +193,11 @@ export default function ReelsScreen() {
 
   useEffect(() => {
     const current = items[index];
-    if (!current || focusStop) return;
+    if (!current || focusStop || !focused) return;
     void api.recordReelWatch(current.id).then((r) => {
       if (r.focusStop) setFocusStop(true);
     });
-  }, [index, items, focusStop]);
+  }, [index, items, focusStop, focused]);
 
   if (loading && !items.length) return <Loading />;
 
@@ -221,8 +225,14 @@ export default function ReelsScreen() {
   }
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.rails}>
+    <View
+      style={styles.screen}
+      onLayout={(e) => setPageH(Math.round(e.nativeEvent.layout.height))}
+    >
+      <View
+        style={[styles.rails, { paddingTop: insets.top + 8 }]}
+        pointerEvents="box-none"
+      >
         {(
           [
             ["foryou", "For You"],
@@ -241,25 +251,36 @@ export default function ReelsScreen() {
           </Pressable>
         ))}
       </View>
-      <FlashList
-        data={items}
-        pagingEnabled
-        showsVerticalScrollIndicator={false}
-        keyExtractor={(item) => item.id}
-        onEndReached={() => {
-          if (cursor) void load(rail, false);
-        }}
-        onViewableItemsChanged={({ viewableItems }) => {
-          const first = viewableItems[0];
-          if (first?.index != null) setIndex(first.index);
-        }}
-        viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
-        renderItem={({ item, index: i }) => (
-          <View style={{ height: REEL_H }}>
-            <ReelSlide post={item} active={i === index} />
-          </View>
-        )}
-      />
+      {pageH > 0 ? (
+        <FlatList
+          data={items}
+          pagingEnabled
+          decelerationRate="fast"
+          disableIntervalMomentum
+          showsVerticalScrollIndicator={false}
+          keyExtractor={(item) => item.id}
+          // Every slide is exactly one measured screen, so paging always
+          // lands on a whole reel (the old SCREEN_H-160 guess drifted).
+          getItemLayout={(_, i) => ({ length: pageH, offset: pageH * i, index: i })}
+          windowSize={3}
+          initialNumToRender={2}
+          maxToRenderPerBatch={2}
+          removeClippedSubviews
+          onEndReachedThreshold={2}
+          onEndReached={() => {
+            if (cursor) void load(rail, false);
+          }}
+          onMomentumScrollEnd={(e) => {
+            const i = Math.round(e.nativeEvent.contentOffset.y / pageH);
+            if (i !== index) setIndex(i);
+          }}
+          renderItem={({ item, index: i }) => (
+            <View style={{ height: pageH }}>
+              <ReelSlide post={item} active={focused && i === index} />
+            </View>
+          )}
+        />
+      ) : null}
     </View>
   );
 }
@@ -267,14 +288,24 @@ export default function ReelsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#000" },
   rails: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 5,
     flexDirection: "row",
     justifyContent: "center",
     gap: 16,
-    paddingVertical: 10,
-    backgroundColor: "#000",
+    paddingBottom: 10,
   },
   railBtn: { paddingHorizontal: 8 },
-  railLabel: { color: "#ffffff88", fontWeight: "600", fontSize: 14 },
+  railLabel: {
+    color: "#ffffff99",
+    fontWeight: "700",
+    fontSize: 15,
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowRadius: 6,
+  },
   railLabelActive: { color: "#fff" },
   slide: {
     flex: 1,
