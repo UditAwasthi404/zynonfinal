@@ -25,8 +25,9 @@ import { onMobilePostUploaded } from "@/lib/upload-queue";
 import { useHomeFeed } from "@/hooks/use-home-feed";
 import { NotesTray } from "@/components/notes-tray";
 import { PostCard } from "@/components/post-card";
+import { FeedSkeleton } from "@/components/skeleton";
 import { UploadBanner } from "@/components/upload-banner";
-import { Avatar, Empty, Loading } from "@/components/ui";
+import { Avatar, Empty } from "@/components/ui";
 
 const FEED_MODES: { id: FeedMode; label: string }[] = [
   { id: "FOLLOWING", label: "Following" },
@@ -238,7 +239,7 @@ export default function HomeScreen() {
       <UploadBanner />
 
       {isLoading ? (
-        <Loading />
+        <FeedSkeleton />
       ) : (
         <FlashList
           data={items}
