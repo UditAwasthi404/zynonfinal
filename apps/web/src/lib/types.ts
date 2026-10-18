@@ -194,6 +194,31 @@ export type ChannelDetail = ChannelCard & {
   messages: ChannelBroadcast[];
 };
 
+export type Community = {
+  id: string;
+  slug: string;
+  name: string;
+  city: string | null;
+  description: string | null;
+  kind: string;
+  membersCount: number;
+  postsCount: number;
+  joined: boolean;
+  role: string | null;
+  recentMembers?: PostAuthor[];
+};
+
+export type CommunityPost = {
+  id: string;
+  text: string;
+  imageUrl: string | null;
+  createdAt: string;
+  author: PostAuthor;
+  likesCount: number;
+  likedByViewer: boolean;
+  canDelete: boolean;
+};
+
 export type CollabInvite = {
   id: string;
   postId: string;

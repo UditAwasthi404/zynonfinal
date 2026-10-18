@@ -19,6 +19,7 @@ import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
 import { HighlightsRow } from "@/components/stories/highlights-row";
 import { ProfileChannels } from "@/components/channels/profile-channels";
+import { CampusBadges } from "@/components/channels/campus-badges";
 import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
 import { PostsGrid } from "./posts-grid";
 import { compactCount } from "@/lib/format";
@@ -413,6 +414,7 @@ export function ProfileView({ username }: { username: string }) {
                     {profile.bio}
                   </p>
                 ) : null}
+                <CampusBadges username={profile.username} />
               </div>
 
               {profile.profileMusicVideoId && profile.profileMusicTitle ? (

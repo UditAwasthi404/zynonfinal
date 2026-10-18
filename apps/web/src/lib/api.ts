@@ -24,6 +24,8 @@ import type {
   NotificationsPage,
   PostDraft,
   PostItem,
+  Community,
+  CommunityPost,
   ChannelSummary,
   ChannelCard,
   ChannelDetail,
@@ -663,6 +665,79 @@ export const api = {
 
   listChannels() {
     return request<ChannelSummary[]>("/channels");
+  },
+
+  searchCommunities(q?: string) {
+    const params = new URLSearchParams();
+    if (q?.trim()) params.set("q", q.trim());
+    const qs = params.toString();
+    return request<Community[]>(`/communities${qs ? `?${qs}` : ""}`);
+  },
+
+  myCommunities() {
+    return request<Community[]>("/communities/mine");
+  },
+
+  communitiesOfUser(username: string) {
+    return request<{ slug: string; name: string }[]>(
+      `/communities/user/${encodeURIComponent(username)}`,
+    );
+  },
+
+  createCommunity(input: { name: string; city?: string; description?: string }) {
+    return request<Community>("/communities", { method: "POST", body: input });
+  },
+
+  community(slug: string) {
+    return request<Community>(`/communities/${encodeURIComponent(slug)}`);
+  },
+
+  joinCommunity(slug: string) {
+    return request<Community>(`/communities/${encodeURIComponent(slug)}/join`, {
+      method: "POST",
+    });
+  },
+
+  leaveCommunity(slug: string) {
+    return request<Community>(`/communities/${encodeURIComponent(slug)}/leave`, {
+      method: "POST",
+    });
+  },
+
+  communityPosts(slug: string, cursor?: string) {
+    const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    return request<{ items: CommunityPost[]; nextCursor: string | null }>(
+      `/communities/${encodeURIComponent(slug)}/posts${q}`,
+    );
+  },
+
+  async createCommunityPost(slug: string, input: { text: string; file?: File | null }) {
+    let imageUrl: string | undefined;
+    if (input.file) {
+      const sign = await signCloudinaryUpload("posts");
+      if (sign.provider !== "cloudinary") {
+        throw new ApiError("Photo upload isn't available right now", 503);
+      }
+      imageUrl = (await uploadToCloudinary(input.file, sign)).url;
+    }
+    return request<CommunityPost>(
+      `/communities/${encodeURIComponent(slug)}/posts`,
+      { method: "POST", body: { text: input.text, imageUrl } },
+    );
+  },
+
+  deleteCommunityPost(postId: string) {
+    return request<{ deleted: true }>(
+      `/communities/posts/${encodeURIComponent(postId)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  likeCommunityPost(postId: string, on: boolean) {
+    return request<{ liked: boolean; likesCount: number }>(
+      `/communities/posts/${encodeURIComponent(postId)}/like`,
+      { method: on ? "POST" : "DELETE" },
+    );
   },
 
   channelsByUser(username: string) {
