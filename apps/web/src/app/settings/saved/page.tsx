@@ -7,6 +7,7 @@ import { FeedPostCard } from "@/components/feed/feed-post-card";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 type Filter = "all" | "uncategorized" | string;
 
@@ -152,7 +153,7 @@ export default function SavedSettingsPage() {
 
       {error ? <p className="mb-3 text-sm text-[var(--z-danger)]">{error}</p> : null}
       {loading ? (
-        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
+        <SettingsRowSkeleton />
       ) : posts.length === 0 ? (
         <p className="rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-10 text-center text-sm text-[var(--z-muted)]">
           No saved posts in this view.

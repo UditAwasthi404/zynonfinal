@@ -7,6 +7,7 @@ import {
 } from "@/components/settings/settings-page";
 import { Toggle } from "@/components/settings/toggle";
 import { useSettings } from "@/hooks/use-settings";
+import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 const KEYS: { key: string; title: string; description: string }[] = [
   {
@@ -37,7 +38,7 @@ export default function NotificationsSettingsPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Notifications">
-        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
+        <SettingsRowSkeleton />
       </SettingsPage>
     );
   }

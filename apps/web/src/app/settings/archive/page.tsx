@@ -6,6 +6,7 @@ import type { PostItem } from "@/lib/types";
 import { FeedPostCard } from "@/components/feed/feed-post-card";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
+import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 export default function ArchiveSettingsPage() {
   const [posts, setPosts] = useState<PostItem[]>([]);
@@ -51,7 +52,7 @@ export default function ArchiveSettingsPage() {
     >
       {error ? <p className="mb-3 text-sm text-[var(--z-danger)]">{error}</p> : null}
       {loading ? (
-        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
+        <SettingsRowSkeleton />
       ) : posts.length === 0 ? (
         <p className="rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-10 text-center text-sm text-[var(--z-muted)]">
           No archived posts. Archive from your profile post menu.

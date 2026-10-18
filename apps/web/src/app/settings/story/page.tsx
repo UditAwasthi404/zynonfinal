@@ -8,6 +8,7 @@ import {
 import { AudienceSelect } from "@/components/settings/audience-select";
 import { Toggle } from "@/components/settings/toggle";
 import { useSettings } from "@/hooks/use-settings";
+import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 export default function StorySettingsPage() {
   const { settings, loading, error, saving, update } = useSettings();
@@ -15,7 +16,7 @@ export default function StorySettingsPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Story">
-        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
+        <SettingsRowSkeleton />
       </SettingsPage>
     );
   }

@@ -5,6 +5,7 @@ import { ApiError, api } from "@/lib/api";
 import type { FeedMode, UserSettings } from "@/lib/types";
 import { SettingsPage, SettingsCard } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
+import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 // ApiError used for panic mute + settings save errors
 
 const MODES: { id: FeedMode; label: string; hint: string }[] = [
@@ -153,7 +154,7 @@ export default function ContentPreferencesPage() {
             <p className="text-sm text-[var(--z-accent)]">Saved</p>
           ) : null}
           {!settings ? (
-            <p className="text-sm text-[var(--z-muted)]">Loading…</p>
+            <SettingsRowSkeleton />
           ) : (
             <Button
               variant="secondary"

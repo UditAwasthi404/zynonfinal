@@ -152,3 +152,20 @@ export function NotificationRowSkeleton({ count = 8 }: { count?: number }) {
     </div>
   );
 }
+
+/** Settings page rows: label + description on the left, a toggle on the right. */
+export function SettingsRowSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <div className="space-y-1" aria-busy="true" aria-label="Loading settings">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="flex items-center justify-between gap-4 py-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-2/5" />
+            <Skeleton className="h-2.5 w-3/4" />
+          </div>
+          <Skeleton className="h-6 w-11 shrink-0 !rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}

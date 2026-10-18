@@ -7,6 +7,7 @@ import {
 } from "@/components/settings/settings-page";
 import { Toggle } from "@/components/settings/toggle";
 import { useSettings } from "@/hooks/use-settings";
+import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 export default function LikeShareCountsPage() {
   const { settings, loading, error, saving, update } = useSettings();
@@ -14,7 +15,7 @@ export default function LikeShareCountsPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Like and share counts">
-        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
+        <SettingsRowSkeleton />
       </SettingsPage>
     );
   }

@@ -7,6 +7,7 @@ import {
 } from "@/components/settings/settings-page";
 import { AudienceSelect } from "@/components/settings/audience-select";
 import { useSettings } from "@/hooks/use-settings";
+import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 export default function CommentsSettingsPage() {
   const { settings, loading, error, saving, update } = useSettings();
@@ -14,7 +15,7 @@ export default function CommentsSettingsPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Comments">
-        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
+        <SettingsRowSkeleton />
       </SettingsPage>
     );
   }

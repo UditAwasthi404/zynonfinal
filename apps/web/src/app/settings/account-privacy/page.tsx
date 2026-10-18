@@ -10,6 +10,7 @@ import {
 import { Toggle } from "@/components/settings/toggle";
 import { Button } from "@/components/ui/button";
 import { useSettings } from "@/hooks/use-settings";
+import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 export default function AccountPrivacyPage() {
   const { settings, loading, error, saving, update } = useSettings();
@@ -19,7 +20,7 @@ export default function AccountPrivacyPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Account privacy">
-        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
+        <SettingsRowSkeleton />
       </SettingsPage>
     );
   }

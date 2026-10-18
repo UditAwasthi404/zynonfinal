@@ -8,6 +8,7 @@ import {
 } from "@/components/settings/settings-page";
 import { AudienceSelect } from "@/components/settings/audience-select";
 import { useSettings } from "@/hooks/use-settings";
+import { SettingsRowSkeleton } from "@/components/ui/skeleton";
 
 export default function MessagesStoryRepliesPage() {
   const { settings, loading, error, saving, update } = useSettings();
@@ -15,7 +16,7 @@ export default function MessagesStoryRepliesPage() {
   if (loading || !settings) {
     return (
       <SettingsPage title="Messages and story replies">
-        <p className="text-sm text-[var(--z-muted)]">Loading…</p>
+        <SettingsRowSkeleton />
       </SettingsPage>
     );
   }
