@@ -54,7 +54,8 @@ export default function SearchPage() {
   const [tab, setTab] = useState<Tab>("top");
   const [people, setPeople] = useState<ProfileListUser[]>([]);
   const [tagPosts, setTagPosts] = useState<PostItem[]>([]);
-  const [tagName, setTagName] = useState<string | null>(null);
+  const [tags, setTags] = useState<{ name: string; postCount: number }[]>([]);
+  const [captionPosts, setCaptionPosts] = useState<PostItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -80,7 +81,8 @@ export default function SearchPage() {
     if (term.length < 1) {
       setPeople([]);
       setTagPosts([]);
-      setTagName(null);
+      setTags([]);
+      setCaptionPosts([]);
       setError(null);
       setLoading(false);
       return;
@@ -111,17 +113,26 @@ export default function SearchPage() {
         tagQuery.length >= 1
           ? api
               .postsByTag(tagQuery, { limit: 24 })
-              .then((r) => {
-                setTagName(r.name);
-                setTagPosts(r.items);
-              })
-              .catch(() => {
-                setTagName(tagQuery);
-                setTagPosts([]);
-              })
+              .then((r) => setTagPosts(r.items))
+              .catch(() => setTagPosts([]))
           : Promise.resolve();
 
-      void Promise.all([peopleReq, tagReq]).finally(() => setLoading(false));
+      const tagsReq = api
+        .searchTags(tagQuery)
+        .then(setTags)
+        .catch(() => setTags([]));
+
+      const captionReq =
+        term.length >= 2 && !term.startsWith("#")
+          ? api
+              .searchPosts(term)
+              .then(setCaptionPosts)
+              .catch(() => setCaptionPosts([]))
+          : Promise.resolve(setCaptionPosts([]));
+
+      void Promise.all([peopleReq, tagReq, tagsReq, captionReq]).finally(() =>
+        setLoading(false),
+      );
     }, 200);
 
     return () => window.clearTimeout(t);
@@ -129,16 +140,23 @@ export default function SearchPage() {
 
   const showPeople = tab === "top" || tab === "accounts";
   const showTags = tab === "top" || tab === "tags";
-  const showPosts = tab === "top" || tab === "posts" || tab === "tags";
+  const showPosts = tab === "top" || tab === "posts";
 
-  const empty = useMemo(
-    () =>
-      !loading &&
-      term.length > 0 &&
-      people.length === 0 &&
-      tagPosts.length === 0,
-    [loading, term, people.length, tagPosts.length],
-  );
+  // Exact-tag posts first, then caption matches, without duplicates.
+  const posts = useMemo(() => {
+    const seen = new Set<string>();
+    return [...tagPosts, ...captionPosts].filter((p) =>
+      seen.has(p.id) ? false : (seen.add(p.id), true),
+    );
+  }, [tagPosts, captionPosts]);
+
+  const empty = useMemo(() => {
+    if (loading || term.length === 0) return false;
+    if (tab === "accounts") return people.length === 0;
+    if (tab === "tags") return tags.length === 0;
+    if (tab === "posts") return posts.length === 0;
+    return people.length === 0 && tags.length === 0 && posts.length === 0;
+  }, [loading, term, tab, people.length, tags.length, posts.length]);
 
   if (authLoading || !user) {
     return (
@@ -184,7 +202,7 @@ export default function SearchPage() {
             {(
               [
                 ["top", "Top"],
-                ["accounts", "Accounts"],
+                ["accounts", "People"],
                 ["tags", "Tags"],
                 ["posts", "Posts"],
               ] as const
@@ -325,7 +343,7 @@ export default function SearchPage() {
               </Button>
             </div>
           </div>
-        ) : loading && people.length === 0 && tagPosts.length === 0 ? (
+        ) : loading && people.length === 0 && posts.length === 0 && tags.length === 0 ? (
           tab === "posts" || tab === "tags" ? (
             <GridSkeleton />
           ) : (
@@ -344,22 +362,38 @@ export default function SearchPage() {
           />
         ) : (
           <div className="space-y-8">
-            {showTags && tagName ? (
+            {showTags && tags.length > 0 ? (
               <section>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold">#{tagName}</p>
-                    <p className="text-[12px] text-[var(--z-muted)]">
-                      {tagPosts.length} post{tagPosts.length === 1 ? "" : "s"} loaded
-                    </p>
-                  </div>
-                  <Link
-                    href={`/tag/${encodeURIComponent(tagName)}`}
-                    className="text-sm font-semibold text-[var(--z-accent)]"
-                  >
-                    View tag
-                  </Link>
-                </div>
+                {tab === "top" ? (
+                  <p className="mb-2 text-sm font-semibold">Tags</p>
+                ) : null}
+                <ul className="divide-y divide-[var(--z-border)] rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)]">
+                  {(tab === "top" ? tags.slice(0, 3) : tags).map((t) => (
+                    <li key={t.name}>
+                      <Link
+                        href={`/tag/${encodeURIComponent(t.name)}`}
+                        onClick={() => pushRecent(`#${t.name}`)}
+                        className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-[var(--z-hover)]"
+                      >
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--z-border)] text-lg font-semibold"
+                          aria-hidden
+                        >
+                          #
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold">
+                            #{t.name}
+                          </span>
+                          <span className="block text-[12px] text-[var(--z-muted)]">
+                            {t.postCount.toLocaleString()} post
+                            {t.postCount === 1 ? "" : "s"}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </section>
             ) : null}
 
@@ -427,13 +461,13 @@ export default function SearchPage() {
               </section>
             ) : null}
 
-            {showPosts && tagPosts.length > 0 ? (
+            {showPosts && posts.length > 0 ? (
               <section>
                 {tab === "top" ? (
                   <p className="mb-2 text-sm font-semibold">Posts</p>
                 ) : null}
                 <div className="grid grid-cols-3 gap-1 sm:gap-2">
-                  {tagPosts.map((post) => (
+                  {posts.map((post) => (
                     <Link
                       key={post.id}
                       href={postPath(post.id)}

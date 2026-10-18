@@ -740,6 +740,18 @@ export const api = {
     );
   },
 
+  /** Hashtags starting with `q`, busiest first (Search → Tags). */
+  searchTags(q: string) {
+    return request<{ name: string; postCount: number }[]>(
+      `/search/tags?q=${encodeURIComponent(q)}`,
+    );
+  },
+
+  /** Caption search (Search → Posts). */
+  searchPosts(q: string) {
+    return request<PostItem[]>(`/search/posts?q=${encodeURIComponent(q)}`);
+  },
+
   /** Posts this user is tagged in (profile Tagged tab). */
   listTaggedPosts(username: string) {
     return request<PostItem[]>(
