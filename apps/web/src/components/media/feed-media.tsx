@@ -8,6 +8,7 @@ import { useAutoMusic } from "@/hooks/use-auto-music";
 import { MusicChip } from "@/components/music/music-chip";
 import { MediaBox } from "./media-box";
 import { MediaFrame } from "./media-frame";
+import { getPref } from "@/lib/prefs";
 
 export function postSlides(post: Pick<PostItem, "media" | "imageUrl" | "mediaType">): PostMediaItem[] {
   return post.media?.length
@@ -46,6 +47,7 @@ export function FeedMedia({
   const slides = postSlides(post);
   const active = slides[Math.min(slide, slides.length - 1)] ?? slides[0]!;
   const inView = useInView(boxRef, 0.6);
+  const autoplayOn = getPref("autoplay");
   const hasSong = music && Boolean(post.audioUrl);
   const song = useAutoMusic(`post:${post.id}`, hasSong ? post.audioUrl : null, inView);
   const isVideo = active.mediaType === "VIDEO";
@@ -69,11 +71,11 @@ export function FeedMedia({
         mediaType={active.mediaType}
         alt={post.altText ?? post.caption ?? "Post"}
         mode="feed"
-        autoPlay={isVideo}
-        active={isVideo ? inView : undefined}
+        autoPlay={isVideo && autoplayOn}
+        active={isVideo && autoplayOn ? inView : undefined}
         muted
         loop
-        controls={false}
+        controls={isVideo && !autoplayOn}
         volume={post.audioUrl ? 0.25 : 1}
         className="transition-transform duration-700 group-hover:scale-[1.02]"
       />

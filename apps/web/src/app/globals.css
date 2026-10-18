@@ -130,6 +130,27 @@ html[data-theme="dark"] {
   }
 }
 
+html.z-reduce-motion *,
+html.z-reduce-motion *::before,
+html.z-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html.z-large-text {
+  font-size: 112.5%;
+}
+html.z-large-text body {
+  font-size: 1.0625rem;
+}
+
+html.z-high-contrast {
+  --z-muted: var(--z-text);
+  --z-border: color-mix(in srgb, var(--z-text) 45%, transparent);
+}
+
 body {
   background: var(--z-bg);
   color: var(--z-text);

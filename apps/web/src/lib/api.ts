@@ -990,6 +990,20 @@ export const api = {
     });
   },
 
+  myActivity(type: "likes" | "comments", cursor?: string | null) {
+    const q = new URLSearchParams({ type });
+    if (cursor) q.set("cursor", cursor);
+    return request<MyActivityPage>(`/users/me/activity?${q}`);
+  },
+
+  accountStatus() {
+    return request<AccountStatus>("/users/me/account-status");
+  },
+
+  exportMyData() {
+    return request<Record<string, unknown>>("/users/me/export");
+  },
+
   getDraft() {
     return request<PostDraft | null>("/posts/draft");
   },
@@ -1978,3 +1992,42 @@ async function requestMultipart<T>(
   if (!res.ok) throw await parseError(res);
   return (await res.json()) as T;
 }
+
+export type ActivityPostThumb = {
+  id: string;
+  imageUrl: string;
+  mediaType: "IMAGE" | "VIDEO";
+  isReel: boolean;
+  caption: string | null;
+  user: { username: string; avatarUrl: string | null };
+};
+
+export type MyActivityPage = {
+  counts: { likes: number; comments: number; posts: number; following: number };
+  items: {
+    id: string;
+    kind: "like" | "comment";
+    text: string | null;
+    createdAt: string;
+    post: ActivityPostThumb;
+  }[];
+  nextCursor: string | null;
+};
+
+export type AccountStatus = {
+  status: "ACTIVE" | "DISABLED" | "SUSPENDED" | "DELETED" | string;
+  standing: "good" | "warned" | "at_risk" | "suspended";
+  memberSince: string | null;
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
+  verified: boolean;
+  deletionScheduledAt: string | null;
+  violations: {
+    caseId: string;
+    targetType: string;
+    reason: string;
+    resolvedAt: string | null;
+    createdAt: string;
+  }[];
+  pendingReviews: number;
+};

@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/providers/theme-provider";
 import { UploadQueueProvider } from "@/providers/upload-queue-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { UsageTracker } from "@/components/wellbeing/usage-tracker";
+import { prefsBootScript } from "@/lib/prefs";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -58,7 +59,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript + prefsBootScript }} />
       </head>
       <body className="z-atmosphere min-h-full antialiased">
         <ThemeProvider>

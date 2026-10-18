@@ -54,6 +54,7 @@ export function NewPostModal({
   defaultAsReel = false,
   presetAudio = null,
   remixOfId,
+  autoResumeDraft = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -63,6 +64,8 @@ export function NewPostModal({
   presetAudio?: { audioTitle: string; audioUrl: string | null } | null;
   /** Reel being remixed (credited as the original). */
   remixOfId?: string;
+  /** Opened from /drafts: restore the saved draft without asking. */
+  autoResumeDraft?: boolean;
 }) {
   const { user } = useAuth();
   const t = useT();
@@ -176,6 +179,18 @@ export function NewPostModal({
           (draft.altText && draft.altText.length) ||
           draft.mediaUrls.length;
         if (!has) return;
+        if (autoResumeDraft) {
+          setCaption(draft.caption ?? "");
+          setAltText(draft.altText ?? "");
+          if (draft.mediaUrls[0]) {
+            setMode("url");
+            setImageUrl(draft.mediaUrls[0]);
+            setPreviewUrl(draft.mediaUrls[0]);
+            setStep(2);
+          }
+          setDraftBanner(t("Draft restored — edits autosave."));
+          return;
+        }
         setDraftPrompt({
           caption: draft.caption,
           altText: draft.altText,
@@ -183,7 +198,7 @@ export function NewPostModal({
         });
       })
       .catch(() => undefined);
-  }, [open, defaultAsReel, presetTitle, presetUrl]);
+  }, [open, defaultAsReel, presetTitle, presetUrl, autoResumeDraft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const primary = files[0];

@@ -1,3 +1,4 @@
+import { getPref } from "@/lib/prefs";
 import { getApiOrigin } from "./api-base";
 
 /**
@@ -43,8 +44,11 @@ export function cld(
   if (/\/upload\/(?:[^/]+,)*[cfqaw]_[^/]+\//.test(raw)) {
     return raw;
   }
-  const parts: string[] = ["f_auto", opts.low ? "q_auto:low" : "q_auto", "c_limit"];
-  if (opts.w) parts.push(`w_${opts.w}`);
+  const saver = getPref("dataSaver");
+  const low = opts.low || saver;
+  const w = saver ? Math.min(opts.w ?? 720, 720) : opts.w;
+  const parts: string[] = ["f_auto", low ? "q_auto:low" : "q_auto", "c_limit"];
+  if (w) parts.push(`w_${w}`);
   if (opts.poster) parts.push("so_0");
   return raw.replace("/upload/", `/upload/${parts.join(",")}/`);
 }
