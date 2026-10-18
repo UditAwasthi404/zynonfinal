@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { postAbsoluteUrl } from "@/lib/post-url";
 import type { PostItem } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { BottomSheet, SheetItem, SheetSection } from "@/components/ui/bottom-sheet";
 import { toast } from "@/components/ui/toaster";
 import { MoreIcon } from "./post-icons";
 
@@ -28,25 +28,8 @@ export function PostMenu({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isOwn = Boolean(post.isOwn);
-
-  useEffect(() => setMounted(true), []);
-
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
 
   async function copyLink() {
     const url = postAbsoluteUrl(post.id);
@@ -211,26 +194,10 @@ export function PostMenu({
     }
   }
 
-  const sheet =
-    open && mounted
-      ? createPortal(
-          <div className="fixed inset-0 z-[240] flex items-end justify-center sm:items-center sm:p-4">
-            <button
-              type="button"
-              className="absolute inset-0 bg-black/50"
-              aria-label="Close menu"
-              onClick={() => setOpen(false)}
-            />
-            <div
-              role="menu"
-              aria-label="Post options"
-              className="relative z-10 w-full max-w-md overflow-hidden rounded-t-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] sm:rounded-[var(--z-radius)]"
-            >
-              <div className="flex justify-center pt-3 sm:hidden" aria-hidden>
-                <span className="h-1 w-10 rounded-full bg-[var(--z-border)]" />
-              </div>
+  const sheet = (
+    <BottomSheet open={open} onClose={() => setOpen(false)} label="Post options" role="menu">
 
-              <SectionLabel>Share</SectionLabel>
+              <SheetSection>Share</SheetSection>
               {onShare ? (
                 <SheetItem
                   onClick={() => {
@@ -245,7 +212,7 @@ export function PostMenu({
                 {copied ? "Link copied" : "Copy link"}
               </SheetItem>
 
-              <SectionLabel>Manage</SectionLabel>
+              <SheetSection>Manage</SheetSection>
               {isOwn ? (
                 <>
                   <SheetItem onClick={() => void editCaption()} disabled={busy}>
@@ -278,7 +245,7 @@ export function PostMenu({
 
               {!isOwn ? (
                 <>
-                  <SectionLabel>Report</SectionLabel>
+                  <SheetSection>Report</SheetSection>
                   <SheetItem danger onClick={() => void report()} disabled={busy}>
                     Report
                   </SheetItem>
@@ -302,11 +269,8 @@ export function PostMenu({
                   {error}
                 </p>
               ) : null}
-            </div>
-          </div>,
-          document.body,
-        )
-      : null;
+    </BottomSheet>
+  );
 
   return (
     <>
@@ -339,42 +303,5 @@ export function PostMenu({
         onConfirm={() => void remove()}
       />
     </>
-  );
-}
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="px-4 pb-1 pt-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
-      {children}
-    </p>
-  );
-}
-
-function SheetItem({
-  children,
-  onClick,
-  danger,
-  disabled,
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  danger?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      disabled={disabled}
-      onClick={onClick}
-      className={[
-        "block w-full px-4 py-3.5 text-center text-[15px] font-semibold disabled:opacity-50",
-        danger
-          ? "text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
-          : "text-[var(--z-text)] hover:bg-[var(--z-hover)]",
-      ].join(" ")}
-    >
-      {children}
-    </button>
   );
 }

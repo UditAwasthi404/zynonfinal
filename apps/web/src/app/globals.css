@@ -925,3 +925,21 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .z-disc-spin { animation: none; }
 }
+
+/* Bottom sheets: slide up on phones, fade/scale on desktop. */
+@keyframes z-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes z-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.z-sheet-up { animation: z-sheet-up 260ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.z-fade-in { animation: z-fade-in 200ms ease-out both; }
+@media (min-width: 640px) {
+  .z-sheet-up { animation: z-scale-in var(--z-dur-base) var(--z-ease-spring) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .z-sheet-up, .z-fade-in { animation: none; }
+}
