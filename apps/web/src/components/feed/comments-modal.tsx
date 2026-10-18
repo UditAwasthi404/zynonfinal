@@ -13,6 +13,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Modal } from "@/components/profile/modal";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -50,6 +51,7 @@ export function CommentsModal({
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<CommentItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
   // Phones get an Instagram-style bottom sheet without the media pane.
@@ -208,6 +210,21 @@ export function CommentsModal({
     }
   }
 
+  const confirm = (
+    <ConfirmDialog
+      open={confirmDelete !== null}
+      title="Delete comment?"
+      description="This can't be undone."
+      confirmLabel="Delete"
+      tone="danger"
+      onConfirm={() => {
+        if (confirmDelete) void remove(confirmDelete);
+        setConfirmDelete(null);
+      }}
+      onCancel={() => setConfirmDelete(null)}
+    />
+  );
+
   // Comments list + composer; shared by the desktop modal and phone sheet.
   const panel = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -224,7 +241,7 @@ export function CommentsModal({
           <CommentThread
             comments={comments}
             onReply={(c) => setReplyTo(c)}
-            onDelete={(c) => void remove(c)}
+            onDelete={(c) => setConfirmDelete(c)}
             onToggleLike={(c) => void toggleLike(c)}
           />
         )}
@@ -294,6 +311,7 @@ export function CommentsModal({
           </p>
           {panel}
         </div>
+        {confirm}
       </BottomSheet>
     );
   }
@@ -323,6 +341,7 @@ export function CommentsModal({
 
         {panel}
       </div>
+      {confirm}
     </Modal>
   );
 }
