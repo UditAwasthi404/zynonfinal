@@ -228,11 +228,7 @@ export const SETTINGS_NAV: SettingsNavGroup[] = [
         title: "About",
         description: "Terms, policies, and version info",
       },
-      {
-        href: "/roadmap",
-        title: "Product roadmap",
-        description: "What we’re building to surpass Instagram",
-      },
     ],
   },
 ];
+

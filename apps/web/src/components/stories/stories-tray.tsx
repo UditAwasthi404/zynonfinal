@@ -75,7 +75,7 @@ export function StoriesTray() {
               ) : null}
             </span>
           </span>
-          <span className="w-full truncate text-center text-[11px] text-[var(--z-muted)]">
+          <span className="w-full truncate text-center text-[12px] text-[var(--z-muted)]">
             Your story
           </span>
         </button>
@@ -90,7 +90,7 @@ export function StoriesTray() {
             <span className="flex h-[60px] w-[60px] items-center justify-center rounded-full border border-dashed border-[var(--z-border)] text-xl text-[var(--z-muted)]">
               +
             </span>
-            <span className="w-full truncate text-center text-[11px] text-[var(--z-muted)]">
+            <span className="w-full truncate text-center text-[12px] text-[var(--z-muted)]">
               Add
             </span>
           </button>
@@ -120,7 +120,7 @@ export function StoriesTray() {
                   />
                 </span>
               </span>
-              <span className="w-full truncate text-center text-[11px] text-[var(--z-muted)]">
+              <span className="w-full truncate text-center text-[12px] text-[var(--z-muted)]">
                 {g.user.username}
               </span>
             </button>

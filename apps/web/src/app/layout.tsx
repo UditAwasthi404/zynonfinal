@@ -6,6 +6,7 @@ import { CallProvider } from "@/providers/call-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { UploadQueueProvider } from "@/providers/upload-queue-provider";
+import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 
 const body = Plus_Jakarta_Sans({
@@ -31,6 +32,18 @@ export const metadata: Metadata = {
   description: "Posts, people, and messages.",
 };
 
+const themeBootScript = `
+(function () {
+  try {
+    var key = "zynon.theme";
+    var stored = localStorage.getItem(key);
+    var theme = stored === "light" || stored === "dark" ? stored
+      : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -39,10 +52,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="light"
       className={`${body.variable} ${display.variable} ${mono.variable} h-full`}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body className="z-atmosphere min-h-full antialiased">
         <ThemeProvider>
           <QueryProvider>
@@ -52,6 +67,7 @@ export default function RootLayout({
               </CallProvider>
             </AuthProvider>
           </QueryProvider>
+          <Toaster />
         </ThemeProvider>
         <Analytics />
       </body>

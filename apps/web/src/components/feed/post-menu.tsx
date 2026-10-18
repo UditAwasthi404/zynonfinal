@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ApiError, api } from "@/lib/api";
 import { postAbsoluteUrl } from "@/lib/post-url";
 import type { PostItem } from "@/lib/types";
+import { toast } from "@/components/ui/toaster";
 import { MoreIcon } from "./post-icons";
 
 export function PostMenu({
@@ -50,10 +51,11 @@ export function PostMenu({
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
+      toast.copy();
       window.setTimeout(() => {
         setCopied(false);
         setOpen(false);
-      }, 900);
+      }, 600);
     } catch {
       setError("Could not copy link");
     }
@@ -67,6 +69,7 @@ export function PostMenu({
       await api.archivePost(post.id);
       setOpen(false);
       onArchived?.();
+      toast.message("Archived");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not archive");
     } finally {
@@ -83,8 +86,10 @@ export function PostMenu({
       await api.deletePost(post.id);
       setOpen(false);
       onDeleted?.();
+      toast.message("Post deleted");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not delete");
+      toast.error("Couldn't delete. Try again.");
     } finally {
       setBusy(false);
     }
@@ -98,6 +103,9 @@ export function PostMenu({
       await api.unfollow(post.author.username);
       setOpen(false);
       onUnfollowed?.();
+      toast.undo(`Unfollowed @${post.author.username}. Undo`, () => {
+        void api.follow(post.author!.username).catch(() => undefined);
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not unfollow");
     } finally {
@@ -148,13 +156,13 @@ export function PostMenu({
     setBusy(true);
     setError(null);
     try {
-      const res = await api.reportContent({
+      await api.reportContent({
         targetType: post.isReel ? "REEL" : "POST",
         targetId: post.id,
         reason: "OTHER",
       });
       setOpen(false);
-      window.alert(`Report filed. Case ${res.caseId}`);
+      toast.success("Thanks. We'll review this.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not report");
     } finally {
@@ -214,43 +222,13 @@ export function PostMenu({
             <div
               role="menu"
               aria-label="Post options"
-              className="relative z-10 w-full max-w-md overflow-hidden rounded-t-[20px] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] sm:rounded-[16px]"
+              className="relative z-10 w-full max-w-md overflow-hidden rounded-t-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] sm:rounded-[var(--z-radius)]"
             >
               <div className="flex justify-center pt-3 sm:hidden" aria-hidden>
                 <span className="h-1 w-10 rounded-full bg-[var(--z-border)]" />
               </div>
-              {isOwn ? (
-                <>
-                  <SheetItem onClick={() => void editCaption()} disabled={busy}>
-                    Edit caption
-                  </SheetItem>
-                  <SheetItem onClick={() => void editAltText()} disabled={busy}>
-                    Edit alt text
-                  </SheetItem>
-                  <SheetItem danger onClick={() => void remove()} disabled={busy}>
-                    Delete
-                  </SheetItem>
-                  <SheetItem onClick={() => void archive()} disabled={busy}>
-                    Archive
-                  </SheetItem>
-                </>
-              ) : post.author ? (
-                <>
-                  <SheetItem onClick={() => void notInterested()} disabled={busy}>
-                    Not interested
-                  </SheetItem>
-                  <SheetItem onClick={() => void seeFewer()} disabled={busy}>
-                    See fewer from @{post.author.username}
-                  </SheetItem>
-                  <SheetItem danger onClick={() => void unfollow()} disabled={busy}>
-                    Unfollow @{post.author.username}
-                  </SheetItem>
-                </>
-              ) : (
-                <SheetItem onClick={() => void notInterested()} disabled={busy}>
-                  Not interested
-                </SheetItem>
-              )}
+
+              <SectionLabel>Share</SectionLabel>
               {onShare ? (
                 <SheetItem
                   onClick={() => {
@@ -264,11 +242,54 @@ export function PostMenu({
               <SheetItem onClick={() => void copyLink()}>
                 {copied ? "Link copied" : "Copy link"}
               </SheetItem>
-              {!isOwn ? (
-                <SheetItem danger onClick={() => void report()} disabled={busy}>
-                  Report
+
+              <SectionLabel>Manage</SectionLabel>
+              {isOwn ? (
+                <>
+                  <SheetItem onClick={() => void editCaption()} disabled={busy}>
+                    Edit caption
+                  </SheetItem>
+                  <SheetItem onClick={() => void editAltText()} disabled={busy}>
+                    Edit alt text
+                  </SheetItem>
+                  <SheetItem onClick={() => void archive()} disabled={busy}>
+                    Archive
+                  </SheetItem>
+                </>
+              ) : post.author ? (
+                <>
+                  <SheetItem onClick={() => void notInterested()} disabled={busy}>
+                    Not interested
+                  </SheetItem>
+                  <SheetItem onClick={() => void seeFewer()} disabled={busy}>
+                    See fewer from @{post.author.username}
+                  </SheetItem>
+                  <SheetItem onClick={() => void unfollow()} disabled={busy}>
+                    Unfollow @{post.author.username}
+                  </SheetItem>
+                </>
+              ) : (
+                <SheetItem onClick={() => void notInterested()} disabled={busy}>
+                  Not interested
                 </SheetItem>
-              ) : null}
+              )}
+
+              {!isOwn ? (
+                <>
+                  <SectionLabel>Report</SectionLabel>
+                  <SheetItem danger onClick={() => void report()} disabled={busy}>
+                    Report
+                  </SheetItem>
+                </>
+              ) : (
+                <>
+                  <div className="mx-4 my-1 border-t border-[var(--z-border)]" />
+                  <SheetItem danger onClick={() => void remove()} disabled={busy}>
+                    Delete
+                  </SheetItem>
+                </>
+              )}
+
               <SheetItem onClick={() => setOpen(false)}>Cancel</SheetItem>
               {error ? (
                 <p className="border-t border-[var(--z-border)] px-4 py-3 text-center text-xs text-[var(--z-danger)]">
@@ -295,12 +316,20 @@ export function PostMenu({
           setError(null);
           setOpen(true);
         }}
-        className="relative z-20 -mr-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--z-text)] hover:bg-[var(--z-hover)] active:scale-95"
+        className="relative z-20 -mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--z-text)] transition-[transform,background-color] duration-[var(--z-dur-press)] hover:bg-[var(--z-hover)] active:scale-[0.97]"
       >
         <MoreIcon />
       </button>
       {sheet}
     </>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="px-4 pb-1 pt-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+      {children}
+    </p>
   );
 }
 
@@ -322,7 +351,7 @@ function SheetItem({
       disabled={disabled}
       onClick={onClick}
       className={[
-        "block w-full border-b border-[var(--z-border)] px-4 py-3.5 text-center text-[15px] font-semibold last:border-b-0 disabled:opacity-50",
+        "block w-full px-4 py-3.5 text-center text-[15px] font-semibold disabled:opacity-50",
         danger
           ? "text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
           : "text-[var(--z-text)] hover:bg-[var(--z-hover)]",

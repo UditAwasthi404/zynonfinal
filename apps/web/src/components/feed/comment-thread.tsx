@@ -95,7 +95,7 @@ function CommentRow({
                 type="button"
                 className={[
                   "hover:text-[var(--z-text)]",
-                  comment.likedByViewer ? "text-[var(--z-accent)]" : "",
+                  comment.likedByViewer ? "text-[var(--z-like)]" : "",
                 ].join(" ")}
                 onClick={() => onToggleLike(comment)}
               >

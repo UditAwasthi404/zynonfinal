@@ -4,64 +4,42 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Avatar } from "@/components/profile/avatar";
 
-export function NotesTray() {
+export function NotesTray({ compact = false }: { compact?: boolean }) {
   const [notes, setNotes] = useState<
     Awaited<ReturnType<typeof api.notesTray>>
   >([]);
-  const [text, setText] = useState("");
 
   useEffect(() => {
     void api.notesTray().then(setNotes).catch(() => undefined);
   }, []);
 
-  if (!notes.length && !text) {
-    return (
-      <div className="mb-4 flex items-center gap-2">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={60}
-          placeholder="Share a note (friends only, 24h)"
-          className="h-9 flex-1 rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-xs"
-        />
-        <button
-          type="button"
-          className="text-xs font-semibold text-[var(--z-accent)]"
-          onClick={() => {
-            if (!text.trim()) return;
-            void api
-              .createNote(text.trim())
-              .then(() => {
-                setText("");
-                return api.notesTray().then(setNotes);
-              })
-              .catch(() => undefined);
-          }}
-        >
-          Post
-        </button>
-      </div>
-    );
+  function createNote() {
+    const t = window.prompt("Your note (max 60 characters)");
+    if (!t?.trim()) return;
+    void api
+      .createNote(t.trim().slice(0, 60))
+      .then(() => api.notesTray().then(setNotes))
+      .catch(() => undefined);
   }
 
   return (
-    <div className="mb-4">
-      <div className="mb-2 flex gap-3 overflow-x-auto pb-1">
+    <div className={compact ? "mt-1" : "mb-4"}>
+      <div className="flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           className="flex w-14 shrink-0 flex-col items-center gap-1"
-          onClick={() => {
-            const t = window.prompt("Note (max 60 chars)");
-            if (!t?.trim()) return;
-            void api
-              .createNote(t.trim())
-              .then(() => api.notesTray().then(setNotes));
-          }}
+          onClick={createNote}
+          aria-label="Share your note"
         >
-          <span className="flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-[var(--z-border)] text-lg text-[var(--z-muted)]">
-            +
+          <span className="relative flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-muted)]">
+            <span className="text-sm font-semibold leading-none">Note</span>
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--z-accent)] text-[10px] font-bold text-[var(--z-ink-fg)] ring-2 ring-[var(--z-bg)]">
+              +
+            </span>
           </span>
-          <span className="text-[10px] text-[var(--z-muted)]">Note</span>
+          <span className="w-full truncate text-center text-[12px] text-[var(--z-muted)]">
+            Your note
+          </span>
         </button>
         {notes.map((n) => (
           <div
@@ -70,7 +48,7 @@ export function NotesTray() {
             title={n.text}
           >
             <Avatar src={n.user.avatarUrl} name={n.user.username} size="md" />
-            <span className="line-clamp-2 w-full text-center text-[10px] leading-tight">
+            <span className="line-clamp-2 w-full text-center text-[12px] leading-tight text-[var(--z-muted)]">
               {n.text}
             </span>
           </div>

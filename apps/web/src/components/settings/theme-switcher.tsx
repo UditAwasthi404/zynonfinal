@@ -3,8 +3,9 @@
 import { useTheme, type ThemeMode } from "@/providers/theme-provider";
 
 const options: { id: ThemeMode; label: string; hint: string }[] = [
+  { id: "system", label: "System", hint: "Match your device" },
   { id: "light", label: "Light", hint: "Cool slate on white" },
-  { id: "dark", label: "Dark", hint: "Slate + crimson" },
+  { id: "dark", label: "Dark", hint: "Slate + cobalt" },
 ];
 
 export function ThemeSwitcher() {
@@ -12,7 +13,7 @@ export function ThemeSwitcher() {
 
   return (
     <div
-      className="grid grid-cols-2 gap-2"
+      className="grid grid-cols-1 gap-2 sm:grid-cols-3"
       role="radiogroup"
       aria-label="Theme"
     >
@@ -26,7 +27,7 @@ export function ThemeSwitcher() {
             aria-checked={active}
             onClick={() => setTheme(opt.id)}
             className={[
-              "rounded-[12px] border px-3.5 py-3.5 text-left transition-colors",
+              "rounded-[var(--z-radius)] border px-3.5 py-3.5 text-left transition-colors",
               active
                 ? "border-[var(--z-accent)] bg-[var(--z-accent-soft)] ring-1 ring-[var(--z-accent)]/30"
                 : "border-[var(--z-border)] bg-[var(--z-bg)] hover:bg-[var(--z-hover)]",

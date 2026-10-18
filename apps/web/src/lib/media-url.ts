@@ -18,3 +18,41 @@ export function mediaUrl(path: string | null | undefined): string {
 
   return path.startsWith("/") ? `${origin}${path}` : `${origin}/${path}`;
 }
+
+export type CloudinaryTransform = {
+  /** Max width in px (c_limit). */
+  w?: number;
+  /** Poster frame at second 0 for videos. */
+  poster?: boolean;
+  /** Lower quality for data-saver. */
+  low?: boolean;
+};
+
+/**
+ * Insert Cloudinary delivery transforms after `/upload/`.
+ * Non-Cloudinary URLs are returned unchanged.
+ */
+export function cld(
+  url: string | null | undefined,
+  opts: CloudinaryTransform = {},
+): string {
+  const raw = mediaUrl(url);
+  if (!raw || !raw.includes("res.cloudinary.com") || !raw.includes("/upload/")) {
+    return raw;
+  }
+  if (/\/upload\/(?:[^/]+,)*[cfqaw]_[^/]+\//.test(raw)) {
+    return raw;
+  }
+  const parts: string[] = ["f_auto", opts.low ? "q_auto:low" : "q_auto", "c_limit"];
+  if (opts.w) parts.push(`w_${opts.w}`);
+  if (opts.poster) parts.push("so_0");
+  return raw.replace("/upload/", `/upload/${parts.join(",")}/`);
+}
+
+/** Common sizes used across the product. */
+export const CldSize = {
+  avatar: 96,
+  grid: 400,
+  feed: 1080,
+  reelPoster: 720,
+} as const;

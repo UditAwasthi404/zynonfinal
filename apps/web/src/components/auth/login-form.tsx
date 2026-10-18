@@ -1,15 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 
-export function LoginForm() {
+function safeNextPath(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/";
+  return raw;
+}
+
+function LoginFormInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { setSession } = useAuth();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -27,6 +33,10 @@ export function LoginForm() {
     }
   }, []);
 
+  function goAfterLogin() {
+    router.replace(safeNextPath(searchParams.get("next")));
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
@@ -38,7 +48,7 @@ export function LoginForm() {
           code,
         });
         setSession(auth);
-        router.replace(`/${auth.user.username}`);
+        goAfterLogin();
         return;
       }
 
@@ -49,7 +59,7 @@ export function LoginForm() {
       }
 
       setSession(result);
-      router.replace(`/${result.user.username}`);
+      goAfterLogin();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not log in");
     } finally {
@@ -131,5 +141,13 @@ export function LoginForm() {
         </Link>
       </p>
     </form>
+  );
+}
+
+export function LoginForm() {
+  return (
+    <Suspense fallback={null}>
+      <LoginFormInner />
+    </Suspense>
   );
 }

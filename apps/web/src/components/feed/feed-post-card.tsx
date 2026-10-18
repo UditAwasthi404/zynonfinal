@@ -10,6 +10,8 @@ import { enqueueMutation } from "@/lib/offline-mutation-queue";
 import { postPath } from "@/lib/post-url";
 import { createIdempotencyKey } from "@zynon/shared";
 import type { PostItem } from "@/lib/types";
+import { useAuth } from "@/providers/auth-provider";
+import { toast } from "@/components/ui/toaster";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar } from "@/components/profile/avatar";
 import { formatPostTime } from "./comment-tree";
@@ -23,6 +25,17 @@ import {
 } from "./post-icons";
 import { PostMenu } from "./post-menu";
 import { SharePostModal } from "./share-post-modal";
+
+function feedReasonLabel(post: PostItem, viewerId?: string): string | null {
+  if (post.isOwn || (viewerId && post.author?.id === viewerId)) return null;
+  if (post.fromFavorite) return "Prioritized from Favorites";
+  if (!post.rankReason) return null;
+  if (post.rankReason === "From following") return null;
+  if (post.rankReason.toLowerCase().includes("suggested")) {
+    return "Suggested for you";
+  }
+  return post.rankReason;
+}
 
 function renderCaptionWithTags(text: string) {
   const parts = text.split(/(#[A-Za-z0-9_]{1,50})/g);
@@ -64,7 +77,9 @@ export function FeedPostCard({
   const [slide, setSlide] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const lastTap = useRef(0);
+  const likeLock = useRef(false);
   const queryClient = useQueryClient();
+  const { user: me } = useAuth();
 
   const slides =
     post.media?.length && post.media.length > 0
@@ -99,7 +114,8 @@ export function FeedPostCard({
     if (post.likedByViewer === undefined) return;
     const nextLiked = forceLike === true ? true : !post.likedByViewer;
     if (forceLike && post.likedByViewer) return;
-    if (likeBusy && !forceLike) return;
+    if (likeLock.current || likeBusy) return;
+    likeLock.current = true;
 
     setLikeBusy(true);
     setError(null);
@@ -148,9 +164,12 @@ export function FeedPostCard({
         return;
       }
       sync(prev);
-      setError(err instanceof ApiError ? err.message : "Could not update like");
+      toast.error("Couldn't like. Try again.");
     } finally {
       setLikeBusy(false);
+      window.setTimeout(() => {
+        likeLock.current = false;
+      }, 280);
     }
   }
 
@@ -173,17 +192,24 @@ export function FeedPostCard({
     }
   }
 
+  function likeFromGesture(forceLike?: boolean) {
+    if (likeLock.current) return;
+    void toggleLike(forceLike);
+  }
+
   function onMediaDoubleIntent() {
     const now = Date.now();
     if (now - lastTap.current < 320) {
       setHeartBurst(true);
       window.setTimeout(() => setHeartBurst(false), 700);
-      void toggleLike(true);
+      likeFromGesture(true);
       lastTap.current = 0;
       return;
     }
     lastTap.current = now;
   }
+
+  const reason = feedReasonLabel(post, me?.id);
 
   return (
     <article className="z-moment overflow-visible">
@@ -203,15 +229,10 @@ export function FeedPostCard({
               <p className="truncate text-sm font-semibold leading-tight">
                 {author.username}
               </p>
-              <p className="truncate text-[11px] leading-tight text-[var(--z-muted)]">
-                {post.fromFavorite ? (
-                  <span className="mr-1.5 text-[var(--z-accent)]">
-                    Prioritized from Favorites ·{" "}
-                  </span>
-                ) : null}
-                {post.rankReason ? (
+              <p className="truncate text-[12px] leading-tight text-[var(--z-muted)]">
+                {reason ? (
                   <span className="mr-1.5" title="Why you’re seeing this">
-                    {post.rankReason} ·{" "}
+                    {reason} ·{" "}
                   </span>
                 ) : null}
                 {post.location ? (
@@ -239,9 +260,10 @@ export function FeedPostCard({
         className="z-moment-media relative overflow-hidden select-none"
         onDoubleClick={(e) => {
           e.preventDefault();
+          e.stopPropagation();
           setHeartBurst(true);
           window.setTimeout(() => setHeartBurst(false), 700);
-          void toggleLike(true);
+          likeFromGesture(true);
         }}
         onClick={onMediaDoubleIntent}
       >
@@ -307,8 +329,8 @@ export function FeedPostCard({
           <ActionButton
             label={post.likedByViewer ? "Unlike" : "Like"}
             disabled={post.likedByViewer === undefined}
-            active={Boolean(post.likedByViewer)}
-            onClick={() => void toggleLike()}
+            liked={Boolean(post.likedByViewer)}
+            onClick={() => likeFromGesture()}
           >
             <HeartIcon filled={Boolean(post.likedByViewer)} />
           </ActionButton>
@@ -395,19 +417,32 @@ export function FeedPostCard({
           >
             View all {post.commentsCount} comments
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setCommentsOpen(true)}
-            className="mt-1.5 px-1 text-sm text-[var(--z-muted)] hover:text-[var(--z-text)]"
-          >
-            Add a comment…
-          </button>
-        )}
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() => setCommentsOpen(true)}
+          className="mt-2 flex w-full items-center gap-2 rounded-full border border-[var(--z-border)] bg-[var(--z-bg)] px-2.5 py-1.5 text-left transition-colors hover:border-[var(--z-accent)]/40"
+        >
+          {me ? (
+            <Avatar
+              src={me.avatarUrl}
+              name={me.fullName || me.username}
+              size="sm"
+              className="!h-7 !w-7"
+            />
+          ) : null}
+          <span className="min-w-0 flex-1 truncate text-sm text-[var(--z-muted)]">
+            Add a comment as @{me?.username ?? "you"}…
+          </span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--z-muted)]" aria-hidden>
+            ›
+          </span>
+        </button>
 
         <Link
           href={postPath(post.id)}
-          className="mt-1.5 block px-1 text-[10px] uppercase tracking-[0.08em] text-[var(--z-muted)] hover:underline"
+          className="mt-1.5 block px-1 text-[12px] text-[var(--z-muted)] hover:underline"
         >
           <time dateTime={post.createdAt}>{formatPostTime(post.createdAt)}</time>
         </Link>
@@ -449,6 +484,7 @@ function ActionButton({
   onClick,
   disabled,
   active,
+  liked,
   className,
 }: {
   children: React.ReactNode;
@@ -456,6 +492,7 @@ function ActionButton({
   onClick: () => void;
   disabled?: boolean;
   active?: boolean;
+  liked?: boolean;
   className?: string;
 }) {
   return (
@@ -465,10 +502,12 @@ function ActionButton({
       disabled={disabled}
       onClick={onClick}
       className={[
-        "inline-flex h-10 w-10 items-center justify-center rounded-full transition-transform active:scale-90 disabled:opacity-40",
-        active
-          ? "text-[var(--z-accent)]"
-          : "text-[var(--z-text)] hover:opacity-70",
+        "inline-flex h-11 w-11 items-center justify-center rounded-full transition-[transform,opacity] duration-[var(--z-dur-press)] active:scale-[0.97] active:opacity-90 disabled:opacity-40",
+        liked
+          ? "text-[var(--z-like)]"
+          : active
+            ? "text-[var(--z-accent)]"
+            : "text-[var(--z-text)] hover:opacity-70",
         className ?? "",
       ].join(" ")}
     >

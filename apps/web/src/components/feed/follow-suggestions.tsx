@@ -28,11 +28,10 @@ export function FollowSuggestions() {
   if (items.length === 0) return null;
 
   return (
-    <section className="mb-6 z-enter">
+    <section className="rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-3.5 z-enter">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <div>
-          <p className="z-glyph mb-1">Discover</p>
-          <p className="text-sm font-semibold">Suggested for you</p>
+          <p className="text-sm font-semibold">People you may know</p>
         </div>
         <Link
           href="/search"

@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 /*
-  Zynon palette — cool slate + crimson
-  Dark tokens are source of truth; light is the inverted companion.
+  Zynon palette v2 — slate neutrals + cobalt actions.
+  Crimson is reserved for like hearts and the logo only.
+  Danger is a separate red for destructive / error states.
 */
 :root,
 html[data-theme="light"] {
-  /* Derived light companion of the dark slate/crimson system */
   --z-bg: #f5f6f9;
   --z-bg-elevated: #ffffff;
   --z-surface: #ffffff;
@@ -15,31 +15,42 @@ html[data-theme="light"] {
   --z-muted: #5c657a;
   --z-border: #d8dce6;
   --z-hover: #eef0f5;
-  --z-accent: #ef233c;
-  --z-accent-hover: #d90429;
-  --z-accent-soft: #fce8eb;
-  --z-pulse: #ef233c;
-  --z-pulse-soft: #fce8eb;
-  --z-purple: #ef233c;
-  --z-pink: #ff6b81;
-  --z-danger: #ef233c;
-  --z-danger-soft: #fce8eb;
-  --z-success: #16a34a;
-  --z-warning: #d97706;
-  --z-ring: rgba(239, 35, 60, 0.28);
-  --z-ink: #ef233c;
+  --z-accent: #1d4ed8;
+  --z-accent-hover: #1e40af;
+  --z-accent-press: #1e40af;
+  --z-accent-soft: #e8eefc;
+  --z-accent-tint: color-mix(in srgb, var(--z-accent) 10%, transparent);
+  --z-like: #ef233c;
+  --z-like-soft: #fce8eb;
+  --z-danger: #d92d20;
+  --z-danger-soft: #fef3f2;
+  --z-success: #067647;
+  --z-warning: #b54708;
+  --z-ring: rgba(29, 78, 216, 0.28);
+  --z-ink: #1d4ed8;
   --z-ink-fg: #ffffff;
   --z-shadow: 0 1px 2px rgba(23, 25, 35, 0.05), 0 10px 28px rgba(23, 25, 35, 0.08);
   --z-shadow-soft: 0 1px 2px rgba(23, 25, 35, 0.04), 0 4px 14px rgba(23, 25, 35, 0.05);
-  --z-radius: 14px;
-  --z-radius-sm: 10px;
+  /* Radius: four tokens only */
+  --z-radius-sm: 8px;
+  --z-radius: 12px;
+  --z-radius-md: 12px;
   --z-radius-lg: 20px;
+  --z-radius-full: 9999px;
   --z-sidebar: 248px;
   --z-sidebar-collapsed: 76px;
   --z-content: 640px;
   --z-pad: 24px;
   --z-nav-h: 56px;
-  --z-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Motion */
+  --z-dur-press: 80ms;
+  --z-dur-fast: 150ms;
+  --z-dur-base: 220ms;
+  --z-dur-slow: 320ms;
+  --z-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --z-ease-enter: cubic-bezier(0, 0, 0, 1);
+  --z-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --z-ease: var(--z-ease-standard);
   --z-bounce: var(--z-ease);
   --z-hard: var(--z-shadow-soft);
   --z-hard-sm: var(--z-shadow-soft);
@@ -57,20 +68,20 @@ html[data-theme="dark"] {
   --z-muted: #8d99ae;
   --z-border: #34384b;
   --z-hover: #34384b;
-  --z-accent: #ef233c;
-  --z-accent-hover: #ff6b81;
-  --z-accent-soft: #3a1f28;
-  --z-pulse: #ef233c;
-  --z-pulse-soft: #3a1f28;
-  --z-purple: #ef233c;
-  --z-pink: #ff6b81;
-  --z-danger: #ef233c;
+  --z-accent: #60a5fa;
+  --z-accent-hover: #93c5fd;
+  --z-accent-press: #3b82f6;
+  --z-accent-soft: #152238;
+  --z-accent-tint: color-mix(in srgb, var(--z-accent) 12%, transparent);
+  --z-like: #ef233c;
+  --z-like-soft: #3a1f28;
+  --z-danger: #f97066;
   --z-danger-soft: #3a1f28;
-  --z-success: #22c55e;
-  --z-warning: #f59e0b;
-  --z-ring: rgba(239, 35, 60, 0.35);
-  --z-ink: #ef233c;
-  --z-ink-fg: #ffffff;
+  --z-success: #32d583;
+  --z-warning: #fdb022;
+  --z-ring: rgba(96, 165, 250, 0.35);
+  --z-ink: #60a5fa;
+  --z-ink-fg: #0a0a0a;
   --z-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px rgba(0, 0, 0, 0.4);
   --z-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.32);
   --z-hard: var(--z-shadow-soft);
@@ -89,7 +100,17 @@ html[data-theme="dark"] {
 }
 
 html {
-  color-scheme: light;
+  color-scheme: light dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .z-skeleton {
+    animation: none !important;
+  }
+  .z-enter,
+  .z-fade {
+    animation: none !important;
+  }
 }
 
 html[data-theme="dark"] {
@@ -374,7 +395,7 @@ body {
 }
 
 .z-moment-media {
-  background: #171923;
+  background: #0a0a0a;
   border-top: 1px solid var(--z-border);
   border-bottom: 1px solid var(--z-border);
   min-height: 200px;
