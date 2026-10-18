@@ -61,6 +61,16 @@ export default function SearchPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
 
+  // Only deliberate picks become "Recent" (not every debounced keystroke).
+  const remember = (entry: string) => setRecent(pushRecent(entry));
+  const openRecent = (entry: string) => {
+    remember(entry);
+    if (entry.startsWith("@")) router.push(`/${entry.slice(1)}`);
+    else if (entry.startsWith("#"))
+      router.push(`/tag/${encodeURIComponent(entry.slice(1))}`);
+    else setQ(entry);
+  };
+
   const term = q.trim();
   const tagQuery = term.replace(/^#/, "");
   useEffect(() => {
@@ -99,11 +109,7 @@ export default function SearchPage() {
         ttlMs: CacheTTL.search,
         staleWhileRevalidate: true,
       })
-        .then((r) => {
-          setPeople(r);
-          pushRecent(term);
-          setRecent(readRecent());
-        })
+        .then(setPeople)
         .catch((err) => {
           setError(err instanceof ApiError ? err.message : "Search failed");
           if (!cached) setPeople([]);
@@ -188,6 +194,9 @@ export default function SearchPage() {
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && q.trim()) remember(q.trim());
+                }}
                 placeholder="Search"
                 autoFocus
                 className="h-10 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] pl-9 pr-3 text-sm outline-none placeholder:text-[var(--z-muted)]"
@@ -260,6 +269,9 @@ export default function SearchPage() {
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && q.trim()) remember(q.trim());
+                }}
                 placeholder="Search #brutalism, creators, exhibitions…"
                 className="h-12 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] pl-11 pr-4 text-[14px] outline-none placeholder:text-[var(--z-muted)] focus:shadow-[0_0_0_2px_var(--z-ring)]"
                 aria-label="Search"
@@ -289,7 +301,7 @@ export default function SearchPage() {
                       key={r}
                       type="button"
                       className="inline-flex items-center gap-1.5 rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-3 py-1.5 text-[12px] font-semibold hover:border-[var(--z-like)]"
-                      onClick={() => setQ(r)}
+                      onClick={() => openRecent(r)}
                     >
                       {r}
                       <span
@@ -372,7 +384,7 @@ export default function SearchPage() {
                     <li key={t.name}>
                       <Link
                         href={`/tag/${encodeURIComponent(t.name)}`}
-                        onClick={() => pushRecent(`#${t.name}`)}
+                        onClick={() => remember(`#${t.name}`)}
                         className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-[var(--z-hover)]"
                       >
                         <span
@@ -410,6 +422,7 @@ export default function SearchPage() {
                     >
                       <Link
                         href={`/${u.username}`}
+                        onClick={() => remember(`@${u.username}`)}
                         className="flex min-w-0 flex-1 items-center gap-3"
                       >
                         <Avatar
