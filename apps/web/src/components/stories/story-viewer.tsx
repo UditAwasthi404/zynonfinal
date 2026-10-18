@@ -14,6 +14,14 @@ import { Portal } from "@/components/ui/portal";
 import { ShareStoryModal } from "./share-story-modal";
 import { StoryPoll } from "./story-poll";
 
+/** Compact age like Instagram: "3h", "12m", "now". */
+function storyAge(createdAt: string): string {
+  const mins = Math.floor((Date.now() - new Date(createdAt).getTime()) / 60_000);
+  if (!Number.isFinite(mins) || mins < 1) return "now";
+  if (mins < 60) return `${mins}m`;
+  return `${Math.floor(mins / 60)}h`;
+}
+
 /** How long an image story stays on screen. */
 const IMAGE_STORY_MS = 5000;
 
@@ -301,7 +309,20 @@ export function StoryViewer({
             ))}
           </div>
           <div className="pointer-events-auto flex items-center justify-between gap-2 text-sm text-white">
-            <p className="min-w-0 truncate font-medium">@{group.user.username}</p>
+            <p className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-medium">@{group.user.username}</span>
+              <span className="shrink-0 text-xs text-white/70">
+                {storyAge(item.createdAt)}
+              </span>
+              {item.closeFriendsOnly ? (
+                <span
+                  className="shrink-0 rounded-full bg-[#1fbf4c] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
+                  title="Only close friends can see this"
+                >
+                  Close friends
+                </span>
+              ) : null}
+            </p>
             <div className="flex items-center gap-1">
               {!item.isOwn ? (
                 <button
