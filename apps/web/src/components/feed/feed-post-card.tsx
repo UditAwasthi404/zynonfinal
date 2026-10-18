@@ -27,6 +27,7 @@ import {
   ShareIcon,
 } from "./post-icons";
 import { PostMenu } from "./post-menu";
+import { SaveToCollectionSheet } from "@/components/saved/save-to-collection-sheet";
 
 function renderCaptionWithTags(text: string) {
   const parts = text.split(/(#[A-Za-z0-9_]{1,50})/g);
@@ -164,8 +165,12 @@ export function FeedPostCard({
     const nextSaved = !post.savedByViewer;
     sync({ ...post, savedByViewer: nextSaved });
     try {
-      if (nextSaved) await api.savePost(post.id);
-      else await api.unsavePost(post.id);
+      if (nextSaved) {
+        await api.savePost(post.id);
+        toast.success("Saved", {
+          action: { label: "Save to collection", onClick: () => setCollectionOpen(true) },
+        });
+      } else await api.unsavePost(post.id);
     } catch (err) {
       sync(prev);
       toast.error(
@@ -194,6 +199,7 @@ export function FeedPostCard({
   }
 
   const router = useRouter();
+  const [collectionOpen, setCollectionOpen] = useState(false);
   const collabs = post.collaborators ?? [];
   const showSuggested =
     !post.isOwn &&
@@ -446,6 +452,12 @@ export function FeedPostCard({
             aria-pressed={Boolean(post.savedByViewer)}
             disabled={post.savedByViewer === undefined}
             onClick={() => void toggleSave()}
+            onContextMenu={(e) => {
+              if (post.savedByViewer === undefined) return;
+              e.preventDefault();
+              setCollectionOpen(true);
+            }}
+            title="Save · right-click for collections"
             className={[
               "transition-[color,transform] active:scale-90 disabled:opacity-40 motion-reduce:transform-none",
               post.savedByViewer
@@ -557,6 +569,14 @@ export function FeedPostCard({
         postId={post.id}
         onClose={() => setShareOpen(false)}
       />
+      {collectionOpen ? (
+        <SaveToCollectionSheet
+          open
+          postIds={[post.id]}
+          onClose={() => setCollectionOpen(false)}
+          onSaved={() => sync({ ...post, savedByViewer: true })}
+        />
+      ) : null}
     </article>
   );
 }

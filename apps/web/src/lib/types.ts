@@ -284,11 +284,15 @@ export type PostDraft = {
   createdAt: string;
 };
 
+export type CollectionCover = { url: string; mediaType?: MediaKind };
+
 export type SaveCollection = {
   id: string;
   name: string;
   postsCount: number;
   createdAt: string;
+  /** Up to 4 recent saves for the mosaic cover. */
+  covers?: CollectionCover[];
 };
 
 export type FeedPage = {

@@ -24,6 +24,7 @@ import type {
   NotificationsPage,
   PostDraft,
   PostItem,
+  CollectionCover,
   Community,
   CommunityPost,
   ChannelSummary,
@@ -971,6 +972,8 @@ export const api = {
     return request<{
       collections: SaveCollection[];
       uncategorizedCount: number;
+      totalCount?: number;
+      allCovers?: CollectionCover[];
     }>("/posts/collections");
   },
 
