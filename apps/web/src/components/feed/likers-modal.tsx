@@ -6,6 +6,7 @@ import { ApiError, api } from "@/lib/api";
 import type { ChatUser } from "@/lib/types";
 import { Avatar } from "@/components/profile/avatar";
 import { Modal } from "@/components/profile/modal";
+import { UserRowSkeleton } from "@/components/ui/skeleton";
 
 type LikerRow = ChatUser & { likedAt?: string; viewedAt?: string };
 
@@ -53,9 +54,7 @@ export function LikersModal({
       {error ? (
         <p className="px-1 py-4 text-sm text-[var(--z-accent)]">{error}</p>
       ) : items === null ? (
-        <p className="px-1 py-8 text-center text-sm text-[var(--z-muted)]">
-          Loading…
-        </p>
+        <UserRowSkeleton count={4} />
       ) : items.length === 0 ? (
         <p className="px-1 py-8 text-center text-sm text-[var(--z-muted)]">
           Nobody yet

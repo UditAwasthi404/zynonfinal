@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { ProfileListUser } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { UserRowSkeleton } from "@/components/ui/skeleton";
 import { Avatar } from "./avatar";
 import { Modal } from "./modal";
 
@@ -83,9 +84,7 @@ export function FollowListModal({
     >
       <div className="min-h-40 px-2 py-2">
         {loading ? (
-          <p className="px-3 py-8 text-center text-sm text-[var(--z-muted)]">
-            Loading…
-          </p>
+          <UserRowSkeleton count={6} />
         ) : null}
         {error ? (
           <p className="px-3 py-8 text-center text-sm text-[var(--z-danger)]">{error}</p>
