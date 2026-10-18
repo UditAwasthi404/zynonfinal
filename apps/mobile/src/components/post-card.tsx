@@ -1,12 +1,9 @@
 import { useCallback, useRef, useState } from "react";
 import {
-  ActionSheetIOS,
-  Alert,
   Dimensions,
   Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -21,6 +18,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
+import { copyText } from "@/lib/clipboard";
+import { confirmDestructive } from "@/lib/confirm";
 import { postFrameRatio } from "@/lib/media-aspect";
 import { useAutoMusic } from "@/lib/music-player";
 import type { PostItem, SaveCollection } from "@/lib/types";
@@ -29,6 +28,7 @@ import { Avatar, Button, Field } from "./ui";
 import { MediaFrame } from "./media-frame";
 import { MusicChip } from "./music-chip";
 import { HeartBurst } from "./heart-burst";
+import { ActionSheet, type SheetAction } from "./bottom-sheet";
 import { CommentsSheet } from "./comments-sheet";
 import { PeopleSheet } from "./people-sheet";
 import { RichCaption } from "./rich-caption";
@@ -175,6 +175,7 @@ export function PostCard({
   const [newCollectionName, setNewCollectionName] = useState("");
   const [heartBurst, setHeartBurst] = useState(0);
   const lastTap = useRef(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   const author = post.author;
 
   function sync(next: PostItem) {
@@ -273,62 +274,36 @@ export function PostCard({
   }
 
   function openMenu() {
-    const own = Boolean(post.isOwn);
-    const pinned = Boolean(post.pinnedAt);
-    const options = own
-      ? [
-          "Edit caption",
-          "Edit alt text",
-          pinned ? "Unpin from profile" : "Pin to profile",
-          "Share…",
-          "Save to collection",
-          "Archive",
-          "Delete",
-          "Cancel",
-        ]
-      : [
-          "Share…",
-          "Save to collection",
-          "See fewer posts like this",
-          "Not interested",
-          "Report",
-          ...(author ? [`Unfollow @${author.username}`] : []),
-          "Cancel",
-        ];
-    const cancelButtonIndex = options.length - 1;
-    const destructiveButtonIndex = own
-      ? options.indexOf("Delete")
-      : options.indexOf("Report");
-
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options,
-          cancelButtonIndex,
-          destructiveButtonIndex,
-        },
-        (idx) => {
-          void handleMenu(options[idx] ?? "");
-        },
-      );
-      return;
-    }
-
-    Alert.alert(
-      "Post options",
-      undefined,
-      options.map((label, idx) => ({
-        text: label,
-        style:
-          idx === cancelButtonIndex
-            ? "cancel"
-            : idx === destructiveButtonIndex
-              ? "destructive"
-              : "default",
-        onPress: () => void handleMenu(label),
-      })),
-    );
+    setMenuOpen(true);
   }
+
+  const menuActions: SheetAction[] = post.isOwn
+    ? [
+        { label: "Share", icon: "paper-plane-outline", onPress: () => setShareOpen(true) },
+        { label: "Copy link", icon: "link-outline", onPress: () => void copyText(postShareUrl()) },
+        { label: "Edit caption", icon: "create-outline", onPress: () => void handleMenu("Edit caption") },
+        { label: "Edit alt text", icon: "text-outline", onPress: () => void handleMenu("Edit alt text") },
+        {
+          label: post.pinnedAt ? "Unpin from profile" : "Pin to profile",
+          icon: "pin-outline",
+          onPress: () => void handleMenu(post.pinnedAt ? "Unpin from profile" : "Pin to profile"),
+        },
+        { label: "Save to collection", icon: "bookmark-outline", onPress: () => void handleMenu("Save to collection") },
+        { label: "Archive", icon: "archive-outline", onPress: () => void handleMenu("Archive") },
+        { label: "Delete", icon: "trash-outline", destructive: true, onPress: () => void handleMenu("Delete") },
+      ]
+    : [
+        { label: "Share", icon: "paper-plane-outline", onPress: () => setShareOpen(true) },
+        { label: "Copy link", icon: "link-outline", onPress: () => void copyText(postShareUrl()) },
+        { label: "Share via…", icon: "share-outline", onPress: () => void systemShare() },
+        { label: "Save to collection", icon: "bookmark-outline", onPress: () => void handleMenu("Save to collection") },
+        { label: "See fewer posts like this", icon: "eye-off-outline", onPress: () => void handleMenu("See fewer posts like this") },
+        { label: "Not interested", icon: "close-circle-outline", onPress: () => void handleMenu("Not interested") },
+        ...(author
+          ? [{ label: `Unfollow @${author.username}`, icon: "person-remove-outline" as const, onPress: () => void handleMenu(`Unfollow @${author.username}`) }]
+          : []),
+        { label: "Report", icon: "flag-outline", destructive: true, onPress: () => void handleMenu("Report") },
+      ];
 
   async function handleMenu(label: string) {
     try {
@@ -375,14 +350,6 @@ export function PostCard({
         onRemoved?.(post.id);
         return;
       }
-      if (label === "Share…") {
-        Alert.alert("Share", undefined, [
-          { text: "System share", onPress: () => void systemShare() },
-          { text: "Send in DM", onPress: () => setShareOpen(true) },
-          { text: "Cancel", style: "cancel" },
-        ]);
-        return;
-      }
       if (label === "Save to collection") {
         const data = await api.listCollections();
         setCollections(data.collections);
@@ -396,15 +363,24 @@ export function PostCard({
       if (label === "Archive") {
         await api.archivePost(post.id);
         onRemoved?.(post.id);
+        toast.success("Archived. Find it in Settings → Archive.");
         return;
       }
       if (label === "Delete") {
+        // Destructive: always confirm first.
+        const ok = await confirmDestructive(
+          "Delete post?",
+          "This can’t be undone. Archive it instead if you might want it back.",
+        );
+        if (!ok) return;
         await api.deletePost(post.id);
         onRemoved?.(post.id);
+        toast.success("Post deleted");
         return;
       }
       if (label.startsWith("Unfollow") && author) {
         await api.unfollow(author.username);
+        toast.info(`Unfollowed @${author.username}`);
       }
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Action failed. Try again.");
@@ -563,6 +539,11 @@ export function PostCard({
 
       <Text style={styles.time}>{formatTime(post.createdAt)}</Text>
 
+      <ActionSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        actions={menuActions}
+      />
       <CommentsSheet
         postId={post.id}
         visible={commentsOpen}
