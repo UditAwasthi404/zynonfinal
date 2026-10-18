@@ -33,6 +33,14 @@ export class StoriesController {
     return this.stories.tray(user.id);
   }
 
+  @Get('add-yours/:rootId')
+  addYoursChain(
+    @CurrentUser() user: AuthUser,
+    @Param('rootId') rootId: string,
+  ) {
+    return this.stories.addYoursChain(user.id, rootId);
+  }
+
   @Get('highlights')
   myHighlights(@CurrentUser() user: AuthUser) {
     return this.stories.listHighlights(user.id);

@@ -92,7 +92,9 @@ export class StoriesService {
 
     const audioTitle = opts.audioTitle?.trim();
     const audioUrl = opts.audioUrl?.trim();
-    const baseStickers = Array.isArray(opts.stickers) ? opts.stickers : [];
+    const rawStickers = Array.isArray(opts.stickers) ? opts.stickers : [];
+    const { stickers: baseStickers, rootId: addYoursRootId } =
+      await this.normalizeAddYours(userId, rawStickers);
     const stickerPayload = [
       ...baseStickers,
       ...(audioTitle
@@ -121,6 +123,7 @@ export class StoriesService {
         closeFriendsListId,
         ttlHours,
         expiresAt: new Date(Date.now() + ttlHours * 60 * 60 * 1000),
+        addYoursRootId,
       },
       include: {
         user: { select: authorSelect },
@@ -401,6 +404,11 @@ export class StoriesService {
         if (!dto.seen) bucket.hasUnseen = true;
       }
     }
+
+    await this.attachAddYours(
+      viewerId,
+      [...byUser.values()].flatMap((b) => b.items),
+    );
 
     const orderedIds = [
       viewerId,
@@ -697,6 +705,210 @@ export class StoriesService {
     }
   }
 
+  /**
+   * Sanitize "Add Yours" stickers on a new story. A sticker with a rootId
+   * joins that chain (normalized to the chain's first story, prompt copied
+   * from it); one without starts a new chain rooted at this story.
+   */
+  private async normalizeAddYours(userId: string, stickers: unknown[]) {
+    let rootId: string | null = null;
+    const out: unknown[] = [];
+    let seen = false;
+    for (const raw of stickers) {
+      const st = raw as { type?: unknown; prompt?: unknown; rootId?: unknown };
+      if (!st || st.type !== 'add_yours') {
+        out.push(raw);
+        continue;
+      }
+      if (seen) continue; // one chain per story
+      seen = true;
+      let prompt =
+        typeof st.prompt === 'string' ? st.prompt.trim().slice(0, 80) : '';
+      if (typeof st.rootId === 'string' && st.rootId) {
+        const joined = await this.prisma.story.findUnique({
+          where: { id: st.rootId },
+          select: {
+            id: true,
+            userId: true,
+            closeFriendsOnly: true,
+            closeFriendsListId: true,
+            addYoursRootId: true,
+            stickers: true,
+          },
+        });
+        if (!joined) throw new BadRequestException('That Add Yours chain is gone');
+        await this.assertCanView(userId, joined);
+        rootId = joined.addYoursRootId ?? joined.id;
+        const rootPrompt = await this.chainPrompt(rootId);
+        if (rootPrompt) prompt = rootPrompt;
+      }
+      if (!prompt) continue;
+      out.push({ type: 'add_yours', prompt, ...(rootId ? { rootId } : {}) });
+    }
+    return { stickers: out, rootId };
+  }
+
+  private async chainPrompt(rootId: string): Promise<string | null> {
+    const rows = await this.prisma.story.findMany({
+      where: { OR: [{ id: rootId }, { addYoursRootId: rootId }] },
+      orderBy: { createdAt: 'asc' },
+      take: 3,
+      select: { stickers: true },
+    });
+    for (const r of rows) {
+      const st = (Array.isArray(r.stickers) ? r.stickers : []).find(
+        (x) => (x as { type?: string })?.type === 'add_yours',
+      ) as { prompt?: string } | undefined;
+      if (st?.prompt) return st.prompt;
+    }
+    return null;
+  }
+
+  private withAddYoursRoot(stickers: unknown, storyId: string) {
+    if (!Array.isArray(stickers)) return [];
+    return stickers.map((x) => {
+      const st = x as { type?: string; rootId?: string };
+      return st?.type === 'add_yours' && !st.rootId
+        ? { ...st, rootId: storyId }
+        : x;
+    });
+  }
+
+  /** Response counts + a few recent faces for every chain in `items`. */
+  private async attachAddYours(
+    viewerId: string,
+    items: { stickers: unknown; addYours?: unknown }[],
+  ) {
+    const rootIds = new Set<string>();
+    for (const it of items) {
+      for (const x of it.stickers as { type?: string; rootId?: string }[]) {
+        if (x?.type === 'add_yours' && x.rootId) rootIds.add(x.rootId);
+      }
+    }
+    if (!rootIds.size) return;
+    const summaries = new Map<
+      string,
+      Awaited<ReturnType<StoriesService['chainSummary']>>
+    >();
+    await Promise.all(
+      [...rootIds].map(async (id) => {
+        summaries.set(id, await this.chainSummary(viewerId, id));
+      }),
+    );
+    for (const it of items) {
+      const st = (it.stickers as { type?: string; rootId?: string }[]).find(
+        (x) => x?.type === 'add_yours' && x.rootId,
+      );
+      if (st?.rootId) it.addYours = summaries.get(st.rootId) ?? null;
+    }
+  }
+
+  private async chainSummary(viewerId: string, rootId: string) {
+    const [count, recent] = await Promise.all([
+      this.prisma.story.count({
+        where: { OR: [{ id: rootId }, { addYoursRootId: rootId }] },
+      }),
+      this.prisma.story.findMany({
+        where: {
+          OR: [{ id: rootId }, { addYoursRootId: rootId }],
+          closeFriendsOnly: false,
+          user: { isPrivate: false, status: UserStatus.ACTIVE },
+        },
+        orderBy: { createdAt: 'desc' },
+        distinct: ['userId'],
+        take: 3,
+        select: { user: { select: authorSelect } },
+      }),
+    ]);
+    const mine = await this.prisma.story.findFirst({
+      where: {
+        userId: viewerId,
+        OR: [{ id: rootId }, { addYoursRootId: rootId }],
+      },
+      select: { id: true },
+    });
+    return {
+      rootId,
+      count,
+      participants: recent.map((r) => r.user),
+      joined: Boolean(mine),
+    };
+  }
+
+  /**
+   * Chain view: the prompt, who started it, and every live story in the
+   * chain the viewer is allowed to see.
+   */
+  async addYoursChain(viewerId: string, rootId: string) {
+    const prompt = await this.chainPrompt(rootId);
+    if (!prompt) throw new NotFoundException('Add Yours chain not found');
+    const root = await this.prisma.story.findUnique({
+      where: { id: rootId },
+      select: { user: { select: authorSelect } },
+    });
+    const [blocked, following, cfOf, total] = await Promise.all([
+      this.prisma.block.findMany({
+        where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
+        select: { blockerId: true, blockedId: true },
+      }),
+      this.prisma.follow.findMany({
+        where: { followerId: viewerId },
+        select: { followingId: true },
+      }),
+      this.prisma.closeFriend.findMany({
+        where: { friendId: viewerId },
+        select: { listId: true, ownerId: true },
+      }),
+      this.prisma.story.count({
+        where: { OR: [{ id: rootId }, { addYoursRootId: rootId }] },
+      }),
+    ]);
+    const blockedIds = new Set(
+      blocked.map((b) => (b.blockerId === viewerId ? b.blockedId : b.blockerId)),
+    );
+    const followingIds = new Set(following.map((f) => f.followingId));
+    const cfLists = new Set(cfOf.map((c) => c.listId));
+    const cfOwners = new Set(cfOf.map((c) => c.ownerId));
+
+    const rows = await this.prisma.story.findMany({
+      where: {
+        OR: [{ id: rootId }, { addYoursRootId: rootId }],
+        expiresAt: { gt: new Date() },
+        user: { status: UserStatus.ACTIVE },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 120,
+      include: {
+        user: { select: { ...authorSelect, isPrivate: true } },
+        likes: { where: { userId: viewerId }, select: { id: true } },
+        _count: { select: { views: true, likes: true } },
+      },
+    });
+    const visible = rows.filter((s) => {
+      if (s.userId === viewerId) return true;
+      if (blockedIds.has(s.userId)) return false;
+      if (s.user.isPrivate && !followingIds.has(s.userId)) return false;
+      if (s.closeFriendsOnly) {
+        return s.closeFriendsListId
+          ? cfLists.has(s.closeFriendsListId)
+          : cfOwners.has(s.userId);
+      }
+      return true;
+    });
+    return {
+      rootId,
+      prompt,
+      startedBy: root?.user ?? null,
+      total,
+      joined: rows.some((s) => s.userId === viewerId),
+      items: visible.slice(0, 60).map((s) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { isPrivate, ...user } = s.user;
+        return this.toStoryDto({ ...s, user }, viewerId, false);
+      }),
+    };
+  }
+
   private toStoryDto(
     s: {
       id: string;
@@ -734,7 +946,10 @@ export class StoriesService {
       mediaType,
       caption: s.caption,
       closeFriendsOnly: s.closeFriendsOnly,
-      stickers: (s as { stickers?: unknown }).stickers ?? [],
+      stickers: this.withAddYoursRoot(
+        (s as { stickers?: unknown }).stickers,
+        s.id,
+      ),
       ttlHours: (s as { ttlHours?: number }).ttlHours ?? 24,
       expiresAt: s.expiresAt,
       createdAt: s.createdAt,

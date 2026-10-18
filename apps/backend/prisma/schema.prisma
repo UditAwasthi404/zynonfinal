@@ -940,9 +940,12 @@ model Story {
   likes              StoryLike[]
   shares             Message[]        @relation("SharedStory")
   pollVotes          StoryPollVote[]
+  /// "Add Yours" chain this story responds to (the chain's first story id)
+  addYoursRootId     String?
 
   @@index([userId, expiresAt])
   @@index([expiresAt, createdAt])
+  @@index([addYoursRootId, createdAt])
 }
 
 model StoryHighlight {
