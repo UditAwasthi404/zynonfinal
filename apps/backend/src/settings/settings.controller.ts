@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -113,25 +114,54 @@ export class SettingsController {
     return this.settingsService.unmuteUser(user.id, username);
   }
 
+  @Get('close-friend-lists')
+  closeFriendLists(@CurrentUser() user: AuthUser) {
+    return this.settingsService.listCloseFriendLists(user.id);
+  }
+
+  @Post('close-friend-lists')
+  createCloseFriendList(
+    @CurrentUser() user: AuthUser,
+    @Body() body: { name: string },
+  ) {
+    return this.settingsService.createCloseFriendList(user.id, body.name);
+  }
+
+  @Delete('close-friend-lists/:listId')
+  deleteCloseFriendList(
+    @CurrentUser() user: AuthUser,
+    @Param('listId') listId: string,
+  ) {
+    return this.settingsService.deleteCloseFriendList(user.id, listId);
+  }
+
   @Get('close-friends')
-  closeFriends(@CurrentUser() user: AuthUser) {
-    return this.settingsService.listCloseFriends(user.id);
+  closeFriends(
+    @CurrentUser() user: AuthUser,
+    @Query('listId') listId?: string,
+  ) {
+    return this.settingsService.listCloseFriends(user.id, listId);
   }
 
   @Post('close-friends')
   addCloseFriend(
     @CurrentUser() user: AuthUser,
-    @Body() body: UsernameBodyDto,
+    @Body() body: UsernameBodyDto & { listId?: string },
   ) {
-    return this.settingsService.addCloseFriend(user.id, body.username);
+    return this.settingsService.addCloseFriend(
+      user.id,
+      body.username,
+      body.listId,
+    );
   }
 
   @Delete('close-friends/:username')
   removeCloseFriend(
     @CurrentUser() user: AuthUser,
     @Param('username') username: string,
+    @Query('listId') listId?: string,
   ) {
-    return this.settingsService.removeCloseFriend(user.id, username);
+    return this.settingsService.removeCloseFriend(user.id, username, listId);
   }
 
   @Get('favorites')

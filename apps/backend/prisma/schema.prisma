@@ -184,8 +184,11 @@ model User {
   mutedReceived        MutedUser[]     @relation("MutedReceived")
   closeFriends         CloseFriend[]   @relation("CloseFriendOwner")
   closeFriendOf        CloseFriend[]   @relation("CloseFriendMember")
+  closeFriendLists     CloseFriendList[] @relation("CloseFriendListOwner")
   favorites            Favorite[]      @relation("FavoriteOwner")
   favoritedBy          Favorite[]      @relation("FavoriteMember")
+  storyHighlights      StoryHighlight[]
+  feedFeedback         FeedFeedback[]
   conversationsLow     Conversation[]  @relation("ConversationUserLow")
   conversationsHigh    Conversation[]  @relation("ConversationUserHigh")
   conversationMembers  ConversationMember[]
@@ -237,6 +240,10 @@ model UserSettings {
   limitInteractions          Boolean        @default(false)
   /// Notification prefs (JSON map of category → enabled)
   notifications              Json           @default("{}")
+  /// Home feed mode: FOLLOWING | FAVORITES | LATEST | SUGGESTED (Z4)
+  feedMode                   String         @default("FOLLOWING")
+  /// Suggested / ranked mix opt-in (default off — above IG)
+  suggestedFeedEnabled       Boolean        @default(false)
   updatedAt                  DateTime       @updatedAt
 }
 
@@ -294,16 +301,33 @@ model MutedUser {
   @@index([muterId])
 }
 
+/// Named Close Friends lists (Z2+) — default list name "Close Friends"
+model CloseFriendList {
+  id        String        @id @default(cuid())
+  ownerId   String
+  owner     User          @relation("CloseFriendListOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime      @default(now())
+  members   CloseFriend[]
+  stories   Story[]
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
 model CloseFriend {
-  id        String   @id @default(cuid())
+  id        String         @id @default(cuid())
   ownerId   String
   friendId  String
-  owner     User     @relation("CloseFriendOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  friend    User     @relation("CloseFriendMember", fields: [friendId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  listId    String
+  owner     User           @relation("CloseFriendOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  friend    User           @relation("CloseFriendMember", fields: [friendId], references: [id], onDelete: Cascade)
+  list      CloseFriendList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
 
-  @@unique([ownerId, friendId])
+  @@unique([listId, friendId])
   @@index([ownerId])
+  @@index([listId])
 }
 
 /// Feed prioritization list (Z1) — posts from these authors sort above others
@@ -342,6 +366,8 @@ model Post {
   caption    String?
   /// Accessibility description for cover / primary media
   altText    String?
+  /// Free-text location label (Z1)
+  location   String?
   /// When set, post is archived (hidden from profile grid / feed for others)
   archivedAt DateTime?
   createdAt  DateTime    @default(now())
@@ -735,25 +761,84 @@ model AuthEvent {
   @@index([type, createdAt])
 }
 
-/// Ephemeral story — expires 24h after create
+/// Ephemeral story — default 24h; ttlHours allows 12/24/48/168 (Z2+)
 model Story {
-  id               String      @id @default(cuid())
-  userId           String
-  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                 String           @id @default(cuid())
+  userId             String
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Media path/URL (image or short video)
-  imageUrl         String
-  mediaType        MediaKind   @default(IMAGE)
-  caption          String?
-  /// If true, only Close Friends of the author can view
-  closeFriendsOnly Boolean     @default(false)
-  expiresAt        DateTime
-  createdAt        DateTime    @default(now())
-  views            StoryView[]
-  likes            StoryLike[]
-  shares           Message[]   @relation("SharedStory")
+  imageUrl           String
+  mediaType          MediaKind        @default(IMAGE)
+  caption            String?
+  /// Stickers JSON: [{ type: 'text'|'mention'|'poll', ... }]
+  stickers           Json             @default("[]")
+  /// If true, only members of closeFriendsListId (or default CF list) can view
+  closeFriendsOnly   Boolean          @default(false)
+  closeFriendsListId String?
+  closeFriendsList   CloseFriendList? @relation(fields: [closeFriendsListId], references: [id], onDelete: SetNull)
+  /// 12 | 24 | 48 | 168
+  ttlHours           Int              @default(24)
+  expiresAt          DateTime
+  createdAt          DateTime         @default(now())
+  views              StoryView[]
+  likes              StoryLike[]
+  shares             Message[]        @relation("SharedStory")
 
   @@index([userId, expiresAt])
   @@index([expiresAt, createdAt])
+}
+
+model StoryHighlight {
+  id        String               @id @default(cuid())
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  coverUrl  String?
+  sortOrder Int                  @default(0)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  items     StoryHighlightItem[]
+
+  @@index([userId, sortOrder])
+}
+
+/// Snapshot of story media so highlights survive 24h expiry
+model StoryHighlightItem {
+  id          String         @id @default(cuid())
+  highlightId String
+  highlight   StoryHighlight @relation(fields: [highlightId], references: [id], onDelete: Cascade)
+  /// Original story id if still present (optional)
+  storyId     String?
+  imageUrl    String
+  mediaType   MediaKind      @default(IMAGE)
+  caption     String?
+  stickers    Json           @default("[]")
+  sortOrder   Int            @default(0)
+  createdAt   DateTime       @default(now())
+
+  @@index([highlightId, sortOrder])
+}
+
+enum FeedFeedbackType {
+  SEE_FEWER
+  NOT_INTERESTED
+}
+
+model FeedFeedback {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String?
+  authorId  String?
+  type      FeedFeedbackType
+  /// Optional topic/hashtag muted
+  topic     String?
+  expiresAt DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, authorId])
+  @@index([userId, type])
 }
 
 model StoryView {

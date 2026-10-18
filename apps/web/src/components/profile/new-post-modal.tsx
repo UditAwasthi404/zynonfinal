@@ -43,7 +43,12 @@ export function NewPostModal({
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [altText, setAltText] = useState("");
+  const [location, setLocation] = useState("");
   const [tagsInput, setTagsInput] = useState("");
+  const [tagChips, setTagChips] = useState<string[]>([]);
+  const [tagSuggestions, setTagSuggestions] = useState<
+    { username: string; fullName: string | null }[]
+  >([]);
   const [draftBanner, setDraftBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -59,7 +64,10 @@ export function NewPostModal({
     setImageUrl("");
     setCaption("");
     setAltText("");
+    setLocation("");
     setTagsInput("");
+    setTagChips([]);
+    setTagSuggestions([]);
     setDraftBanner(null);
     setError(null);
     setDragging(false);
@@ -173,26 +181,59 @@ export function NewPostModal({
     if (inputRef.current) inputRef.current.value = "";
   }
 
+  useEffect(() => {
+    const term = tagsInput.trim().replace(/^@/, "");
+    if (term.length < 1) {
+      setTagSuggestions([]);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      void api
+        .searchProfiles(term)
+        .then((rows) =>
+          setTagSuggestions(
+            rows
+              .filter((r) => !tagChips.includes(r.username))
+              .slice(0, 6)
+              .map((r) => ({ username: r.username, fullName: r.fullName })),
+          ),
+        )
+        .catch(() => setTagSuggestions([]));
+    }, 200);
+    return () => window.clearTimeout(t);
+  }, [tagsInput, tagChips]);
+
+  function addTagChip(username: string) {
+    const u = username.replace(/^@/, "").trim().toLowerCase();
+    if (!u || tagChips.includes(u)) return;
+    setTagChips((prev) => [...prev, u].slice(0, 20));
+    setTagsInput("");
+    setTagSuggestions([]);
+  }
+
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     try {
+      const fromInput = tagsInput
+        .split(/[\s,]+/)
+        .map((t) => t.replace(/^@/, "").trim().toLowerCase())
+        .filter(Boolean);
+      const taggedUsernames = [...new Set([...tagChips, ...fromInput])];
+      const locationValue = location.trim() || undefined;
       if (mode === "upload") {
         if (!files.length || !previewUrl) {
           throw new ApiError("Choose a photo or video to upload", 400);
         }
         // Hand blob to the upload queue; effect cleanup must not revoke it
         transferredBlobs.current.add(previewUrl);
-        const taggedUsernames = tagsInput
-          .split(/[\s,]+/)
-          .map((t) => t.replace(/^@/, "").trim())
-          .filter(Boolean);
         enqueuePost({
           file: files[0],
           files,
           previewUrl,
           caption,
           altText,
+          location: locationValue,
           taggedUsernames,
         });
         setFiles([]);
@@ -201,15 +242,12 @@ export function NewPostModal({
       } else {
         const finalUrl = imageUrl.trim();
         if (!finalUrl) throw new ApiError("Enter a media URL", 400);
-        const taggedUsernames = tagsInput
-          .split(/[\s,]+/)
-          .map((t) => t.replace(/^@/, "").trim())
-          .filter(Boolean);
         enqueuePost({
           imageUrl: finalUrl,
           previewUrl: finalUrl,
           caption,
           altText,
+          location: locationValue,
           taggedUsernames,
         });
       }
@@ -438,13 +476,65 @@ export function NewPostModal({
                   disabled={pending}
                 />
               </Field>
-              <Field label="Tag people" hint="Usernames, comma or space separated">
+              <Field label="Location" hint="Optional place name">
+                <Input
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  maxLength={120}
+                  placeholder="Where was this?"
+                  disabled={pending}
+                />
+              </Field>
+              <Field label="Tag people" hint="Search and add chips">
+                {tagChips.length ? (
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {tagChips.map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        disabled={pending}
+                        onClick={() =>
+                          setTagChips((prev) => prev.filter((x) => x !== u))
+                        }
+                        className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface-soft)] px-2.5 py-1 text-xs font-semibold"
+                      >
+                        @{u} ×
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 <Input
                   value={tagsInput}
                   onChange={(e) => setTagsInput(e.target.value)}
-                  placeholder="@friend another_user"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === ",") {
+                      e.preventDefault();
+                      if (tagsInput.trim()) addTagChip(tagsInput);
+                    }
+                  }}
+                  placeholder="Search username"
                   disabled={pending}
                 />
+                {tagSuggestions.length ? (
+                  <ul className="mt-1.5 overflow-hidden rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)]">
+                    {tagSuggestions.map((s) => (
+                      <li key={s.username}>
+                        <button
+                          type="button"
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[var(--z-hover)]"
+                          onClick={() => addTagChip(s.username)}
+                        >
+                          <span className="font-semibold">@{s.username}</span>
+                          {s.fullName ? (
+                            <span className="text-[var(--z-muted)]">
+                              {s.fullName}
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </Field>
 
               <div>

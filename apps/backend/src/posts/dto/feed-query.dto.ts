@@ -12,4 +12,9 @@ export class FeedQueryDto {
   @Min(1)
   @Max(50)
   limit?: number;
+
+  /** FOLLOWING | FAVORITES | LATEST | SUGGESTED */
+  @IsOptional()
+  @IsString()
+  mode?: string;
 }

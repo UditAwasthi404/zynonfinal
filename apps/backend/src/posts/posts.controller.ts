@@ -48,7 +48,24 @@ export class PostsController {
     return this.postsService.feed(user.id, {
       cursor: query.cursor,
       limit: query.limit,
+      mode: query.mode,
     });
+  }
+
+  @Post('posts/feed/feedback')
+  feedFeedback(
+    @CurrentUser() user: AuthUser,
+    @Body() body: import('./dto/feed-feedback.dto').FeedFeedbackDto,
+  ) {
+    return this.postsService.submitFeedFeedback(user.id, body);
+  }
+
+  @Post('posts/bulk-archive')
+  bulkArchive(
+    @CurrentUser() user: AuthUser,
+    @Body() body: { postIds: string[] },
+  ) {
+    return this.postsService.bulkArchive(user.id, body.postIds ?? []);
   }
 
   @Get('posts/explore')

@@ -30,6 +30,57 @@ export class StoriesController {
     return this.stories.tray(user.id);
   }
 
+  @Get('highlights')
+  myHighlights(@CurrentUser() user: AuthUser) {
+    return this.stories.listHighlights(user.id);
+  }
+
+  @Get('user/:username/highlights')
+  async userHighlights(
+    @CurrentUser() user: AuthUser,
+    @Param('username') username: string,
+  ) {
+    const target = await this.stories.resolveUserId(username);
+    return this.stories.listHighlights(user.id, target);
+  }
+
+  @Get('highlights/:highlightId')
+  getHighlight(
+    @CurrentUser() user: AuthUser,
+    @Param('highlightId') highlightId: string,
+  ) {
+    return this.stories.getHighlight(user.id, highlightId);
+  }
+
+  @Post('highlights')
+  createHighlight(
+    @CurrentUser() user: AuthUser,
+    @Body() body: { title: string },
+  ) {
+    return this.stories.createHighlight(user.id, body.title);
+  }
+
+  @Post('highlights/:highlightId/items')
+  addHighlightItem(
+    @CurrentUser() user: AuthUser,
+    @Param('highlightId') highlightId: string,
+    @Body() body: { storyId: string },
+  ) {
+    return this.stories.addStoryToHighlight(
+      user.id,
+      highlightId,
+      body.storyId,
+    );
+  }
+
+  @Delete('highlights/:highlightId')
+  deleteHighlight(
+    @CurrentUser() user: AuthUser,
+    @Param('highlightId') highlightId: string,
+  ) {
+    return this.stories.deleteHighlight(user.id, highlightId);
+  }
+
   /** Multipart (S3/local fallback) or JSON `{ imageUrl }` after Cloudinary direct upload */
   @Post()
   @UseInterceptors(
@@ -43,12 +94,23 @@ export class StoriesController {
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() body: CreateStoryDto,
   ) {
+    let stickers = body.stickers;
+    if (typeof stickers === 'string') {
+      try {
+        stickers = JSON.parse(stickers) as unknown[];
+      } catch {
+        stickers = [];
+      }
+    }
     return this.stories.create(user.id, {
       file,
       imageUrl: body.imageUrl,
       mediaType: body.mediaType,
       caption: body.caption,
       closeFriendsOnly: Boolean(body.closeFriendsOnly),
+      closeFriendsListId: body.closeFriendsListId,
+      ttlHours: body.ttlHours,
+      stickers,
     });
   }
 

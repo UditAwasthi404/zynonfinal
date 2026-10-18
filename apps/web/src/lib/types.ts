@@ -65,6 +65,8 @@ export type SessionDeviceView = {
 
 export type AudienceOption = "EVERYONE" | "FOLLOWERS" | "FOLLOWING" | "OFF";
 
+export type FeedMode = "FOLLOWING" | "FAVORITES" | "LATEST" | "SUGGESTED";
+
 export type UserSettings = {
   isPrivate: boolean;
   allowTagsFrom: AudienceOption;
@@ -79,6 +81,8 @@ export type UserSettings = {
   allowRemixes: boolean;
   limitInteractions: boolean;
   notifications: Record<string, boolean>;
+  feedMode?: FeedMode;
+  suggestedFeedEnabled?: boolean;
   updatedAt: string;
 };
 
@@ -149,6 +153,7 @@ export type PostItem = {
   media?: PostMediaItem[];
   caption: string | null;
   altText?: string | null;
+  location?: string | null;
   hashtags?: string[];
   taggedUsers?: PostAuthor[];
   createdAt: string;
@@ -161,6 +166,8 @@ export type PostItem = {
   isOwn?: boolean;
   /** Author is on viewer’s Favorites list */
   fromFavorite?: boolean;
+  /** Why this post appears in the ranked feed (Z4) */
+  rankReason?: string | null;
 };
 
 export type PostDraft = {
@@ -181,6 +188,23 @@ export type SaveCollection = {
 export type FeedPage = {
   items: PostItem[];
   nextCursor: string | null;
+  mode?: FeedMode;
+  caughtUp?: boolean;
+};
+
+export type CloseFriendList = {
+  id: string;
+  name: string;
+  membersCount: number;
+  createdAt: string;
+};
+
+export type StoryHighlight = {
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  itemsCount: number;
+  sortOrder?: number;
 };
 
 export type CommentItem = {
@@ -344,12 +368,25 @@ export type GifItem = {
   kind?: "gif" | "sticker";
 };
 
+export type StorySticker =
+  | { type: "text"; text: string; x?: number; y?: number }
+  | { type: "mention"; username: string; x?: number; y?: number }
+  | {
+      type: "poll";
+      question: string;
+      options: string[];
+      x?: number;
+      y?: number;
+    };
+
 export type StoryItem = {
   id: string;
   imageUrl: string;
   mediaType?: MediaKind;
   caption: string | null;
   closeFriendsOnly: boolean;
+  stickers?: StorySticker[];
+  ttlHours?: number;
   expiresAt: string;
   createdAt: string;
   user: ChatUser;

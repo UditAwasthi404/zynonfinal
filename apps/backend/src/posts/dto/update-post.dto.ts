@@ -23,4 +23,9 @@ export class UpdatePostDto {
   @IsString({ each: true })
   @MaxLength(30, { each: true })
   taggedUsernames?: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  location?: string | null;
 }

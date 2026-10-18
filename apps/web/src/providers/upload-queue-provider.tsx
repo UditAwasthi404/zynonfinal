@@ -22,6 +22,7 @@ export type UploadJob = {
   previewUrl: string;
   caption: string;
   altText?: string;
+  location?: string;
   taggedUsernames?: string[];
   mode: "file" | "url";
   file?: File;
@@ -43,6 +44,7 @@ type UploadQueueContextValue = {
     imageUrl?: string;
     caption?: string;
     altText?: string;
+    location?: string;
     taggedUsernames?: string[];
     previewUrl: string;
   }) => string;
@@ -113,6 +115,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             mediaType,
             caption: next.caption.trim() || undefined,
             altText: next.altText?.trim() || undefined,
+            location: next.location?.trim() || undefined,
             taggedUsernames: next.taggedUsernames?.length
               ? next.taggedUsernames
               : undefined,
@@ -164,6 +167,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       imageUrl?: string;
       caption?: string;
       altText?: string;
+      location?: string;
       taggedUsernames?: string[];
       previewUrl: string;
     }) => {
@@ -184,6 +188,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         previewUrl: input.previewUrl,
         caption: input.caption?.trim() ?? "",
         altText: input.altText?.trim() || undefined,
+        location: input.location?.trim() || undefined,
         taggedUsernames: input.taggedUsernames,
         mode: files?.length || input.file ? "file" : "url",
         file: primary,

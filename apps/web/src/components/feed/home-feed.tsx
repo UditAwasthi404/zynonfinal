@@ -4,8 +4,9 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@zynon/shared";
+import { api } from "@/lib/api";
 import { postPath } from "@/lib/post-url";
-import type { FeedPage } from "@/lib/types";
+import type { FeedMode, FeedPage } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { useDeltaSync } from "@/hooks/use-delta-sync";
 import { useHomeFeed } from "@/hooks/use-home-feed";
@@ -18,6 +19,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { FeedPostCard } from "./feed-post-card";
 import { FollowSuggestions } from "./follow-suggestions";
+
+const FEED_MODES: { id: FeedMode; label: string }[] = [
+  { id: "FOLLOWING", label: "Following" },
+  { id: "FAVORITES", label: "Favorites" },
+  { id: "LATEST", label: "Latest" },
+  { id: "SUGGESTED", label: "Suggested" },
+];
 
 function PrefetchSentinel({ onVisible }: { onVisible: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -51,25 +59,39 @@ export function HomeFeed() {
   const client = useQueryClient();
   const { user, loading: authLoading } = useAuth();
   const [newPostOpen, setNewPostOpen] = useState(false);
-  const enabled = Boolean(user) && !authLoading;
-  useDeltaSync(enabled);
+  const [mode, setMode] = useState<FeedMode>("FOLLOWING");
+  const [modeReady, setModeReady] = useState(false);
+  const enabled = Boolean(user) && !authLoading && modeReady;
+  useDeltaSync(Boolean(user) && !authLoading);
+
+  useEffect(() => {
+    if (!user) return;
+    void api
+      .getSettings()
+      .then((s) => {
+        if (s.feedMode) setMode(s.feedMode);
+      })
+      .catch(() => undefined)
+      .finally(() => setModeReady(true));
+  }, [user]);
 
   const {
     items,
+    caughtUp,
     error,
     isLoading,
     isFetchingNextPage,
     hasNextPage,
     onNearEnd,
     onPostPressIn,
-  } = useHomeFeed(enabled);
+  } = useHomeFeed(enabled, mode);
 
   useEffect(() => {
     if (authLoading) return;
     if (!user) router.replace("/login");
   }, [authLoading, user, router]);
 
-  if (authLoading || !user) {
+  if (authLoading || !user || !modeReady) {
     return <LoadingScreen label="Opening Home…" />;
   }
 
@@ -86,10 +108,28 @@ export function HomeFeed() {
           <div>
             <p className="z-glyph mb-1.5">Home</p>
             <h1 className="z-page-title">Feed</h1>
-            <p className="z-page-sub">From people you follow</p>
+            <p className="z-page-sub">Choose what you see</p>
           </div>
           <Button onClick={() => setNewPostOpen(true)}>New post</Button>
         </header>
+
+        <div className="mb-4 flex flex-wrap gap-1.5">
+          {FEED_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setMode(m.id)}
+              className={[
+                "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
+                mode === m.id
+                  ? "bg-[var(--z-text)] text-[var(--z-bg)]"
+                  : "border border-[var(--z-border)] text-[var(--z-muted)] hover:text-[var(--z-text)]",
+              ].join(" ")}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
 
         <StoriesTray />
         <FollowSuggestions />
@@ -168,7 +208,7 @@ export function HomeFeed() {
                   }}
                   onRemoved={(id) => {
                     client.setQueryData(
-                      queryKeys.feed.home(),
+                      queryKeys.feed.home(mode),
                       (
                         data:
                           | { pages: FeedPage[]; pageParams: unknown[] }
@@ -188,6 +228,30 @@ export function HomeFeed() {
                 />
               </div>
             ))}
+            {caughtUp && !hasNextPage ? (
+              <div className="rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface-soft)] px-5 py-6 text-center">
+                <p className="font-display text-base font-semibold tracking-tight">
+                  You’re all caught up
+                </p>
+                <p className="mt-1 text-sm text-[var(--z-muted)]">
+                  Try Suggested or Explore for more.
+                </p>
+                <div className="mt-4 flex justify-center gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() => setMode("SUGGESTED")}
+                  >
+                    Suggested
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => router.push("/explore")}
+                  >
+                    Explore
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             {hasNextPage ? (
               <div className="flex justify-center pt-2">
                 <Button

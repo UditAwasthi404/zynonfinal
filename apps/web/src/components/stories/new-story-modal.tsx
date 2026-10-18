@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import type { CloseFriendList, StorySticker } from "@/lib/types";
 import { Modal } from "@/components/profile/modal";
 import { Button } from "@/components/ui/button";
 
@@ -9,6 +10,12 @@ const ACCEPT =
   "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime";
 const MAX_IMAGE = 8 * 1024 * 1024;
 const MAX_VIDEO = 50 * 1024 * 1024;
+const TTL_OPTIONS = [
+  { hours: 12, label: "12h" },
+  { hours: 24, label: "24h" },
+  { hours: 48, label: "48h" },
+  { hours: 168, label: "7d" },
+];
 
 function formatBytes(n: number) {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -29,12 +36,29 @@ export function NewStoryModal({
   const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [closeFriendsOnly, setCloseFriendsOnly] = useState(false);
+  const [lists, setLists] = useState<CloseFriendList[]>([]);
+  const [listId, setListId] = useState<string>("");
+  const [ttlHours, setTtlHours] = useState(24);
+  const [stickerText, setStickerText] = useState("");
+  const [mention, setMention] = useState("");
+  const [pollQ, setPollQ] = useState("");
+  const [pollA, setPollA] = useState("");
+  const [pollB, setPollB] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     if (!open) reset();
+    else {
+      void api
+        .listCloseFriendLists()
+        .then((rows) => {
+          setLists(rows);
+          setListId(rows[0]?.id ?? "");
+        })
+        .catch(() => undefined);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -44,6 +68,12 @@ export function NewStoryModal({
     setPreview(null);
     setCaption("");
     setCloseFriendsOnly(false);
+    setTtlHours(24);
+    setStickerText("");
+    setMention("");
+    setPollQ("");
+    setPollA("");
+    setPollB("");
     setError(null);
     setDragging(false);
     setBusy(false);
@@ -78,6 +108,27 @@ export function NewStoryModal({
     }
     setFile(f);
     setPreview(URL.createObjectURL(f));
+  }
+
+  function buildStickers(): StorySticker[] {
+    const stickers: StorySticker[] = [];
+    if (stickerText.trim()) {
+      stickers.push({ type: "text", text: stickerText.trim() });
+    }
+    if (mention.trim()) {
+      stickers.push({
+        type: "mention",
+        username: mention.replace(/^@/, "").trim().toLowerCase(),
+      });
+    }
+    if (pollQ.trim() && pollA.trim() && pollB.trim()) {
+      stickers.push({
+        type: "poll",
+        question: pollQ.trim(),
+        options: [pollA.trim(), pollB.trim()],
+      });
+    }
+    return stickers;
   }
 
   const isVideo = Boolean(file?.type.startsWith("video/"));
@@ -202,6 +253,30 @@ export function NewStoryModal({
           className="h-11 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] px-3.5 text-sm outline-none focus:border-[var(--z-accent)] focus:ring-[3px] focus:ring-[var(--z-ring)]"
         />
 
+        <div>
+          <p className="mb-1.5 text-xs font-semibold text-[var(--z-muted)]">
+            Expires in
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {TTL_OPTIONS.map((o) => (
+              <button
+                key={o.hours}
+                type="button"
+                disabled={busy}
+                onClick={() => setTtlHours(o.hours)}
+                className={[
+                  "rounded-full px-3 py-1 text-xs font-semibold",
+                  ttlHours === o.hours
+                    ? "bg-[var(--z-text)] text-[var(--z-bg)]"
+                    : "border border-[var(--z-border)] text-[var(--z-muted)]",
+                ].join(" ")}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <label className="flex items-center gap-2.5 text-sm">
           <input
             type="checkbox"
@@ -212,6 +287,64 @@ export function NewStoryModal({
           />
           Close Friends only
         </label>
+
+        {closeFriendsOnly && lists.length > 0 ? (
+          <select
+            value={listId}
+            disabled={busy}
+            onChange={(e) => setListId(e.target.value)}
+            className="h-10 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
+          >
+            {lists.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name} ({l.membersCount})
+              </option>
+            ))}
+          </select>
+        ) : null}
+
+        <div className="space-y-2 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface-soft)] p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+            Stickers
+          </p>
+          <input
+            value={stickerText}
+            onChange={(e) => setStickerText(e.target.value)}
+            disabled={busy}
+            placeholder="Text sticker"
+            className="h-9 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
+          />
+          <input
+            value={mention}
+            onChange={(e) => setMention(e.target.value)}
+            disabled={busy}
+            placeholder="@mention"
+            className="h-9 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
+          />
+          <input
+            value={pollQ}
+            onChange={(e) => setPollQ(e.target.value)}
+            disabled={busy}
+            placeholder="Poll question"
+            className="h-9 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              value={pollA}
+              onChange={(e) => setPollA(e.target.value)}
+              disabled={busy}
+              placeholder="Option A"
+              className="h-9 rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
+            />
+            <input
+              value={pollB}
+              onChange={(e) => setPollB(e.target.value)}
+              disabled={busy}
+              placeholder="Option B"
+              className="h-9 rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
+            />
+          </div>
+        </div>
 
         {error ? (
           <p className="rounded-[var(--z-radius-sm)] border border-[var(--z-danger)]/30 bg-[var(--z-danger-soft)] px-3 py-2 text-sm text-[var(--z-danger)]">
@@ -226,8 +359,17 @@ export function NewStoryModal({
             if (!file) return;
             setBusy(true);
             setError(null);
+            const stickers = buildStickers();
             void api
-              .createStory({ file, caption, closeFriendsOnly })
+              .createStory({
+                file,
+                caption,
+                closeFriendsOnly,
+                closeFriendsListId:
+                  closeFriendsOnly && listId ? listId : undefined,
+                ttlHours,
+                stickers: stickers.length ? stickers : undefined,
+              })
               .then(() => {
                 reset();
                 onCreated();

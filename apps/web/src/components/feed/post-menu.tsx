@@ -105,6 +105,44 @@ export function PostMenu({
     }
   }
 
+  async function seeFewer() {
+    if (!post.author || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.submitFeedFeedback({
+        type: "SEE_FEWER",
+        postId: post.id,
+        authorId: post.author.id,
+      });
+      setOpen(false);
+      onDeleted?.();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update feed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function notInterested() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.submitFeedFeedback({
+        type: "NOT_INTERESTED",
+        postId: post.id,
+        authorId: post.author?.id,
+      });
+      setOpen(false);
+      onDeleted?.();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update feed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function editCaption() {
     if (!isOwn || busy) return;
     const next = window.prompt("Edit caption", post.caption ?? "");
@@ -178,10 +216,22 @@ export function PostMenu({
                   </SheetItem>
                 </>
               ) : post.author ? (
-                <SheetItem danger onClick={() => void unfollow()} disabled={busy}>
-                  Unfollow @{post.author.username}
+                <>
+                  <SheetItem onClick={() => void notInterested()} disabled={busy}>
+                    Not interested
+                  </SheetItem>
+                  <SheetItem onClick={() => void seeFewer()} disabled={busy}>
+                    See fewer from @{post.author.username}
+                  </SheetItem>
+                  <SheetItem danger onClick={() => void unfollow()} disabled={busy}>
+                    Unfollow @{post.author.username}
+                  </SheetItem>
+                </>
+              ) : (
+                <SheetItem onClick={() => void notInterested()} disabled={busy}>
+                  Not interested
                 </SheetItem>
-              ) : null}
+              )}
               {onShare ? (
                 <SheetItem
                   onClick={() => {

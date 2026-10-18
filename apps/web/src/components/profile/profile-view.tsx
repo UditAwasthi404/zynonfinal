@@ -14,6 +14,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "./avatar";
 import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
+import { HighlightsRow } from "@/components/stories/highlights-row";
 import { NewPostModal } from "./new-post-modal";
 import { PostsGrid } from "./posts-grid";
 
@@ -372,6 +373,10 @@ export function ProfileView({ username }: { username: string }) {
         <div className="pt-1">
           {profile.canViewContent ? (
             <>
+              <HighlightsRow
+                username={profile.username}
+                isOwnProfile={profile.isOwnProfile}
+              />
               <div className="flex justify-center">
                 <div className="flex items-center gap-1.5 px-3 py-3 text-xs font-semibold uppercase tracking-[0.1em] text-[var(--z-muted)]">
                   <svg

@@ -69,6 +69,8 @@ export class SettingsService {
       limitInteractions: settings.limitInteractions,
       notifications:
         (settings.notifications as Record<string, boolean> | null) ?? {},
+      feedMode: settings.feedMode ?? 'FOLLOWING',
+      suggestedFeedEnabled: settings.suggestedFeedEnabled ?? false,
       updatedAt: settings.updatedAt,
     };
   }
@@ -143,6 +145,20 @@ export class SettingsService {
       settingsData.limitInteractions = dto.limitInteractions;
     if (dto.notifications !== undefined)
       settingsData.notifications = dto.notifications;
+    if (dto.feedMode !== undefined) {
+      const allowed = new Set([
+        'FOLLOWING',
+        'FAVORITES',
+        'LATEST',
+        'SUGGESTED',
+      ]);
+      if (!allowed.has(dto.feedMode)) {
+        throw new BadRequestException('Invalid feedMode');
+      }
+      settingsData.feedMode = dto.feedMode;
+    }
+    if (dto.suggestedFeedEnabled !== undefined)
+      settingsData.suggestedFeedEnabled = dto.suggestedFeedEnabled;
 
     if (Object.keys(settingsData).length > 0) {
       await this.prisma.userSettings.update({
@@ -417,11 +433,70 @@ export class SettingsService {
     return { muted: false as const };
   }
 
-  // —— Close friends ——
+  // —— Close friends (multi-list Z2) ——
 
-  async listCloseFriends(userId: string) {
-    const rows = await this.prisma.closeFriend.findMany({
+  async ensureDefaultCloseFriendList(userId: string) {
+    return this.prisma.closeFriendList.upsert({
+      where: {
+        ownerId_name: { ownerId: userId, name: 'Close Friends' },
+      },
+      create: { ownerId: userId, name: 'Close Friends' },
+      update: {},
+    });
+  }
+
+  async listCloseFriendLists(userId: string) {
+    await this.ensureDefaultCloseFriendList(userId);
+    const lists = await this.prisma.closeFriendList.findMany({
       where: { ownerId: userId },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        _count: { select: { members: true } },
+      },
+    });
+    return lists.map((l) => ({
+      id: l.id,
+      name: l.name,
+      membersCount: l._count.members,
+      createdAt: l.createdAt,
+    }));
+  }
+
+  async createCloseFriendList(userId: string, name: string) {
+    const trimmed = name.trim();
+    if (!trimmed) throw new BadRequestException('Name required');
+    try {
+      const list = await this.prisma.closeFriendList.create({
+        data: { ownerId: userId, name: trimmed },
+      });
+      return { id: list.id, name: list.name, membersCount: 0, createdAt: list.createdAt };
+    } catch {
+      throw new BadRequestException('List name already exists');
+    }
+  }
+
+  async deleteCloseFriendList(userId: string, listId: string) {
+    const list = await this.prisma.closeFriendList.findFirst({
+      where: { id: listId, ownerId: userId },
+    });
+    if (!list) throw new NotFoundException('List not found');
+    if (list.name === 'Close Friends') {
+      throw new BadRequestException('Cannot delete the default list');
+    }
+    await this.prisma.closeFriendList.delete({ where: { id: listId } });
+    return { deleted: true as const };
+  }
+
+  async listCloseFriends(userId: string, listId?: string) {
+    const list = listId
+      ? await this.prisma.closeFriendList.findFirst({
+          where: { id: listId, ownerId: userId },
+        })
+      : await this.ensureDefaultCloseFriendList(userId);
+    if (!list) throw new NotFoundException('List not found');
+
+    const rows = await this.prisma.closeFriend.findMany({
+      where: { ownerId: userId, listId: list.id },
       include: {
         friend: {
           select: {
@@ -437,26 +512,43 @@ export class SettingsService {
     return rows.map((r) => r.friend);
   }
 
-  async addCloseFriend(userId: string, username: string) {
+  async addCloseFriend(userId: string, username: string, listId?: string) {
     const target = await this.requireActiveUser(username);
     if (target.id === userId) {
       throw new BadRequestException('You cannot add yourself');
     }
+    const list = listId
+      ? await this.prisma.closeFriendList.findFirst({
+          where: { id: listId, ownerId: userId },
+        })
+      : await this.ensureDefaultCloseFriendList(userId);
+    if (!list) throw new NotFoundException('List not found');
+
     await this.prisma.closeFriend.upsert({
       where: {
-        ownerId_friendId: { ownerId: userId, friendId: target.id },
+        listId_friendId: { listId: list.id, friendId: target.id },
       },
-      create: { ownerId: userId, friendId: target.id },
+      create: {
+        ownerId: userId,
+        friendId: target.id,
+        listId: list.id,
+      },
       update: {},
     });
-    return { closeFriend: true as const };
+    return { closeFriend: true as const, listId: list.id };
   }
 
-  async removeCloseFriend(userId: string, username: string) {
+  async removeCloseFriend(userId: string, username: string, listId?: string) {
     const target = await this.requireActiveUser(username);
-    await this.prisma.closeFriend.deleteMany({
-      where: { ownerId: userId, friendId: target.id },
-    });
+    if (listId) {
+      await this.prisma.closeFriend.deleteMany({
+        where: { ownerId: userId, friendId: target.id, listId },
+      });
+    } else {
+      await this.prisma.closeFriend.deleteMany({
+        where: { ownerId: userId, friendId: target.id },
+      });
+    }
     return { closeFriend: false as const };
   }
 

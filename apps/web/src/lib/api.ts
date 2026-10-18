@@ -7,8 +7,11 @@ import type {
   AuthResponse,
   AuthTokens,
   ChatMessage,
+  ChatUser,
+  CloseFriendList,
   CommentItem,
   ConversationThread,
+  FeedMode,
   FeedPage,
   FollowRequestItem,
   GifItem,
@@ -25,8 +28,10 @@ import type {
   SafeUser,
   SaveCollection,
   SessionDeviceView,
+  StoryHighlight,
   StoryItem,
   StoryPeoplePage,
+  StorySticker,
   StoryTrayGroup,
   UserSettings,
 } from "./types";
@@ -406,12 +411,36 @@ export const api = {
     );
   },
 
-  getFeed(opts?: { cursor?: string; limit?: number }) {
+  getFeed(opts?: {
+    cursor?: string;
+    limit?: number;
+    mode?: FeedMode;
+  }) {
     const params = new URLSearchParams();
     if (opts?.cursor) params.set("cursor", opts.cursor);
     if (opts?.limit) params.set("limit", String(opts.limit));
+    if (opts?.mode) params.set("mode", opts.mode);
     const q = params.toString();
     return request<FeedPage>(`/posts/feed${q ? `?${q}` : ""}`);
+  },
+
+  submitFeedFeedback(input: {
+    type: "SEE_FEWER" | "NOT_INTERESTED";
+    postId?: string;
+    authorId?: string;
+    topic?: string;
+  }) {
+    return request<{ ok: true }>("/posts/feed/feedback", {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  bulkArchivePosts(postIds: string[]) {
+    return request<{ archived: number }>("/posts/bulk-archive", {
+      method: "POST",
+      body: { postIds },
+    });
   },
 
   getExplore(opts?: { cursor?: string; limit?: number }) {
@@ -482,6 +511,7 @@ export const api = {
     mediaType?: "IMAGE" | "VIDEO";
     caption?: string;
     altText?: string;
+    location?: string;
     taggedUsernames?: string[];
   }) {
     return request<PostItem>("/posts", {
@@ -495,6 +525,7 @@ export const api = {
     input: {
       caption?: string;
       altText?: string | null;
+      location?: string | null;
       taggedUsernames?: string[];
     },
   ) {
@@ -771,20 +802,43 @@ export const api = {
     );
   },
 
-  listCloseFriends() {
-    return request<ListedUser[]>("/settings/close-friends");
+  listCloseFriendLists() {
+    return request<CloseFriendList[]>("/settings/close-friend-lists");
   },
 
-  addCloseFriend(username: string) {
-    return request<{ closeFriend: true }>("/settings/close-friends", {
+  createCloseFriendList(name: string) {
+    return request<CloseFriendList>("/settings/close-friend-lists", {
       method: "POST",
-      body: { username },
+      body: { name },
     });
   },
 
-  removeCloseFriend(username: string) {
+  deleteCloseFriendList(listId: string) {
+    return request<{ deleted: true }>(
+      `/settings/close-friend-lists/${encodeURIComponent(listId)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  listCloseFriends(listId?: string) {
+    const q = listId ? `?listId=${encodeURIComponent(listId)}` : "";
+    return request<ListedUser[]>(`/settings/close-friends${q}`);
+  },
+
+  addCloseFriend(username: string, listId?: string) {
+    return request<{ closeFriend: true; listId: string }>(
+      "/settings/close-friends",
+      {
+        method: "POST",
+        body: { username, listId },
+      },
+    );
+  },
+
+  removeCloseFriend(username: string, listId?: string) {
+    const q = listId ? `?listId=${encodeURIComponent(listId)}` : "";
     return request<{ closeFriend: false }>(
-      `/settings/close-friends/${encodeURIComponent(username)}`,
+      `/settings/close-friends/${encodeURIComponent(username)}${q}`,
       { method: "DELETE" },
     );
   },
@@ -1183,6 +1237,9 @@ export const api = {
     file: File;
     caption?: string;
     closeFriendsOnly?: boolean;
+    closeFriendsListId?: string;
+    ttlHours?: number;
+    stickers?: StorySticker[];
   }) {
     const sign = await signCloudinaryUpload("stories");
     if (sign.provider === "cloudinary") {
@@ -1194,6 +1251,9 @@ export const api = {
           mediaType: uploaded.mediaType,
           caption: input.caption,
           closeFriendsOnly: input.closeFriendsOnly,
+          closeFriendsListId: input.closeFriendsListId,
+          ttlHours: input.ttlHours,
+          stickers: input.stickers,
         },
       });
     }
@@ -1201,7 +1261,52 @@ export const api = {
     form.append("image", input.file);
     if (input.caption) form.append("caption", input.caption);
     if (input.closeFriendsOnly) form.append("closeFriendsOnly", "true");
+    if (input.closeFriendsListId)
+      form.append("closeFriendsListId", input.closeFriendsListId);
+    if (input.ttlHours) form.append("ttlHours", String(input.ttlHours));
+    if (input.stickers?.length)
+      form.append("stickers", JSON.stringify(input.stickers));
     return requestMultipart<StoryItem>("/stories", form);
+  },
+
+  listHighlights(username?: string) {
+    if (username) {
+      return request<StoryHighlight[]>(
+        `/stories/user/${encodeURIComponent(username)}/highlights`,
+      );
+    }
+    return request<StoryHighlight[]>("/stories/highlights");
+  },
+
+  getHighlight(highlightId: string) {
+    return request<{
+      id: string;
+      title: string;
+      coverUrl: string | null;
+      user: ChatUser;
+      items: StoryItem[];
+    }>(`/stories/highlights/${encodeURIComponent(highlightId)}`);
+  },
+
+  createHighlight(title: string) {
+    return request<StoryHighlight>("/stories/highlights", {
+      method: "POST",
+      body: { title },
+    });
+  },
+
+  addStoryToHighlight(highlightId: string, storyId: string) {
+    return request<{ added: true }>(
+      `/stories/highlights/${encodeURIComponent(highlightId)}/items`,
+      { method: "POST", body: { storyId } },
+    );
+  },
+
+  deleteHighlight(highlightId: string) {
+    return request<{ deleted: true }>(
+      `/stories/highlights/${encodeURIComponent(highlightId)}`,
+      { method: "DELETE" },
+    );
   },
 
   viewStory(id: string) {

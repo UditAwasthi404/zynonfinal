@@ -4,7 +4,8 @@ export const queryKeys = {
   me: () => ["me"] as const,
   feed: {
     all: () => ["feed"] as const,
-    home: () => ["feed", "home"] as const,
+    home: (mode?: string) =>
+      mode ? (["feed", "home", mode] as const) : (["feed", "home"] as const),
     explore: () => ["feed", "explore"] as const,
   },
   post: (id: string) => ["post", id] as const,

@@ -36,6 +36,9 @@ export class StoriesService {
       mediaType?: MediaKind;
       caption?: string;
       closeFriendsOnly?: boolean;
+      closeFriendsListId?: string;
+      stickers?: unknown;
+      ttlHours?: number;
     },
   ) {
     let imageUrl: string;
@@ -62,14 +65,42 @@ export class StoriesService {
       mediaType = saved.mediaType;
     }
 
+    const ttlHours = [12, 24, 48, 168].includes(Number(opts.ttlHours))
+      ? Number(opts.ttlHours)
+      : 24;
+    let closeFriendsListId: string | null = null;
+    if (opts.closeFriendsOnly) {
+      if (opts.closeFriendsListId) {
+        const list = await this.prisma.closeFriendList.findFirst({
+          where: { id: opts.closeFriendsListId, ownerId: userId },
+        });
+        if (!list) throw new BadRequestException('Close Friends list not found');
+        closeFriendsListId = list.id;
+      } else {
+        const list = await this.prisma.closeFriendList.upsert({
+          where: {
+            ownerId_name: { ownerId: userId, name: 'Close Friends' },
+          },
+          create: { ownerId: userId, name: 'Close Friends' },
+          update: {},
+        });
+        closeFriendsListId = list.id;
+      }
+    }
+
+    const stickers = Array.isArray(opts.stickers) ? opts.stickers : [];
+
     const story = await this.prisma.story.create({
       data: {
         userId,
         imageUrl,
         mediaType,
         caption: opts.caption?.trim() || null,
+        stickers,
         closeFriendsOnly: Boolean(opts.closeFriendsOnly),
-        expiresAt: new Date(Date.now() + STORY_TTL_MS),
+        closeFriendsListId,
+        ttlHours,
+        expiresAt: new Date(Date.now() + ttlHours * 60 * 60 * 1000),
       },
       include: {
         user: { select: authorSelect },
@@ -78,6 +109,186 @@ export class StoriesService {
       },
     });
     return this.toStoryDto(story, userId, false);
+  }
+
+  async resolveUserId(username: string) {
+    const u = await this.prisma.user.findUnique({
+      where: { username: username.toLowerCase() },
+      select: { id: true, status: true },
+    });
+    if (!u || u.status !== UserStatus.ACTIVE) {
+      throw new NotFoundException('User not found');
+    }
+    return u.id;
+  }
+
+  async listHighlights(viewerId: string, profileUserId?: string) {
+    const targetId = profileUserId ?? viewerId;
+    if (targetId !== viewerId) {
+      const author = await this.prisma.user.findUnique({
+        where: { id: targetId },
+      });
+      if (!author || author.status !== UserStatus.ACTIVE) {
+        throw new NotFoundException('User not found');
+      }
+      if (author.isPrivate) {
+        const follow = await this.prisma.follow.findUnique({
+          where: {
+            followerId_followingId: {
+              followerId: viewerId,
+              followingId: targetId,
+            },
+          },
+        });
+        if (!follow) throw new ForbiddenException('This account is private');
+      }
+      const blocked = await this.prisma.block.findFirst({
+        where: {
+          OR: [
+            { blockerId: viewerId, blockedId: targetId },
+            { blockerId: targetId, blockedId: viewerId },
+          ],
+        },
+      });
+      if (blocked) throw new NotFoundException('User not found');
+    }
+    const rows = await this.prisma.storyHighlight.findMany({
+      where: { userId: targetId },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      include: {
+        items: {
+          orderBy: { sortOrder: 'asc' },
+          take: 1,
+        },
+        _count: { select: { items: true } },
+      },
+    });
+    return rows.map((h) => ({
+      id: h.id,
+      title: h.title,
+      coverUrl: h.coverUrl ?? h.items[0]?.imageUrl ?? null,
+      itemsCount: h._count.items,
+      sortOrder: h.sortOrder,
+    }));
+  }
+
+  async createHighlight(userId: string, title: string) {
+    const trimmed = title.trim();
+    if (!trimmed) throw new BadRequestException('Title required');
+    const count = await this.prisma.storyHighlight.count({
+      where: { userId },
+    });
+    const h = await this.prisma.storyHighlight.create({
+      data: {
+        userId,
+        title: trimmed,
+        sortOrder: count,
+        updatedAt: new Date(),
+      },
+    });
+    return { id: h.id, title: h.title, coverUrl: null, itemsCount: 0 };
+  }
+
+  async addStoryToHighlight(
+    userId: string,
+    highlightId: string,
+    storyId: string,
+  ) {
+    const highlight = await this.prisma.storyHighlight.findFirst({
+      where: { id: highlightId, userId },
+    });
+    if (!highlight) throw new NotFoundException('Highlight not found');
+
+    const story = await this.prisma.story.findFirst({
+      where: { id: storyId, userId },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+
+    const count = await this.prisma.storyHighlightItem.count({
+      where: { highlightId },
+    });
+    await this.prisma.storyHighlightItem.create({
+      data: {
+        highlightId,
+        storyId: story.id,
+        imageUrl: story.imageUrl,
+        mediaType: story.mediaType,
+        caption: story.caption,
+        stickers: story.stickers ?? [],
+        sortOrder: count,
+      },
+    });
+    if (!highlight.coverUrl) {
+      await this.prisma.storyHighlight.update({
+        where: { id: highlightId },
+        data: { coverUrl: story.imageUrl, updatedAt: new Date() },
+      });
+    }
+    return { added: true as const };
+  }
+
+  async getHighlight(viewerId: string, highlightId: string) {
+    const highlight = await this.prisma.storyHighlight.findUnique({
+      where: { id: highlightId },
+      include: {
+        user: { select: authorSelect },
+        items: { orderBy: { sortOrder: 'asc' } },
+      },
+    });
+    if (!highlight) throw new NotFoundException('Highlight not found');
+
+    if (highlight.userId !== viewerId) {
+      const author = await this.prisma.user.findUnique({
+        where: { id: highlight.userId },
+      });
+      if (!author || author.status !== UserStatus.ACTIVE) {
+        throw new NotFoundException('Highlight not found');
+      }
+      if (author.isPrivate) {
+        const follow = await this.prisma.follow.findUnique({
+          where: {
+            followerId_followingId: {
+              followerId: viewerId,
+              followingId: highlight.userId,
+            },
+          },
+        });
+        if (!follow) throw new ForbiddenException('This account is private');
+      }
+      const blocked = await this.prisma.block.findFirst({
+        where: {
+          OR: [
+            { blockerId: viewerId, blockedId: highlight.userId },
+            { blockerId: highlight.userId, blockedId: viewerId },
+          ],
+        },
+      });
+      if (blocked) throw new NotFoundException('Highlight not found');
+    }
+
+    return {
+      id: highlight.id,
+      title: highlight.title,
+      coverUrl: highlight.coverUrl,
+      user: highlight.user,
+      items: highlight.items.map((i) => ({
+        id: i.id,
+        imageUrl: i.imageUrl,
+        mediaType: i.mediaType,
+        caption: i.caption,
+        stickers: i.stickers,
+        sortOrder: i.sortOrder,
+      })),
+    };
+  }
+
+  async deleteHighlight(userId: string, highlightId: string) {
+    const h = await this.prisma.storyHighlight.findFirst({
+      where: { id: highlightId, userId },
+    });
+    if (!h) throw new NotFoundException('Highlight not found');
+    await this.prisma.storyHighlight.delete({ where: { id: highlightId } });
+    return { deleted: true as const };
   }
 
   /** Tray: self + following with active stories (respect mute/block/CF) */
@@ -329,7 +540,11 @@ export class StoriesService {
 
   private async assertCanView(
     viewerId: string,
-    story: { userId: string; closeFriendsOnly: boolean },
+    story: {
+      userId: string;
+      closeFriendsOnly: boolean;
+      closeFriendsListId?: string | null;
+    },
   ) {
     if (story.userId === viewerId) return;
 
@@ -344,14 +559,18 @@ export class StoriesService {
     if (blocked) throw new NotFoundException('Story not found');
 
     if (story.closeFriendsOnly) {
-      const cf = await this.prisma.closeFriend.findUnique({
-        where: {
-          ownerId_friendId: {
-            ownerId: story.userId,
-            friendId: viewerId,
-          },
-        },
-      });
+      const cf = story.closeFriendsListId
+        ? await this.prisma.closeFriend.findUnique({
+            where: {
+              listId_friendId: {
+                listId: story.closeFriendsListId,
+                friendId: viewerId,
+              },
+            },
+          })
+        : await this.prisma.closeFriend.findFirst({
+            where: { ownerId: story.userId, friendId: viewerId },
+          });
       if (!cf) throw new ForbiddenException('This story is for Close Friends');
     }
 
@@ -411,6 +630,8 @@ export class StoriesService {
       mediaType,
       caption: s.caption,
       closeFriendsOnly: s.closeFriendsOnly,
+      stickers: (s as { stickers?: unknown }).stickers ?? [],
+      ttlHours: (s as { ttlHours?: number }).ttlHours ?? 24,
       expiresAt: s.expiresAt,
       createdAt: s.createdAt,
       user: s.user,

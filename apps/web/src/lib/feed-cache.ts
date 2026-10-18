@@ -4,17 +4,16 @@ import type { FeedPage, PostItem } from "@/lib/types";
 
 type FeedInfinite = InfiniteData<FeedPage, string | null>;
 
-const FEED_QUERY_KEYS = [queryKeys.feed.home(), queryKeys.feed.explore()] as const;
-
 /** Patch a post across home + explore infinite caches and detail seed. */
 export function patchPostInFeeds(
   client: QueryClient,
   postId: string,
   patch: Partial<PostItem> | ((p: PostItem) => PostItem),
 ) {
-  for (const key of FEED_QUERY_KEYS) {
-    client.setQueryData<FeedInfinite>(key, (data) => {
-      if (!data) return data;
+  client.setQueriesData<FeedInfinite>(
+    { queryKey: queryKeys.feed.all() },
+    (data) => {
+      if (!data?.pages) return data;
       let changed = false;
       const pages = data.pages.map((page) => ({
         ...page,
@@ -25,8 +24,8 @@ export function patchPostInFeeds(
         }),
       }));
       return changed ? { ...data, pages } : data;
-    });
-  }
+    },
+  );
 
   const detail = client.getQueryData<PostItem>(queryKeys.post(postId));
   if (detail) {
@@ -38,23 +37,23 @@ export function patchPostInFeeds(
 }
 
 export function prependPostToHome(client: QueryClient, post: PostItem) {
-  client.setQueryData<FeedInfinite>(queryKeys.feed.home(), (data) => {
-    if (!data) {
+  client.setQueriesData<FeedInfinite>(
+    { queryKey: queryKeys.feed.home() },
+    (data) => {
+      if (!data) {
+        return {
+          pages: [{ items: [post], nextCursor: null }],
+          pageParams: [null],
+        };
+      }
+      const [first, ...rest] = data.pages;
+      if (first.items.some((p) => p.id === post.id)) return data;
       return {
-        pages: [{ items: [post], nextCursor: null }],
-        pageParams: [null],
+        ...data,
+        pages: [{ ...first, items: [post, ...first.items] }, ...rest],
       };
-    }
-    const [first, ...rest] = data.pages;
-    if (first.items.some((p) => p.id === post.id)) return data;
-    return {
-      ...data,
-      pages: [
-        { ...first, items: [post, ...first.items] },
-        ...rest,
-      ],
-    };
-  });
+    },
+  );
   client.setQueryData(queryKeys.post(post.id), post);
 }
 

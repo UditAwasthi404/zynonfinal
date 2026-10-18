@@ -59,6 +59,14 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsObject()
   notifications?: Record<string, boolean>;
+
+  @IsOptional()
+  @IsString()
+  feedMode?: 'FOLLOWING' | 'FAVORITES' | 'LATEST' | 'SUGGESTED';
+
+  @IsOptional()
+  @IsBoolean()
+  suggestedFeedEnabled?: boolean;
 }
 
 export class UsernameBodyDto {

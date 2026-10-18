@@ -291,6 +291,55 @@ export function StoryViewer({
               className="h-full w-full object-contain"
               onEnded={isVideo && !paused ? goNext : undefined}
             />
+            {item.stickers?.length ? (
+              <div className="pointer-events-none absolute inset-0 z-[4] flex flex-col items-center justify-center gap-2 p-6">
+                {item.stickers.map((s, i) => {
+                  if (s.type === "text") {
+                    return (
+                      <span
+                        key={i}
+                        className="rounded-lg bg-black/45 px-3 py-1.5 text-center text-lg font-bold text-white shadow"
+                      >
+                        {s.text}
+                      </span>
+                    );
+                  }
+                  if (s.type === "mention") {
+                    return (
+                      <span
+                        key={i}
+                        className="rounded-full bg-white/90 px-3 py-1 text-sm font-semibold text-black"
+                      >
+                        @{s.username}
+                      </span>
+                    );
+                  }
+                  if (s.type === "poll") {
+                    return (
+                      <div
+                        key={i}
+                        className="w-full max-w-[220px] rounded-xl bg-black/55 p-3 text-white"
+                      >
+                        <p className="mb-2 text-center text-sm font-semibold">
+                          {s.question}
+                        </p>
+                        <div className="space-y-1.5">
+                          {s.options.map((o) => (
+                            <div
+                              key={o}
+                              className="rounded-lg border border-white/40 px-2 py-1.5 text-center text-xs"
+                            >
+                              {o}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return null;
+                })}
+              </div>
+            ) : null}
             <button
               type="button"
               className="absolute inset-y-0 left-0 w-1/3"
@@ -362,6 +411,34 @@ export function StoryViewer({
                       }}
                     >
                       Send
+                    </button>
+                    <button
+                      type="button"
+                      className="text-sm text-white/80 hover:text-white"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const name = window.prompt(
+                          "Highlight title (new or existing name)",
+                          "Highlights",
+                        );
+                        if (!name?.trim()) return;
+                        void (async () => {
+                          const list = await api.listHighlights();
+                          let highlight =
+                            list.find(
+                              (h) =>
+                                h.title.toLowerCase() ===
+                                name.trim().toLowerCase(),
+                            ) ?? null;
+                          if (!highlight) {
+                            highlight = await api.createHighlight(name.trim());
+                          }
+                          await api.addStoryToHighlight(highlight.id, item.id);
+                          showToast("Added to highlight");
+                        })().catch(() => showToast("Could not add highlight"));
+                      }}
+                    >
+                      Highlight
                     </button>
                     <button
                       type="button"

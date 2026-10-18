@@ -1,13 +1,15 @@
 import { MediaKind } from '@prisma/client';
 import {
+  IsArray,
   IsBoolean,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
 } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 export class CreateStoryDto {
   /** Absolute Cloudinary / bucket URL (preferred when client uploaded directly) */
@@ -33,4 +35,18 @@ export class CreateStoryDto {
   @Transform(({ value }) => value === true || value === 'true' || value === '1')
   @IsBoolean()
   closeFriendsOnly?: boolean;
+
+  @IsOptional()
+  @IsString()
+  closeFriendsListId?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  ttlHours?: number;
+
+  /** Stickers payload (text / mention / poll) */
+  @IsOptional()
+  @IsArray()
+  stickers?: unknown[];
 }

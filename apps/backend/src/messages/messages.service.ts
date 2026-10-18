@@ -1246,12 +1246,10 @@ export class MessagesService {
     if (blocked) throw new NotFoundException('Story not found');
 
     if (story.closeFriendsOnly) {
-      const cf = await this.prisma.closeFriend.findUnique({
+      const cf = await this.prisma.closeFriend.findFirst({
         where: {
-          ownerId_friendId: {
-            ownerId: story.userId,
-            friendId: viewerId,
-          },
+          ownerId: story.userId,
+          friendId: viewerId,
         },
       });
       if (!cf) throw new ForbiddenException('This story is for Close Friends');

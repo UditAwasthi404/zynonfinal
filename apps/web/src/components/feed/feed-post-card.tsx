@@ -209,6 +209,14 @@ export function FeedPostCard({
                     Prioritized from Favorites ·{" "}
                   </span>
                 ) : null}
+                {post.rankReason ? (
+                  <span className="mr-1.5" title="Why you’re seeing this">
+                    {post.rankReason} ·{" "}
+                  </span>
+                ) : null}
+                {post.location ? (
+                  <span className="mr-1.5">{post.location} · </span>
+                ) : null}
                 <time dateTime={post.createdAt}>
                   {formatPostTime(post.createdAt)}
                 </time>

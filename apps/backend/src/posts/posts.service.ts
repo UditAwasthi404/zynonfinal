@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   AudienceOption,
+  FeedFeedbackType,
   MediaKind,
   NotificationType,
   UserStatus,
@@ -20,6 +21,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { CreateCommentDto } from './dto/create-comment.dto';
 import type { CreatePostDto } from './dto/create-post.dto';
 import type { UpdatePostDto } from './dto/update-post.dto';
+import { rankFeedPosts } from './feed-ranker';
 import { extractHashtagNames } from './hashtags';
 import { PostsLibraryService } from './posts-library.service';
 
@@ -53,6 +55,7 @@ type PostRow = {
   mediaType?: MediaKind;
   caption: string | null;
   altText?: string | null;
+  location?: string | null;
   createdAt: Date;
   userId?: string;
   archivedAt?: Date | null;
@@ -108,6 +111,7 @@ export class PostsService {
 
     const caption = dto.caption?.trim() || null;
     const altText = dto.altText?.trim() || null;
+    const location = dto.location?.trim() || null;
 
     const post = await this.prisma.post.create({
       data: {
@@ -116,6 +120,7 @@ export class PostsService {
         mediaType: coverType,
         caption,
         altText,
+        location,
         media: {
           create: urls.map((url, sortOrder) => ({
             url,
@@ -130,6 +135,7 @@ export class PostsService {
         mediaType: true,
         caption: true,
         altText: true,
+        location: true,
         createdAt: true,
         userId: true,
         archivedAt: true,
@@ -156,13 +162,21 @@ export class PostsService {
       throw new ForbiddenException('Not your post');
     }
 
-    const data: { caption?: string | null; altText?: string | null } = {};
+    const data: {
+      caption?: string | null;
+      altText?: string | null;
+      location?: string | null;
+    } = {};
     if (dto.caption !== undefined) {
       data.caption = dto.caption.trim() || null;
     }
     if (dto.altText !== undefined) {
       data.altText =
         dto.altText === null ? null : dto.altText.trim() || null;
+    }
+    if (dto.location !== undefined) {
+      data.location =
+        dto.location === null ? null : dto.location.trim() || null;
     }
     if (!Object.keys(data).length) {
       throw new BadRequestException('Nothing to update');
@@ -195,32 +209,63 @@ export class PostsService {
   }
 
   /**
-   * Home feed: own posts + posts from accounts you follow.
-   * Excludes blocked users and muted accounts (mutePosts).
+   * Home feed: own posts + following (and optional suggested public).
+   * Modes: FOLLOWING | FAVORITES | LATEST | SUGGESTED (Z4).
    */
-  async feed(viewerId: string, opts?: { cursor?: string; limit?: number }) {
+  async feed(
+    viewerId: string,
+    opts?: { cursor?: string; limit?: number; mode?: string },
+  ) {
     const limit = opts?.limit ?? 20;
+    const settings = await this.prisma.userSettings.findUnique({
+      where: { userId: viewerId },
+    });
+    let mode = (
+      opts?.mode ||
+      settings?.feedMode ||
+      'FOLLOWING'
+    ).toUpperCase();
+    if (
+      mode === 'SUGGESTED' &&
+      settings &&
+      settings.suggestedFeedEnabled === false
+    ) {
+      mode = 'FOLLOWING';
+    }
+    if (
+      !['FOLLOWING', 'FAVORITES', 'LATEST', 'SUGGESTED'].includes(mode)
+    ) {
+      mode = 'FOLLOWING';
+    }
 
-    const [following, muted, blocked, favorites] = await Promise.all([
-      this.prisma.follow.findMany({
-        where: { followerId: viewerId },
-        select: { followingId: true },
-      }),
-      this.prisma.mutedUser.findMany({
-        where: { muterId: viewerId, mutePosts: true },
-        select: { mutedId: true },
-      }),
-      this.prisma.block.findMany({
-        where: {
-          OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
-        },
-        select: { blockerId: true, blockedId: true },
-      }),
-      this.prisma.favorite.findMany({
-        where: { ownerId: viewerId },
-        select: { friendId: true },
-      }),
-    ]);
+    const [following, muted, blocked, favorites, feedback] =
+      await Promise.all([
+        this.prisma.follow.findMany({
+          where: { followerId: viewerId },
+          select: { followingId: true },
+        }),
+        this.prisma.mutedUser.findMany({
+          where: { muterId: viewerId, mutePosts: true },
+          select: { mutedId: true },
+        }),
+        this.prisma.block.findMany({
+          where: {
+            OR: [{ blockerId: viewerId }, { blockedId: viewerId }],
+          },
+          select: { blockerId: true, blockedId: true },
+        }),
+        this.prisma.favorite.findMany({
+          where: { ownerId: viewerId },
+          select: { friendId: true },
+        }),
+        this.prisma.feedFeedback.findMany({
+          where: {
+            userId: viewerId,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          },
+          select: { postId: true, authorId: true, type: true },
+        }),
+      ]);
 
     const mutedIds = new Set(muted.map((m) => m.mutedId));
     const blockedIds = new Set<string>();
@@ -230,13 +275,39 @@ export class PostsService {
       );
     }
     const favoriteIds = new Set(favorites.map((f) => f.friendId));
+    const mutedAuthorIds = new Set(
+      feedback.filter((f) => f.authorId).map((f) => f.authorId!),
+    );
+    for (const id of mutedIds) mutedAuthorIds.add(id);
+    const excludedPostIds = new Set(
+      feedback.filter((f) => f.postId).map((f) => f.postId!),
+    );
 
-    const authorIds = [
+    let authorIds = [
       viewerId,
       ...following
         .map((f) => f.followingId)
-        .filter((id) => !mutedIds.has(id) && !blockedIds.has(id)),
+        .filter((id) => !blockedIds.has(id)),
     ];
+
+    if (mode === 'SUGGESTED') {
+      const publicAuthors = await this.prisma.user.findMany({
+        where: {
+          status: UserStatus.ACTIVE,
+          isPrivate: false,
+          id: { notIn: [...blockedIds, viewerId] },
+        },
+        select: { id: true },
+        take: 200,
+        orderBy: { createdAt: 'desc' },
+      });
+      authorIds = [
+        ...new Set([
+          ...authorIds,
+          ...publicAuthors.map((u) => u.id),
+        ]),
+      ];
+    }
 
     const cursorPost = opts?.cursor
       ? await this.prisma.post.findUnique({
@@ -245,6 +316,8 @@ export class PostsService {
         })
       : null;
 
+    // Fetch a wider window then rank/filter for better Favorites/Suggested UX
+    const fetchTake = Math.min(80, Math.max(limit * 3, limit + 1));
     const rows = await this.prisma.post.findMany({
       where: {
         userId: { in: authorIds },
@@ -263,13 +336,14 @@ export class PostsService {
           : {}),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
+      take: fetchTake,
       select: {
         id: true,
         imageUrl: true,
         mediaType: true,
         caption: true,
         altText: true,
+        location: true,
         createdAt: true,
         userId: true,
         archivedAt: true,
@@ -277,22 +351,84 @@ export class PostsService {
       },
     });
 
-    const hasMore = rows.length > limit;
-    const page = hasMore ? rows.slice(0, limit) : rows;
-    const items = await this.enrichPosts(viewerId, page, { favoriteIds });
+    const enriched = await this.enrichPosts(viewerId, rows, { favoriteIds });
+    const ranked = rankFeedPosts(
+      enriched.map((p) => ({
+        ...p,
+        userId: p.author?.id ?? '',
+        createdAt: new Date(p.createdAt as unknown as string),
+        likesCount: p.likesCount,
+        commentsCount: p.commentsCount,
+        authorId: p.author?.id,
+      })),
+      {
+        mode: mode as 'FOLLOWING' | 'FAVORITES' | 'LATEST' | 'SUGGESTED',
+        favoriteIds,
+        mutedAuthorIds,
+        excludedPostIds,
+      },
+    );
 
-    // Within each page: Favorites first (still chrono among themselves)
-    items.sort((a, b) => {
-      const af = a.fromFavorite ? 1 : 0;
-      const bf = b.fromFavorite ? 1 : 0;
-      if (af !== bf) return bf - af;
-      return 0;
-    });
+    const page = ranked.slice(0, limit);
+    const hasMore = ranked.length > limit || rows.length >= fetchTake;
+    const items = page.map((p) => ({
+      ...enriched.find((e) => e.id === p.id)!,
+      fromFavorite: p.fromFavorite,
+      rankReason: p.rankReason,
+    }));
+
+    const caughtUp =
+      !opts?.cursor &&
+      mode === 'FOLLOWING' &&
+      items.length > 0 &&
+      items.length < limit;
 
     return {
       items,
-      nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
+      nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+      mode,
+      caughtUp,
     };
+  }
+
+  async submitFeedFeedback(
+    userId: string,
+    dto: {
+      type: FeedFeedbackType;
+      postId?: string;
+      authorId?: string;
+      topic?: string;
+    },
+  ) {
+    let authorId = dto.authorId ?? null;
+    if (!authorId && dto.postId) {
+      const post = await this.prisma.post.findUnique({
+        where: { id: dto.postId },
+        select: { userId: true },
+      });
+      authorId = post?.userId ?? null;
+    }
+    await this.prisma.feedFeedback.create({
+      data: {
+        userId,
+        type: dto.type,
+        postId: dto.postId ?? null,
+        authorId,
+        topic: dto.topic?.trim() || null,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      },
+    });
+    return { ok: true as const };
+  }
+
+  async bulkArchive(userId: string, postIds: string[]) {
+    const ids = [...new Set(postIds)].slice(0, 50);
+    const result = await this.prisma.post.updateMany({
+      where: { userId, id: { in: ids }, archivedAt: null },
+      data: { archivedAt: new Date() },
+    });
+    this.cache.invalidate(`explore:`);
+    return { archived: result.count };
   }
 
   /**
@@ -343,6 +479,8 @@ export class PostsService {
         })
       : null;
 
+    // Interest heuristic: pull a wider recent window, score by engagement,
+    // then page chronologically-stable ids after ranking.
     const rows = await this.prisma.post.findMany({
       where: {
         archivedAt: null,
@@ -364,7 +502,7 @@ export class PostsService {
           : {}),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
+      take: Math.min(60, limit * 3),
       select: {
         id: true,
         imageUrl: true,
@@ -374,11 +512,19 @@ export class PostsService {
         userId: true,
         archivedAt: true,
         user: { select: authorSelect },
+        _count: { select: { likes: true, comments: true } },
       },
     });
 
-    const hasMore = rows.length > limit;
-    const page = hasMore ? rows.slice(0, limit) : rows;
+    const scored = [...rows].sort((a, b) => {
+      const scoreA = a._count.likes * 2 + a._count.comments * 3;
+      const scoreB = b._count.likes * 2 + b._count.comments * 3;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    });
+
+    const hasMore = scored.length > limit;
+    const page = hasMore ? scored.slice(0, limit) : scored;
     return {
       items: await this.enrichPosts(viewerId, page),
       nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
@@ -1139,6 +1285,7 @@ export class PostsService {
         media,
         caption: p.caption,
         altText: p.altText ?? null,
+        location: p.location ?? null,
         hashtags: tagsByPost.get(p.id) ?? [],
         taggedUsers: peopleByPost.get(p.id) ?? [],
         createdAt: p.createdAt,
