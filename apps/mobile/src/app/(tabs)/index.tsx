@@ -211,28 +211,6 @@ export default function HomeScreen() {
             fontSize: 22,
             color: colors.text,
           },
-          headerRight: () => (
-            <View style={styles.headerActions}>
-              <Pressable onPress={() => router.push("/create")} hitSlop={10}>
-                <Ionicons
-                  name="add-circle-outline"
-                  size={26}
-                  color={colors.text}
-                />
-              </Pressable>
-              <Pressable
-                onPress={() => router.push("/messages")}
-                hitSlop={10}
-                style={{ marginLeft: 16 }}
-              >
-                <Ionicons
-                  name="paper-plane-outline"
-                  size={23}
-                  color={colors.text}
-                />
-              </Pressable>
-            </View>
-          ),
         }}
       />
 
@@ -274,7 +252,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   list: { paddingBottom: 48 },
-  headerActions: { flexDirection: "row", alignItems: "center", marginRight: 8 },
   modeRow: {
     gap: 8,
     paddingHorizontal: space.md,

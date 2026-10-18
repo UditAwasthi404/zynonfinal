@@ -1,11 +1,40 @@
 import { useEffect, useState } from "react";
 import { Redirect, Tabs, router } from "expo-router";
-import { Platform, Pressable, StyleSheet } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/providers/auth-provider";
 import { api } from "@/lib/api";
 import { Loading } from "@/components/ui";
 import { colors } from "@/lib/theme";
+
+function HeaderIcon({
+  icon,
+  label,
+  badge,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  badge: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={badge > 0 ? `${label}, ${badge} unread` : label}
+      style={styles.headerIcon}
+    >
+      <Ionicons name={icon} size={24} color={colors.text} />
+      {badge > 0 ? (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{badge > 99 ? "99+" : badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
 
 export default function TabsLayout() {
   const { user, loading } = useAuth();
@@ -55,42 +84,35 @@ export default function TabsLayout() {
           fontWeight: "600",
           letterSpacing: 0.1,
         },
-        headerRight: () => (
-          <Pressable
-            onPress={() => router.push("/messages")}
-            style={{ marginRight: 14 }}
-            hitSlop={10}
-          >
-            <Ionicons
-              name={msgBadge > 0 ? "paper-plane" : "paper-plane-outline"}
-              size={22}
-              color={colors.text}
-            />
-          </Pressable>
-        ),
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: "Home",
+          // Instagram: activity + DMs live in the Home header, not the tab bar.
+          headerRight: () => (
+            <View style={styles.headerActions}>
+              <HeaderIcon
+                icon="heart-outline"
+                label="Activity"
+                badge={notifBadge}
+                onPress={() => {
+                  setNotifBadge(0);
+                  router.push("/notifications");
+                }}
+              />
+              <HeaderIcon
+                icon="paper-plane-outline"
+                label="Messages"
+                badge={msgBadge}
+                onPress={() => router.push("/messages")}
+              />
+            </View>
+          ),
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? "home" : "home-outline"}
-              size={size}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="reels"
-        options={{
-          title: "Reels",
-          headerShown: false,
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? "play-circle" : "play-circle-outline"}
               size={size}
               color={color}
             />
@@ -111,22 +133,42 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="notifications"
+        name="new"
         options={{
-          title: "Alerts",
-          tabBarBadge: notifBadge > 0 ? notifBadge : undefined,
-          tabBarBadgeStyle: {
-            backgroundColor: colors.accent,
-            fontSize: 10,
-            fontWeight: "700",
+          title: "Create",
+          tabBarAccessibilityLabel: "Create",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="add-circle-outline" size={size + 2} color={color} />
+          ),
+        }}
+        listeners={{
+          tabPress: (e) => {
+            // Opens the composer modal instead of switching tabs.
+            e.preventDefault();
+            router.push("/create");
           },
+        }}
+      />
+      <Tabs.Screen
+        name="reels"
+        options={{
+          title: "Reels",
+          headerShown: false,
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name={focused ? "heart" : "heart-outline"}
+              name={focused ? "play-circle" : "play-circle-outline"}
               size={size}
               color={color}
             />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="notifications"
+        options={{
+          title: "Activity",
+          // Reached from the Home header heart; hidden from the tab bar.
+          href: null,
         }}
       />
       <Tabs.Screen
@@ -145,3 +187,21 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  headerActions: { flexDirection: "row", alignItems: "center", marginRight: 8 },
+  headerIcon: { paddingHorizontal: 8 },
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: 2,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: colors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+});
