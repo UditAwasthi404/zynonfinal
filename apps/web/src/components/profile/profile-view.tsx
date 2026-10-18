@@ -441,6 +441,7 @@ export function ProfileView({ username }: { username: string }) {
                 onChange={setTab}
                 showSaved={profile.isOwnProfile}
               />
+              <div key={tab} className="z-fade-in" role="tabpanel">
               {tab === "tagged" || tab === "saved" ? (
                 extra[tab] === undefined ? (
                   <GridSkeleton />
@@ -484,6 +485,7 @@ export function ProfileView({ username }: { username: string }) {
                 }}
               />
               )}
+              </div>
             </>
           ) : (
             <div className="flex flex-col items-center px-6 py-16 text-center">

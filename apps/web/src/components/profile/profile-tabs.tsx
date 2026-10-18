@@ -27,6 +27,26 @@ export function ProfileTabs({
       role="tablist"
       aria-label="Profile content"
       className="mt-2 flex border-t border-[var(--z-border)]"
+      onKeyDown={(e) => {
+        // WAI-ARIA tabs: arrows move between tabs, Home/End jump.
+        const i = tabs.indexOf(tab);
+        const next =
+          e.key === "ArrowRight"
+            ? tabs[(i + 1) % tabs.length]
+            : e.key === "ArrowLeft"
+              ? tabs[(i - 1 + tabs.length) % tabs.length]
+              : e.key === "Home"
+                ? tabs[0]
+                : e.key === "End"
+                  ? tabs[tabs.length - 1]
+                  : null;
+        if (!next) return;
+        e.preventDefault();
+        onChange(next);
+        e.currentTarget
+          .querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)
+          ?.focus();
+      }}
     >
       {tabs.map((t) => {
         const active = t === tab;
@@ -35,7 +55,9 @@ export function ProfileTabs({
             key={t}
             type="button"
             role="tab"
+            data-tab={t}
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(t)}
             className={[
               "-mt-px flex flex-1 items-center justify-center gap-1.5 border-t-2 py-3 text-[12px] font-semibold uppercase tracking-[0.08em] transition-colors",
