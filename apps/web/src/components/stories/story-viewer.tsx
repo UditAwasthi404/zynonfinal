@@ -14,6 +14,9 @@ import { Portal } from "@/components/ui/portal";
 import { ShareStoryModal } from "./share-story-modal";
 import { StoryPoll } from "./story-poll";
 
+/** How long an image story stays on screen. */
+const IMAGE_STORY_MS = 5000;
+
 type Sheet = "viewers" | "likes" | "more" | "share" | null;
 
 export function StoryViewer({
@@ -117,10 +120,24 @@ export function StoryViewer({
     void api.viewStory(item.id).catch(() => undefined);
   }, [item?.id, paused]);
 
+  // Image stories advance after 5s of *visible* time: pausing (hold, reply,
+  // sheets) keeps the remaining time instead of restarting the countdown, so
+  // the progress bar and the timer stay in sync.
+  const remainingRef = useRef(IMAGE_STORY_MS);
+  useEffect(() => {
+    remainingRef.current = IMAGE_STORY_MS;
+  }, [item?.id]);
   useEffect(() => {
     if (!item || isVideo || paused) return;
-    const t = window.setTimeout(() => goNext(), 5000);
-    return () => window.clearTimeout(t);
+    const started = Date.now();
+    const t = window.setTimeout(() => goNext(), remainingRef.current);
+    return () => {
+      window.clearTimeout(t);
+      remainingRef.current = Math.max(
+        0,
+        remainingRef.current - (Date.now() - started),
+      );
+    };
   }, [item?.id, isVideo, goNext, paused]);
 
   useEffect(() => {
@@ -263,12 +280,23 @@ export function StoryViewer({
                 key={s.id}
                 className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30"
               >
-                <div
-                  className={[
-                    "h-full bg-white transition-all",
-                    i < itemIdx ? "w-full" : i === itemIdx ? "w-full" : "w-0",
-                  ].join(" ")}
-                />
+                {i === itemIdx && !isVideo ? (
+                  <div
+                    key={item.id}
+                    className="z-story-progress h-full bg-white"
+                    style={{
+                      animationDuration: `${IMAGE_STORY_MS}ms`,
+                      animationPlayState: paused ? "paused" : "running",
+                    }}
+                  />
+                ) : (
+                  <div
+                    className={[
+                      "h-full bg-white",
+                      i <= itemIdx ? "w-full" : "w-0",
+                    ].join(" ")}
+                  />
+                )}
               </div>
             ))}
           </div>

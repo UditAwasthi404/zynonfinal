@@ -943,3 +943,14 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .z-sheet-up, .z-fade-in { animation: none; }
 }
+
+/* Story progress: the active segment fills over the story's duration and
+   freezes while the story is paused (animation-play-state set inline). */
+@keyframes z-story-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+.z-story-progress {
+  width: 100%;
+  animation: z-story-progress 5s linear both;
+}
