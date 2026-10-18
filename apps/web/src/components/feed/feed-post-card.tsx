@@ -344,6 +344,7 @@ export function FeedPostCard({
             <button
               type="button"
               aria-label={post.likedByViewer ? "Unlike" : "Like"}
+              aria-pressed={Boolean(post.likedByViewer)}
               disabled={post.likedByViewer === undefined}
               onClick={() => likeFromGesture()}
               className={[
@@ -386,13 +387,14 @@ export function FeedPostCard({
           <button
             type="button"
             aria-label={post.savedByViewer ? "Unsave" : "Save"}
+            aria-pressed={Boolean(post.savedByViewer)}
             disabled={post.savedByViewer === undefined}
             onClick={() => void toggleSave()}
             className={[
-              "transition-colors disabled:opacity-40",
+              "transition-[color,transform] active:scale-90 disabled:opacity-40 motion-reduce:transform-none",
               post.savedByViewer
-                ? "text-[var(--z-tertiary)]"
-                : "text-[var(--z-muted)] hover:text-[var(--z-tertiary)]",
+                ? "text-[var(--z-text)] like-pop"
+                : "text-[var(--z-muted)] hover:text-[var(--z-text)]",
             ].join(" ")}
           >
             <BookmarkIcon filled={Boolean(post.savedByViewer)} />
