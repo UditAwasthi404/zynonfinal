@@ -410,6 +410,7 @@ export function AppShell({
                 { href: "/settings/saved", label: t("Saved") },
                 { href: "/channels", label: t("Channels") },
                 { href: "/communities", label: t("Campus") },
+                { href: "/map", label: t("Friend map") },
                 { href: "/notes", label: t("Notes") },
                 { href: "/drafts", label: t("Drafts") },
               ].map((row) => (

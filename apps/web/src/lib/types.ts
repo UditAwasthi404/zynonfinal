@@ -108,6 +108,20 @@ export type QuietState = {
   statusText: string | null;
 };
 
+export type MapCity = { key: string; name: string; state: string; lat: number; lng: number };
+export type MapPresenceView = {
+  ghost: boolean;
+  city: MapCity | null;
+  audience: "MUTUALS" | "CLOSE_FRIENDS" | null;
+  expiresAt: string | null;
+  updatedAt?: string;
+};
+export type MapFriend = {
+  user: { id: string; username: string; fullName: string | null; avatarUrl: string | null };
+  city: MapCity;
+  updatedAt: string;
+};
+
 export type UsageSummary = {
   days: { day: string; seconds: number }[];
   todaySeconds: number;

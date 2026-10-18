@@ -301,4 +301,5 @@ export const HI: Record<string, string> = {
   "Add to your story": "अपनी स्टोरी में जोड़ें",
   Stories: "स्टोरीज़",
   "Add profile music — search, play, download in your browser": "प्रोफ़ाइल म्यूज़िक जोड़ें — खोजें, चलाएँ, डाउनलोड करें",
+  "Friend map": "फ़्रेंड मैप",
 };

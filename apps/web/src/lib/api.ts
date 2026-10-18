@@ -25,6 +25,9 @@ import type {
   PostDraft,
   PostItem,
   UsageSummary,
+  MapCity,
+  MapFriend,
+  MapPresenceView,
   CollectionCover,
   Community,
   CommunityPost,
@@ -1152,6 +1155,26 @@ export const api = {
       method: "PATCH",
       body: input,
     });
+  },
+
+  mapCities() {
+    return request<MapCity[]>("/map/cities");
+  },
+
+  mapMe() {
+    return request<MapPresenceView>("/map/me");
+  },
+
+  mapShare(input: { cityKey: string; audience: "MUTUALS" | "CLOSE_FRIENDS"; hours: number }) {
+    return request<MapPresenceView>("/map/me", { method: "PUT", body: input });
+  },
+
+  mapGhost() {
+    return request<MapPresenceView>("/map/me", { method: "DELETE" });
+  },
+
+  mapFriends() {
+    return request<{ friends: MapFriend[] }>("/map/friends");
   },
 
   getUsage(days = 7) {
