@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActionSheetIOS,
-  Alert,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -22,6 +19,7 @@ import { useAutoMusic } from "@/lib/music-player";
 import { MusicChip } from "@/components/music-chip";
 import { PeopleSheet } from "@/components/people-sheet";
 import { Loading } from "@/components/ui";
+import { ActionSheet } from "@/components/bottom-sheet";
 
 export default function StoryViewerScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
@@ -37,6 +35,7 @@ export default function StoryViewerScreen() {
   const [actionBusy, setActionBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [shareUsername, setShareUsername] = useState("");
   const [shareBusy, setShareBusy] = useState(false);
 
@@ -59,7 +58,8 @@ export default function StoryViewerScreen() {
     sheet !== null ||
     replyFocused ||
     reply.trim().length > 0 ||
-    shareOpen;
+    shareOpen ||
+    moreOpen;
   const storyMusic = item?.stickers?.find(
     (s): s is Extract<StorySticker, { type: "music" }> => s.type === "music",
   );
@@ -222,37 +222,7 @@ export default function StoryViewerScreen() {
 
   function openMore() {
     if (!group || !item || item.isOwn) return;
-    const options = [
-      "Share to your story",
-      "Send to…",
-      `Mute @${group.user.username}'s stories`,
-      "Cancel",
-    ];
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options,
-          destructiveButtonIndex: 2,
-          cancelButtonIndex: 3,
-        },
-        (idx) => {
-          if (idx === 0) void shareToStory();
-          else if (idx === 1) openSendSheet();
-          else if (idx === 2) void muteStories();
-        },
-      );
-      return;
-    }
-    Alert.alert("Story options", undefined, [
-      { text: "Share to your story", onPress: () => void shareToStory() },
-      { text: "Send to…", onPress: openSendSheet },
-      {
-        text: `Mute @${group.user.username}'s stories`,
-        style: "destructive",
-        onPress: () => void muteStories(),
-      },
-      { text: "Cancel", style: "cancel" },
-    ]);
+    setMoreOpen(true);
   }
 
   if (loading) return <Loading />;
@@ -420,6 +390,20 @@ export default function StoryViewerScreen() {
         </View>
       ) : null}
 
+      <ActionSheet
+        visible={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        actions={[
+          { label: "Share to your story", icon: "add-circle-outline", onPress: () => void shareToStory() },
+          { label: "Send to…", icon: "paper-plane-outline", onPress: openSendSheet },
+          {
+            label: `Mute @${group.user.username}'s stories`,
+            icon: "volume-mute-outline",
+            destructive: true,
+            onPress: () => void muteStories(),
+          },
+        ]}
+      />
       {shareOpen ? (
         <View style={styles.shareOverlay}>
           <Pressable
