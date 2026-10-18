@@ -15,6 +15,7 @@ import { NewPostModal } from "@/components/profile/new-post-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { GridSkeleton } from "@/components/ui/skeleton";
+import { compactCount } from "@/lib/format";
 
 const EXPLORE_KEY = "explore:first";
 
@@ -30,6 +31,117 @@ const FILTERS = [
   "Minimal",
   "Abstract",
 ] as const;
+
+const isVideo = (p: PostItem) => p.mediaType === "VIDEO" || Boolean(p.isReel);
+
+type ExploreBlock = {
+  tall: PostItem | null;
+  side: "left" | "right";
+  items: PostItem[];
+};
+
+/**
+ * Instagram-style explore layout: 2-row blocks where a reel takes a tall
+ * tile (alternating left/right) next to four squares; when no reel is close
+ * by, a plain row of three squares. Order is preserved apart from pulling a
+ * reel up within its block.
+ */
+function buildExploreBlocks(items: PostItem[]): ExploreBlock[] {
+  const queue = [...items];
+  const out: ExploreBlock[] = [];
+  let tallCount = 0;
+  while (queue.length) {
+    const vi = queue.slice(0, 6).findIndex(isVideo);
+    if (vi >= 0 && queue.length >= 5) {
+      const [tall] = queue.splice(vi, 1);
+      out.push({
+        tall: tall!,
+        side: tallCount % 2 === 0 ? "right" : "left",
+        items: queue.splice(0, 4),
+      });
+      tallCount += 1;
+    } else {
+      out.push({ tall: null, side: "left", items: queue.splice(0, 3) });
+    }
+  }
+  return out;
+}
+
+function ExploreTile({
+  post,
+  tall,
+  className = "",
+}: {
+  post: PostItem;
+  tall?: boolean;
+  className?: string;
+}) {
+  const video = isVideo(post);
+  const label = [
+    video ? "Reel" : "Post",
+    post.author?.username ? `by ${post.author.username}` : "",
+    typeof post.likesCount === "number" ? `${post.likesCount} likes` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <Link
+      href={postPath(post.id)}
+      aria-label={label}
+      className={[
+        "group relative block overflow-hidden bg-[var(--z-surface)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--z-text)]",
+        tall ? "h-full" : "aspect-square",
+        className,
+      ].join(" ")}
+    >
+      <MediaFrame
+        src={post.imageUrl}
+        mediaType={post.mediaType}
+        alt={post.altText || post.caption || "Post"}
+        mode="grid"
+        muted
+        className="h-full w-full object-cover"
+      />
+      {video ? (
+        <svg
+          viewBox="0 0 24 24"
+          className="absolute right-2 top-2 h-5 w-5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
+          fill="currentColor"
+          aria-hidden
+        >
+          <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm6 4.5v7l6-3.5-6-3.5Z" />
+        </svg>
+      ) : (post.media?.length ?? 0) > 1 ? (
+        <svg
+          viewBox="0 0 24 24"
+          className="absolute right-2 top-2 h-5 w-5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
+          fill="currentColor"
+          aria-hidden
+        >
+          <path d="M8 3h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-1V7a2 2 0 0 0-2-2H6V5a2 2 0 0 1 2-2ZM3 8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z" />
+        </svg>
+      ) : null}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-5 bg-black/40 text-[14px] font-bold text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+        {typeof post.likesCount === "number" ? (
+          <span className="flex items-center gap-1.5">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+              <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.3 3.1 4.5 6.9 4.5c2 0 3.6 1.1 5.1 3 1.5-1.9 3.1-3 5.1-3 3.8 0 6 3.8 4.5 7.3C19.5 16.4 12 21 12 21Z" />
+            </svg>
+            {compactCount(post.likesCount)}
+          </span>
+        ) : null}
+        {typeof post.commentsCount === "number" ? (
+          <span className="flex items-center gap-1.5">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+              <path d="M12 3C6.5 3 2 6.9 2 11.7c0 2.6 1.3 4.9 3.4 6.5L4.6 22l4.3-2.3c1 .3 2 .4 3.1.4 5.5 0 10-3.9 10-8.7S17.5 3 12 3Z" />
+            </svg>
+            {compactCount(post.commentsCount)}
+          </span>
+        ) : null}
+      </div>
+    </Link>
+  );
+}
 
 export default function ExplorePage() {
   const router = useRouter();
@@ -126,6 +238,8 @@ export default function ExplorePage() {
     });
   }, [items, filter]);
 
+  const blocks = useMemo(() => buildExploreBlocks(visible), [visible]);
+
   if (authLoading || !user) {
     return (
       <div className="mx-auto max-w-[1100px] px-4 py-6">
@@ -162,7 +276,7 @@ export default function ExplorePage() {
                 className={[
                   "shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
                   active
-                    ? "bg-[var(--z-like)] text-[var(--z-ink-fg)] shadow-[0_0_16px_rgba(255,79,115,0.35)]"
+                    ? "bg-[var(--z-text)] text-[var(--z-bg)]"
                     : "bg-[var(--z-surface)] text-[var(--z-muted)] hover:text-[var(--z-text)]",
                 ].join(" ")}
               >
@@ -189,53 +303,32 @@ export default function ExplorePage() {
           />
         ) : (
           <>
-            <div className="columns-2 gap-3 sm:columns-3 lg:columns-4">
-              {visible.map((post, i) => {
-                const tall = i % 7 === 0 || i % 5 === 2;
-                return (
-                  <Link
-                    key={post.id}
-                    href={postPath(post.id)}
-                    className="group relative mb-3 block break-inside-avoid overflow-hidden rounded-xl bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)]"
-                  >
-                    <div
-                      className={[
-                        "relative",
-                        tall ? "aspect-[3/4]" : "aspect-square",
-                      ].join(" ")}
-                    >
-                      <MediaFrame
-                        src={post.imageUrl}
-                        mediaType={post.mediaType}
-                        alt={post.caption ?? "Post"}
-                        mode="grid"
-                        muted
-                        className="transition duration-500 group-hover:scale-[1.03]"
-                      />
-                    </div>
-                    {(post.mediaType === "VIDEO" || post.isReel) ? (
-                      <span className="absolute right-2 top-2 rounded-full bg-[var(--z-text)] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[var(--z-bg)]">
-                        REEL
-                      </span>
-                    ) : null}
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent px-3 pb-2.5 pt-10 opacity-0 transition group-hover:opacity-100">
-                      <div className="flex items-center gap-3 text-[12px] font-bold text-white">
-                        {typeof post.likesCount === "number" ? (
-                          <span>♥ {post.likesCount.toLocaleString()}</span>
-                        ) : null}
-                        {typeof post.commentsCount === "number" ? (
-                          <span>💬 {post.commentsCount.toLocaleString()}</span>
-                        ) : null}
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
+            <div className="flex flex-col gap-1 overflow-hidden md:rounded-xl">
+              {blocks.map((block, bi) =>
+                block.tall ? (
+                  <div key={bi} className="grid grid-cols-3 grid-rows-2 gap-1">
+                    <ExploreTile
+                      post={block.tall}
+                      tall
+                      className={block.side === "left" ? "col-start-1 row-span-2 row-start-1" : "col-start-3 row-span-2 row-start-1"}
+                    />
+                    {block.items.map((post) => (
+                      <ExploreTile key={post.id} post={post} />
+                    ))}
+                  </div>
+                ) : (
+                  <div key={bi} className="grid grid-cols-3 gap-1">
+                    {block.items.map((post) => (
+                      <ExploreTile key={post.id} post={post} />
+                    ))}
+                  </div>
+                ),
+              )}
             </div>
             {cursor ? (
               <div ref={sentinelRef} className="flex justify-center py-8">
                 {loadingMore ? (
-                  <span className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--z-border)] border-t-[var(--z-like)]" />
+                  <span className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--z-border)] border-t-[var(--z-text)]" aria-label="Loading more" />
                 ) : null}
               </div>
             ) : null}
