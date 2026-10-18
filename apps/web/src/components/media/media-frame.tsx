@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isVideoMedia } from "@/lib/media-kind";
 import { cld, CldSize, mediaUrl } from "@/lib/media-url";
-import { IkVideo } from "@/components/media/ik-video-player";
+import { IkVideo, type IkVideoHandle } from "@/components/media/ik-video-player";
 
 export type MediaKind = "IMAGE" | "VIDEO";
 
@@ -28,7 +28,45 @@ type MediaFrameProps = {
   volume?: number;
   poster?: string | null;
   onEnded?: () => void;
+  /**
+   * Feed only: play while true, pause otherwise (visibility-driven, so only
+   * the on-screen video plays). Undefined keeps plain `autoPlay` behaviour.
+   */
+  active?: boolean;
 };
+
+/** Feed video that plays only while `active`; off-screen ones stay paused. */
+function FeedVideo({
+  active,
+  ...props
+}: React.ComponentProps<typeof IkVideo> & { active?: boolean }) {
+  const ref = useRef<IkVideoHandle>(null);
+  const activeRef = useRef(active);
+  // Stable: IkVideo re-runs its ready effect when this identity changes.
+  const onReady = useCallback((player: Parameters<NonNullable<typeof props.onReady>>[0]) => {
+    if (activeRef.current) void player.play()?.catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    activeRef.current = active;
+    if (active === undefined) return;
+    if (active) {
+      ref.current?.play();
+    } else {
+      ref.current?.pause();
+    }
+  }, [active]);
+  return (
+    <IkVideo
+      ref={ref}
+      {...props}
+      autoPlay={active === undefined ? props.autoPlay : false}
+      // Don't download every feed video up front; play() fetches on demand.
+      // (Kept constant — changing it would re-init the Video.js player.)
+      preload={active === undefined ? "auto" : "metadata"}
+      onReady={active === undefined ? props.onReady : onReady}
+    />
+  );
+}
 
 function showFirstFrame(el: HTMLVideoElement) {
   try {
@@ -61,6 +99,7 @@ export function MediaFrame({
   volume,
   poster,
   onEnded,
+  active,
 }: MediaFrameProps) {
   const url = mediaUrl(src);
   const video = isVideoMedia(mediaType, src || url);
@@ -126,7 +165,8 @@ export function MediaFrame({
   if (mode === "feed") {
     return (
       <div className="absolute inset-0 bg-black">
-        <IkVideo
+        <FeedVideo
+          active={active}
           src={url}
           poster={poster}
           variant="feed"

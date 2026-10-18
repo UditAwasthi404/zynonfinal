@@ -70,6 +70,7 @@ export function FeedMedia({
         alt={post.altText ?? post.caption ?? "Post"}
         mode="feed"
         autoPlay={isVideo}
+        active={isVideo ? inView : undefined}
         muted
         loop
         controls={false}
