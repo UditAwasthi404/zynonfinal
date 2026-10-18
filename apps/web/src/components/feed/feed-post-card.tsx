@@ -8,7 +8,8 @@ import {
 } from "@/components/lazy-modals";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { observeView } from "@/lib/view-tracker";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
 import { patchPostInFeeds } from "@/lib/feed-cache";
@@ -74,6 +75,13 @@ export function FeedPostCard({
   const [heartBurst, setHeartBurst] = useState(false);
   const [slide, setSlide] = useState(0);
   const lastTap = useRef(0);
+  const cardRef = useRef<HTMLElement>(null);
+  const trackId = post.isOwn ? null : post.id;
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || !trackId) return;
+    return observeView(el, trackId);
+  }, [trackId]);
   const likeLock = useRef(false);
   const queryClient = useQueryClient();
   const { user: me } = useAuth();
@@ -209,7 +217,7 @@ export function FeedPostCard({
     post.rankReason.toLowerCase().includes("suggested");
 
   return (
-    <article className="z-moment">
+    <article ref={cardRef} className="z-moment">
       <header className="flex items-center justify-between gap-3 bg-[color-mix(in_srgb,var(--z-surface)_40%,transparent)] px-4 py-3">
         {author ? (
           <Link

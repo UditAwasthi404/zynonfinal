@@ -26,6 +26,7 @@ import type {
   PostItem,
   UsageSummary,
   AudioPage,
+  InsightsOverview,
   MapCity,
   MapFriend,
   MapPresenceView,
@@ -613,6 +614,17 @@ export const api = {
     return request<{ caseId: string; id: string }>("/reports", {
       method: "POST",
       body: input,
+    });
+  },
+
+  getInsightsOverview(days = 30) {
+    return request<InsightsOverview>(`/insights/overview?days=${days}`);
+  },
+
+  recordViews(ids: string[]) {
+    return request<{ ok: true; recorded: number }>("/insights/views", {
+      method: "POST",
+      body: { ids },
     });
   },
 

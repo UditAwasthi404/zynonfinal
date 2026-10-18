@@ -119,6 +119,45 @@ export type AudioPage = {
   items: PostItem[];
 };
 
+export type InsightsOverview = {
+  days: number;
+  postsPublished: number;
+  reelsPublished: number;
+  totals: {
+    views: number;
+    reach: number;
+    likes: number;
+    comments: number;
+    saves: number;
+    engagement: number;
+    followers: number;
+    newFollowers: number;
+  };
+  previous: { views: number; engagement: number; reach: number; newFollowers: number };
+  daily: { day: string; views: number; engagement: number; follows: number }[];
+  followerSeries: { day: string; total: number }[];
+  topPosts: {
+    id: string;
+    imageUrl: string;
+    mediaType: MediaKind;
+    isReel: boolean;
+    caption: string | null;
+    createdAt: string;
+    views: number;
+    likes: number;
+    comments: number;
+    saves: number;
+    score: number;
+  }[];
+  bestTimes: {
+    heat: number[][];
+    top: { weekday: number; hour: number; score: number }[];
+    bestHour: number | null;
+    basis: number;
+  };
+  viewTrackingSince: string | null;
+};
+
 export type MapCity = { key: string; name: string; state: string; lat: number; lng: number };
 export type MapPresenceView = {
   ghost: boolean;
