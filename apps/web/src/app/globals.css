@@ -954,3 +954,240 @@ body {
   width: 100%;
   animation: z-story-progress 5s linear both;
 }
+
+/* Messages: chat bubbles, header, composer, day pills (restored after the
+   design refresh dropped them; colours use the current theme tokens). */
+.z-msg-stage {
+  background-color: var(--z-bg);
+  background-image: radial-gradient(
+    ellipse 90% 50% at 50% -10%,
+    color-mix(in srgb, var(--z-accent) 8%, transparent),
+    transparent 70%
+  );
+  scroll-behavior: smooth;
+}
+
+.z-msg-vanish {
+  --z-msg-vanish-tint: color-mix(in srgb, #0b0d14 88%, var(--z-accent));
+}
+
+.z-msg-vanish .z-msg-stage {
+  background-color: var(--z-msg-vanish-tint);
+  background-image:
+    radial-gradient(
+      ellipse 80% 40% at 50% 0%,
+      color-mix(in srgb, var(--z-accent) 18%, transparent),
+      transparent 65%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, #000 35%, transparent),
+      transparent 40%
+    );
+}
+
+.z-msg-vanish .z-msg-header {
+  background: color-mix(in srgb, #0b0d14 78%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--z-accent) 28%, transparent);
+}
+
+.z-msg-vanish-banner {
+  background: color-mix(in srgb, var(--z-accent) 16%, #0b0d14);
+  color: color-mix(in srgb, var(--z-accent) 70%, white);
+  border-bottom: 1px solid color-mix(in srgb, var(--z-accent) 22%, transparent);
+}
+
+.z-msg-vanish .z-msg-composer {
+  background: color-mix(in srgb, #0b0d14 70%, transparent);
+}
+
+.z-msg-thread {
+  border-radius: 0;
+}
+
+.z-msg-header {
+  background: color-mix(in srgb, var(--z-surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--z-border);
+}
+
+.z-msg-header[data-elevated="true"] {
+  box-shadow: var(--z-shadow-soft);
+}
+
+.z-msg-bubble-own {
+  background: var(--z-accent);
+  color: var(--z-ink-fg);
+  box-shadow: none;
+}
+
+.z-msg-bubble-other {
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+  box-shadow: none;
+}
+
+.z-msg-bubble-own-media,
+.z-msg-bubble-other-media {
+  background: transparent;
+}
+
+.z-msg-bubble-failed {
+  background: var(--z-danger-soft) !important;
+  color: var(--z-danger) !important;
+}
+
+.z-msg-bubble-pending {
+  opacity: 0.85;
+}
+
+.z-msg-media {
+  transition: transform 160ms var(--z-ease-standard);
+}
+
+.z-msg-media:active {
+  transform: scale(0.99);
+}
+
+.z-msg-row-in-own,
+.z-msg-row-in-other {
+  animation: z-fade-up 220ms var(--z-ease-standard) both;
+  animation-delay: var(--z-msg-delay, 0ms);
+}
+
+.z-msg-day-pill,
+.z-msg-day-sticky {
+  border-radius: 9999px;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--z-muted);
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+}
+
+.z-msg-day-sticky,
+.z-msg-day,
+.z-msg-seen,
+.z-msg-typing-label {
+  animation: z-fade-in 160ms var(--z-ease-standard) both;
+}
+
+.z-msg-tick-pop {
+  animation: z-fade-in 180ms var(--z-ease-standard) both;
+}
+
+.z-msg-load-more {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid var(--z-border);
+  background: var(--z-surface);
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--z-muted);
+}
+
+.z-msg-load-more:hover:not(:disabled) {
+  color: var(--z-text);
+}
+
+.z-msg-load-more:disabled {
+  opacity: 0.6;
+}
+
+.z-msg-dot {
+  display: inline-block;
+  height: 6px;
+  width: 6px;
+  border-radius: 9999px;
+  background: var(--z-muted);
+  animation: z-msg-bounce 1s var(--z-ease-standard) infinite;
+}
+
+.z-msg-rec-dot {
+  animation: z-msg-pulse 1s ease-in-out infinite;
+}
+
+.z-msg-composer {
+  background: color-mix(in srgb, var(--z-surface) 94%, transparent);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--z-border);
+}
+
+.z-msg-composer-shell {
+  transition: border-color 150ms var(--z-ease-standard), box-shadow 150ms var(--z-ease-standard);
+}
+
+.z-msg-composer-shell:focus-within {
+  border-color: var(--z-accent);
+  box-shadow: 0 0 0 3px var(--z-ring);
+}
+
+.z-msg-send-pop {
+  animation: z-fade-in 160ms var(--z-ease-standard) both;
+}
+
+.z-msg-details {
+  animation: z-fade-up 220ms var(--z-ease-standard) both;
+}
+
+.z-msg-details-scrim {
+  animation: z-fade-in 160ms var(--z-ease-standard) both;
+}
+
+
+
+.z-msg-hero {
+  animation: z-fade-up 260ms var(--z-ease-standard) both;
+}
+
+.z-msg-hero-avatar {
+  box-shadow: 0 0 0 2px var(--z-surface);
+}
+
+@keyframes z-msg-bounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@keyframes z-msg-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .z-enter,
+  .z-fade,
+  .z-skeleton,
+  .z-msg-dot,
+  .z-msg-rec-dot,
+  .z-msg-row-in-own,
+  .z-msg-row-in-other,
+  .z-msg-day,
+  .z-msg-day-sticky,
+  .z-msg-seen,
+  .z-msg-tick-pop,
+  .z-msg-send-pop,
+  .z-msg-details,
+  .z-msg-details-scrim,
+  .z-msg-hero,
+  .z-msg-typing-label {
+    animation: none !important;
+  }
+}
