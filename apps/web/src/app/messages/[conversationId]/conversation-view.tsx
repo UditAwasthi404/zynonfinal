@@ -1287,7 +1287,7 @@ export function ConversationView({
               {!isGroup && thread.otherUser ? (
                 <Link
                   href={`/${thread.otherUser.username}`}
-                  className="mt-4 inline-flex h-9 items-center rounded-full bg-[var(--z-accent)] px-4 text-sm font-medium text-white transition-transform hover:bg-[var(--z-accent-hover)] active:scale-[0.98]"
+                  className="mt-4 inline-flex h-9 items-center rounded-full bg-[var(--z-accent)] px-4 text-sm font-medium text-[var(--z-ink-fg)] transition-transform hover:bg-[var(--z-accent-hover)] active:scale-[0.98]"
                 >
                   View profile
                 </Link>

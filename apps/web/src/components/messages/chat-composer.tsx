@@ -579,7 +579,7 @@ export function ChatComposer({
         {canSend ? (
           <button
             type="submit"
-            className="z-msg-send-pop inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--z-accent)] text-white transition-transform hover:bg-[var(--z-accent-hover)] active:scale-95"
+            className="z-msg-send-pop inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--z-accent)] text-[var(--z-ink-fg)] transition-transform hover:bg-[var(--z-accent-hover)] active:scale-95"
             aria-label="Send"
           >
             <ComposerIcon name="send" className="h-4 w-4" />

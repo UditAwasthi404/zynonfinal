@@ -38,7 +38,7 @@ export default function MessagesInboxPage() {
         <button
           type="button"
           onClick={() => openCompose()}
-          className="h-10 rounded-full bg-[var(--z-accent)] px-5 text-sm font-medium text-white transition-colors hover:bg-[var(--z-accent-hover)]"
+          className="h-10 rounded-full bg-[var(--z-accent)] px-5 text-sm font-medium text-[var(--z-ink-fg)] transition-colors hover:bg-[var(--z-accent-hover)]"
         >
           Send message
         </button>

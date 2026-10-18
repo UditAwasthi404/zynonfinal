@@ -750,7 +750,7 @@ export function MessagesShell({
               >
                 Requests
                 {requestCount > 0 && tab === "inbox" ? (
-                  <span className="rounded-full bg-[var(--z-accent)] px-1.5 text-[10px] font-bold text-white">
+                  <span className="rounded-full bg-[var(--z-accent)] px-1.5 text-[10px] font-bold text-[var(--z-ink-fg)]">
                     {requestCount > 99 ? "99+" : requestCount}
                   </span>
                 ) : null}
@@ -798,7 +798,7 @@ export function MessagesShell({
                       <button
                         type="button"
                         onClick={() => openCompose()}
-                        className="inline-flex h-9 items-center rounded-full bg-[var(--z-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--z-accent-hover)]"
+                        className="inline-flex h-9 items-center rounded-full bg-[var(--z-accent)] px-4 text-sm font-semibold text-[var(--z-ink-fg)] hover:bg-[var(--z-accent-hover)]"
                       >
                         Send message
                       </button>
@@ -922,7 +922,7 @@ export function MessagesShell({
                               </p>
                               {(t.unreadCount ?? 0) > 0 && !typing ? (
                                 <span
-                                  className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--z-accent)] px-1.5 text-[11px] font-medium text-white"
+                                  className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--z-accent)] px-1.5 text-[11px] font-medium text-[var(--z-ink-fg)]"
                                   title={`${t.unreadCount} unread`}
                                 >
                                   {t.unreadCount > 99 ? "99+" : t.unreadCount}
