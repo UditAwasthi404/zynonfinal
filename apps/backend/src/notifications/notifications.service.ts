@@ -29,6 +29,7 @@ const EXTENDED_TYPES: NotificationType[] = [
   NotificationType.COLLAB_INVITE,
   NotificationType.CHANNEL_POST,
   NotificationType.COMMUNITY_POST,
+  NotificationType.BLEND_INVITE,
 ];
 
 /** Broadcast-style types: in-app only (no phone buzz), coalesced. */
@@ -50,6 +51,7 @@ const TYPE_PREF: Partial<Record<NotificationType, PrefCategory>> = {
   COLLAB_INVITE: 'posts',
   CHANNEL_POST: 'following',
   COMMUNITY_POST: 'following',
+  BLEND_INVITE: 'following',
 };
 
 const typesFor = (extended?: boolean) => (extended ? EXTENDED_TYPES : ACTIVITY_TYPES);

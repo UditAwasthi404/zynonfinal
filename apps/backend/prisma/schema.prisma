@@ -127,6 +127,7 @@ enum NotificationType {
   COLLAB_INVITE
   CHANNEL_POST
   COMMUNITY_POST
+  BLEND_INVITE
 }
 
 model User {
@@ -190,6 +191,8 @@ model User {
   posts                Post[]
   likes                Like[]
   postPollVotes        PostPollVote[]
+  blendsSent           Blend[]    @relation("BlendInviter")
+  blendsReceived       Blend[]    @relation("BlendInvitee")
   comments             Comment[]
   commentLikes         CommentLike[]
   savedPosts           SavedPost[]
@@ -629,6 +632,23 @@ model SavedPost {
   @@index([userId, createdAt])
   @@index([postId])
   @@index([collectionId])
+}
+
+/// Blend: a shared feed between two friends (invite → accept).
+model Blend {
+  id         String    @id @default(cuid())
+  inviterId  String
+  inviter    User      @relation("BlendInviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  inviteeId  String
+  invitee    User      @relation("BlendInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+  /// PENDING | ACTIVE | DECLINED
+  status     String    @default("PENDING")
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([inviterId, inviteeId])
+  @@index([inviteeId, status])
 }
 
 /// One vote per user per feed poll.

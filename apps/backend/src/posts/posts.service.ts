@@ -1976,6 +1976,43 @@ export class PostsService {
   }
 
   /** Throws unless the viewer may see this post (blocks, private, followers-only). */
+  /** Enriched posts for `ids` that the viewer may see, kept in `ids` order. */
+  async listVisibleByIds(viewerId: string, ids: string[]) {
+    if (!ids.length) return [];
+    const where = await this.visiblePostsWhere(viewerId);
+    const rows = await this.prisma.post.findMany({
+      where: { ...where, id: { in: ids } },
+      select: {
+        id: true,
+        imageUrl: true,
+        mediaType: true,
+        aspectRatio: true,
+        caption: true,
+        altText: true,
+        location: true,
+        createdAt: true,
+        userId: true,
+        archivedAt: true,
+        isReel: true,
+        audioTitle: true,
+        audioUrl: true,
+        remixOfId: true,
+        distributionDial: true,
+        pinnedAt: true,
+        isTrialReel: true,
+        captionsUrl: true,
+        templateId: true,
+        followersOnly: true,
+        user: { select: authorSelect },
+      },
+    });
+    const enriched = await this.enrichPosts(viewerId, rows);
+    const order = new Map(ids.map((id, i) => [id, i]));
+    return enriched.sort(
+      (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+    );
+  }
+
   async assertVisiblePost(viewerId: string, postId: string): Promise<void> {
     await this.requireVisiblePost(viewerId, postId);
   }
