@@ -412,6 +412,7 @@ export function AppShell({
                 { href: "/communities", label: t("Campus") },
                 { href: "/real", label: t("Real (two-sided photo)") },
                 { href: "/poll", label: t("Poll") },
+                { href: "/blend", label: t("Blend") },
                 { href: "/map", label: t("Friend map") },
                 { href: "/notes", label: t("Notes") },
                 { href: "/drafts", label: t("Drafts") },

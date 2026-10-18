@@ -715,7 +715,8 @@ export type NotificationType =
   | "MESSAGE"
   | "COLLAB_INVITE"
   | "CHANNEL_POST"
-  | "COMMUNITY_POST";
+  | "COMMUNITY_POST"
+  | "BLEND_INVITE";
 
 export type NotificationItem = {
   id: string;

@@ -1019,6 +1019,39 @@ export const api = {
     });
   },
 
+  listBlends() {
+    return request<BlendList>("/blends");
+  },
+
+  blendCandidates() {
+    return request<BlendUser[]>("/blends/candidates");
+  },
+
+  inviteBlend(username: string) {
+    return request<{ id: string; status: string }>("/blends", {
+      method: "POST",
+      body: { username },
+    });
+  },
+
+  acceptBlend(id: string) {
+    return request<{ id: string; status: string }>(`/blends/${encodeURIComponent(id)}/accept`, {
+      method: "POST",
+    });
+  },
+
+  declineBlend(id: string) {
+    return request<{ ok: true }>(`/blends/${encodeURIComponent(id)}/decline`, { method: "POST" });
+  },
+
+  leaveBlend(id: string) {
+    return request<{ ok: true }>(`/blends/${encodeURIComponent(id)}`, { method: "DELETE" });
+  },
+
+  blendFeed(id: string, kind: "all" | "reels" = "all") {
+    return request<BlendFeed>(`/blends/${encodeURIComponent(id)}?kind=${kind}`);
+  },
+
   getDraft() {
     return request<PostDraft | null>("/posts/draft");
   },
@@ -2045,4 +2078,43 @@ export type AccountStatus = {
     createdAt: string;
   }[];
   pendingReviews: number;
+};
+
+export type BlendUser = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+};
+
+export type BlendSummary = {
+  id: string;
+  status: "PENDING" | "ACTIVE";
+  direction: "incoming" | "outgoing";
+  partner: BlendUser;
+  createdAt: string;
+  acceptedAt: string | null;
+  match?: number;
+};
+
+export type BlendList = {
+  active: BlendSummary[];
+  incoming: BlendSummary[];
+  outgoing: BlendSummary[];
+};
+
+export type BlendReason =
+  | { kind: "both_liked" }
+  | { kind: "liked_by"; username: string }
+  | { kind: "both_follow"; username: string }
+  | { kind: "shared_tag"; tag: string };
+
+export type BlendFeed = {
+  id: string;
+  me: BlendUser;
+  partner: BlendUser;
+  since: string;
+  match: number;
+  sharedTags: string[];
+  items: { post: PostItem; reason: BlendReason }[];
 };

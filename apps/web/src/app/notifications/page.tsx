@@ -61,6 +61,8 @@ function notificationCopy(n: NotificationItem, t: TFn) {
       return n.preview
         ? t("{name} posted in {preview}", { name, preview })
         : t("{name} posted in your campus", { name });
+    case "BLEND_INVITE":
+      return t("{name} invited you to a Blend — a feed you share", { name });
     case "MESSAGE":
       return n.preview
         ? t("{name} sent a message: {preview}", { name, preview })
@@ -74,6 +76,7 @@ const TYPE_BADGE: Partial<Record<NotificationItem["type"], string>> = {
   COLLAB_INVITE: "🤝",
   CHANNEL_POST: "📣",
   COMMUNITY_POST: "🎓",
+  BLEND_INVITE: "🫶",
 };
 
 function notificationHref(n: NotificationItem) {
