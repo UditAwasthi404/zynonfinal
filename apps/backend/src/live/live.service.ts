@@ -13,18 +13,52 @@ export class LiveService {
 
   async goLive(
     hostId: string,
-    opts?: { title?: string; isPrivate?: boolean },
+    opts?: {
+      title?: string;
+      isPrivate?: boolean;
+      /** Practice mode — private to host only (Wave 9) */
+      practice?: boolean;
+    },
   ) {
     await this.prisma.liveSession.updateMany({
       where: { hostId, status: LiveStatus.LIVE },
       data: { status: LiveStatus.ENDED, endedAt: new Date() },
     });
+    const practice = Boolean(opts?.practice);
     return this.prisma.liveSession.create({
       data: {
         hostId,
-        title: opts?.title?.trim() || null,
-        isPrivate: Boolean(opts?.isPrivate),
+        title: opts?.title?.trim() || (practice ? 'Practice' : null),
+        isPrivate: practice || Boolean(opts?.isPrivate),
         status: LiveStatus.LIVE,
+      },
+      include: {
+        host: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+  }
+
+  async schedule(
+    hostId: string,
+    opts: { title?: string; startsAt?: string },
+  ) {
+    const startsAt = opts.startsAt ? new Date(opts.startsAt) : null;
+    if (startsAt && startsAt.getTime() < Date.now() - 60_000) {
+      throw new BadRequestException('startsAt must be in the future');
+    }
+    return this.prisma.liveSession.create({
+      data: {
+        hostId,
+        title: opts.title?.trim() || null,
+        status: LiveStatus.SCHEDULED,
+        startedAt: startsAt ?? new Date(Date.now() + 3600_000),
       },
       include: {
         host: {

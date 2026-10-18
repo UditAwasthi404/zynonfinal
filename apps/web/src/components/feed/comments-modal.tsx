@@ -13,9 +13,11 @@ import { useAuth } from "@/providers/auth-provider";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Modal } from "@/components/profile/modal";
 import { Button } from "@/components/ui/button";
+import { MentionInput } from "@/components/compose/mention-input";
 import {
   countCommentTree,
   insertCommentReply,
+  patchCommentLike,
   removeCommentFromTree,
 } from "./comment-tree";
 import { CommentThread } from "./comment-thread";
@@ -165,6 +167,41 @@ export function CommentsModal({
     }
   }
 
+  async function toggleLike(comment: CommentItem) {
+    const liked = Boolean(comment.likedByViewer);
+    const prevCount = comment.likesCount ?? 0;
+    const optimistic = liked ? prevCount - 1 : prevCount + 1;
+    setComments((prev) => {
+      if (!prev) return prev;
+      const next = patchCommentLike(prev, comment.id, !liked, Math.max(0, optimistic));
+      persist(next);
+      return next;
+    });
+    try {
+      const res = liked
+        ? await api.unlikeComment(post.id, comment.id)
+        : await api.likeComment(post.id, comment.id);
+      setComments((prev) => {
+        if (!prev) return prev;
+        const next = patchCommentLike(
+          prev,
+          comment.id,
+          res.liked,
+          res.likesCount,
+        );
+        persist(next);
+        return next;
+      });
+    } catch {
+      setComments((prev) => {
+        if (!prev) return prev;
+        const next = patchCommentLike(prev, comment.id, liked, prevCount);
+        persist(next);
+        return next;
+      });
+    }
+  }
+
   return (
     <Modal
       open={open}
@@ -209,6 +246,7 @@ export function CommentsModal({
                   setShowEmoji(false);
                 }}
                 onDelete={(c) => void remove(c)}
+                onToggleLike={(c) => void toggleLike(c)}
               />
             )}
           </div>
@@ -238,17 +276,16 @@ export function CommentsModal({
               >
                 🙂
               </button>
-              <input
-                ref={inputRef}
+              <MentionInput
+                inputRef={inputRef}
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={setText}
                 maxLength={2200}
                 placeholder={
                   replyTo
                     ? `Reply to @${replyTo.author.username}…`
-                    : "Add a comment…"
+                    : "Add a comment… (@ to tag)"
                 }
-                className="h-10 flex-1 rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm outline-none focus:border-[var(--z-accent)] focus:ring-2 focus:ring-[var(--z-ring)]"
               />
               <Button type="submit" disabled={!text.trim() || !user}>
                 Post

@@ -528,7 +528,11 @@ const styles = StyleSheet.create({
   },
   toastText: { color: "#000", fontWeight: "600", fontSize: 13 },
   shareOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     zIndex: 10,
     justifyContent: "center",
     padding: 24,

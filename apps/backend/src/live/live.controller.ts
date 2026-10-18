@@ -26,9 +26,18 @@ export class LiveController {
   @Post()
   goLive(
     @CurrentUser() user: AuthUser,
-    @Body() body: { title?: string; isPrivate?: boolean },
+    @Body()
+    body: { title?: string; isPrivate?: boolean; practice?: boolean },
   ) {
     return this.live.goLive(user.id, body);
+  }
+
+  @Post('schedule')
+  schedule(
+    @CurrentUser() user: AuthUser,
+    @Body() body: { title?: string; startsAt?: string },
+  ) {
+    return this.live.schedule(user.id, body ?? {});
   }
 
   @Get(':id')

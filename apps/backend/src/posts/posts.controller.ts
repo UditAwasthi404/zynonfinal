@@ -76,6 +76,11 @@ export class PostsController {
     });
   }
 
+  @Get('tags/following')
+  followedTags(@CurrentUser() user: AuthUser) {
+    return this.postsService.listFollowedHashtags(user.id);
+  }
+
   @Get('tags/:name/posts')
   postsByTag(
     @CurrentUser() user: AuthUser,
@@ -83,6 +88,36 @@ export class PostsController {
     @Query() query: FeedQueryDto,
   ) {
     return this.postsService.listByHashtag(user.id, name, {
+      cursor: query.cursor,
+      limit: query.limit,
+    });
+  }
+
+  @Get('tags/:name/following')
+  tagFollowing(
+    @CurrentUser() user: AuthUser,
+    @Param('name') name: string,
+  ) {
+    return this.postsService.hashtagFollowState(user.id, name);
+  }
+
+  @Post('tags/:name/follow')
+  followTag(@CurrentUser() user: AuthUser, @Param('name') name: string) {
+    return this.postsService.followHashtag(user.id, name);
+  }
+
+  @Delete('tags/:name/follow')
+  unfollowTag(@CurrentUser() user: AuthUser, @Param('name') name: string) {
+    return this.postsService.unfollowHashtag(user.id, name);
+  }
+
+  @Get('places/:name/posts')
+  postsByPlace(
+    @CurrentUser() user: AuthUser,
+    @Param('name') name: string,
+    @Query() query: FeedQueryDto,
+  ) {
+    return this.postsService.listByLocation(user.id, name, {
       cursor: query.cursor,
       limit: query.limit,
     });
@@ -167,6 +202,11 @@ export class PostsController {
     return this.postsUploadService.saveImage(user.id, file);
   }
 
+  @Get('posts/collab-invites')
+  collabInvites(@CurrentUser() user: AuthUser) {
+    return this.postsService.listCollabInvites(user.id);
+  }
+
   @Get('posts/:postId')
   getOne(@CurrentUser() user: AuthUser, @Param('postId') postId: string) {
     return this.postsService.getById(user.id, postId);
@@ -237,6 +277,24 @@ export class PostsController {
     return this.postsService.createComment(user.id, postId, dto);
   }
 
+  @Post('posts/:postId/comments/:commentId/like')
+  likeComment(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+    @Param('commentId') commentId: string,
+  ) {
+    return this.postsService.likeComment(user.id, postId, commentId);
+  }
+
+  @Delete('posts/:postId/comments/:commentId/like')
+  unlikeComment(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+    @Param('commentId') commentId: string,
+  ) {
+    return this.postsService.unlikeComment(user.id, postId, commentId);
+  }
+
   @Delete('posts/:postId/comments/:commentId')
   deleteComment(
     @CurrentUser() user: AuthUser,
@@ -258,6 +316,42 @@ export class PostsController {
     @Body() dto: UpdatePostDto,
   ) {
     return this.postsService.update(user.id, postId, dto);
+  }
+
+  @Post('posts/:postId/pin')
+  pin(@CurrentUser() user: AuthUser, @Param('postId') postId: string) {
+    return this.postsService.setPinned(user.id, postId, true);
+  }
+
+  @Delete('posts/:postId/pin')
+  unpin(@CurrentUser() user: AuthUser, @Param('postId') postId: string) {
+    return this.postsService.setPinned(user.id, postId, false);
+  }
+
+  @Post('posts/:postId/collab')
+  inviteCollab(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+    @Body() body: { usernames?: string[] },
+  ) {
+    return this.postsService.inviteCollabs(
+      user.id,
+      postId,
+      body.usernames ?? [],
+    );
+  }
+
+  @Post('posts/:postId/collab/respond')
+  respondCollab(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+    @Body() body: { accept?: boolean },
+  ) {
+    return this.postsService.respondCollab(
+      user.id,
+      postId,
+      body.accept !== false,
+    );
   }
 
   @Get('profiles/:username/posts')

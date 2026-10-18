@@ -17,7 +17,8 @@ import {
 import type { CommentItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
-import { Avatar, Button, Empty, Field, Loading } from "./ui";
+import { Avatar, Button, Empty, Loading } from "./ui";
+import { MentionField } from "./mention-field";
 
 function countTree(list: CommentItem[]): number {
   return list.reduce((n, c) => n + 1 + countTree(c.replies ?? []), 0);
@@ -196,6 +197,53 @@ export function CommentsSheet({
     }
   }
 
+  function patchLike(
+    list: CommentItem[],
+    commentId: string,
+    liked: boolean,
+    likesCount: number,
+  ): CommentItem[] {
+    return list.map((c) => {
+      if (c.id === commentId) {
+        return { ...c, likedByViewer: liked, likesCount };
+      }
+      if (c.replies?.length) {
+        return {
+          ...c,
+          replies: patchLike(c.replies, commentId, liked, likesCount),
+        };
+      }
+      return c;
+    });
+  }
+
+  async function toggleLike(comment: CommentItem) {
+    const liked = Boolean(comment.likedByViewer);
+    const prevCount = comment.likesCount ?? 0;
+    const optimistic = liked ? prevCount - 1 : prevCount + 1;
+    setItems((prev) => {
+      const next = patchLike(prev, comment.id, !liked, Math.max(0, optimistic));
+      persist(next);
+      return next;
+    });
+    try {
+      const res = liked
+        ? await api.unlikeComment(postId, comment.id)
+        : await api.likeComment(postId, comment.id);
+      setItems((prev) => {
+        const next = patchLike(prev, comment.id, res.liked, res.likesCount);
+        persist(next);
+        return next;
+      });
+    } catch {
+      setItems((prev) => {
+        const next = patchLike(prev, comment.id, liked, prevCount);
+        persist(next);
+        return next;
+      });
+    }
+  }
+
   const flat = flattenComments(items);
 
   return (
@@ -235,6 +283,22 @@ export function CommentsSheet({
                     <Text style={styles.body}>{item.comment.text}</Text>
                   </Text>
                   <View style={styles.meta}>
+                    <Pressable
+                      onPress={() => void toggleLike(item.comment)}
+                    >
+                      <Text
+                        style={[
+                          styles.metaBtn,
+                          item.comment.likedByViewer && styles.liked,
+                        ]}
+                      >
+                        {item.comment.likedByViewer ? "Liked" : "Like"}
+                        {typeof item.comment.likesCount === "number" &&
+                        item.comment.likesCount > 0
+                          ? ` · ${item.comment.likesCount}`
+                          : ""}
+                      </Text>
+                    </Pressable>
                     {item.depth < 7 ? (
                       <Pressable onPress={() => setReplyTo(item.comment)}>
                         <Text style={styles.metaBtn}>Reply</Text>
@@ -266,15 +330,15 @@ export function CommentsSheet({
           ) : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.composerRow}>
-            <Field
+            <MentionField
               value={text}
               onChangeText={setText}
               placeholder={
                 replyTo
                   ? `Reply to @${replyTo.author.username}…`
-                  : "Add a comment…"
+                  : "Add a comment… (@ to tag)"
               }
-              style={{ flex: 1, height: 44 }}
+              style={{ flex: 1 }}
             />
             <Button
               label="Post"
@@ -308,6 +372,7 @@ const styles = StyleSheet.create({
   body: { fontWeight: "400", fontSize: 14, color: colors.text, lineHeight: 20 },
   meta: { flexDirection: "row", gap: 14, marginTop: 6 },
   metaBtn: { fontSize: 12, fontWeight: "600", color: colors.muted },
+  liked: { color: colors.accent },
   danger: { color: colors.danger },
   composer: {
     borderTopWidth: StyleSheet.hairlineWidth,

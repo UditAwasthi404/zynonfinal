@@ -7,7 +7,23 @@ type Job = {
   uri: string;
   name: string;
   type: string;
+  extras?: Array<{ uri: string; name: string; type: string }>;
+  coverUri?: { uri: string; name: string; type: string };
   caption?: string;
+  isReel?: boolean;
+  alsoOnFeed?: boolean;
+  audioTitle?: string;
+  audioUrl?: string;
+  remixOfId?: string;
+  location?: string;
+  taggedUsernames?: string[];
+  collabUsernames?: string[];
+  altText?: string;
+  scheduledAt?: string;
+  isTrialReel?: boolean;
+  templateId?: string;
+  filter?: string;
+  trim?: { start: number; end: number };
   status: "queued" | "uploading" | "done" | "error";
   error?: string;
 };
@@ -43,7 +59,23 @@ export function enqueueMobilePost(input: {
   uri: string;
   name: string;
   type: string;
+  extras?: Array<{ uri: string; name: string; type: string }>;
+  coverUri?: { uri: string; name: string; type: string };
   caption?: string;
+  isReel?: boolean;
+  alsoOnFeed?: boolean;
+  audioTitle?: string;
+  audioUrl?: string;
+  remixOfId?: string;
+  location?: string;
+  taggedUsernames?: string[];
+  collabUsernames?: string[];
+  altText?: string;
+  scheduledAt?: string;
+  isTrialReel?: boolean;
+  templateId?: string;
+  filter?: string;
+  trim?: { start: number; end: number };
 }) {
   const id = `up-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   jobs.push({
@@ -54,6 +86,15 @@ export function enqueueMobilePost(input: {
   emit();
   void pump();
   return id;
+}
+
+export function retryUploadJob(id: string) {
+  const job = jobs.find((j) => j.id === id);
+  if (!job || job.status !== "error") return;
+  job.status = "queued";
+  job.error = undefined;
+  emit();
+  void pump();
 }
 
 async function pump() {
@@ -70,7 +111,23 @@ async function pump() {
           uri: job.uri,
           name: job.name,
           type: job.type,
+          extras: job.extras,
+          coverUri: job.coverUri,
           caption: job.caption,
+          isReel: job.isReel,
+          alsoOnFeed: job.alsoOnFeed,
+          audioTitle: job.audioTitle,
+          audioUrl: job.audioUrl,
+          remixOfId: job.remixOfId,
+          location: job.location,
+          taggedUsernames: job.taggedUsernames,
+          collabUsernames: job.collabUsernames,
+          altText: job.altText,
+          scheduledAt: job.scheduledAt,
+          isTrialReel: job.isTrialReel,
+          templateId: job.templateId,
+          filter: job.filter,
+          trim: job.trim,
         });
         job.status = "done";
         cacheInvalidate("feed:");

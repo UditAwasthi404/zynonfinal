@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   FlatList,
+  Modal,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -8,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { router, Stack } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/lib/api";
 import {
   CacheTTL,
@@ -19,8 +22,10 @@ import {
 } from "@/lib/query-cache";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import type { ChatMessage, InboxThread } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
-import { Avatar, Empty, Loading } from "@/components/ui";
+import { colors, radius, space } from "@/lib/theme";
+import { Avatar, Button, Empty, Field, Loading } from "@/components/ui";
+
+type Tab = "inbox" | "requests";
 
 function previewFor(m: InboxThread["lastMessage"]) {
   if (!m) return "No messages yet";
@@ -73,11 +78,17 @@ function patchFromMessage(
 }
 
 export default function MessagesInboxScreen() {
+  const [tab, setTab] = useState<Tab>("inbox");
   const [threads, setThreads] = useState<InboxThread[]>([]);
+  const [requests, setRequests] = useState<InboxThread[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [groupTitle, setGroupTitle] = useState("");
+  const [groupMembers, setGroupMembers] = useState("");
+  const [groupBusy, setGroupBusy] = useState(false);
 
-  const load = useCallback(async (opts?: { silent?: boolean }) => {
+  const loadInbox = useCallback(async (opts?: { silent?: boolean }) => {
     try {
       await ensureCacheHydrated();
       const rows = await cachedQuery(
@@ -93,6 +104,15 @@ export default function MessagesInboxScreen() {
     }
   }, []);
 
+  const loadRequests = useCallback(async () => {
+    try {
+      const rows = await api.listMessageRequests();
+      setRequests(rows);
+    } catch {
+      setRequests([]);
+    }
+  }, []);
+
   useEffect(() => {
     void (async () => {
       await ensureCacheHydrated();
@@ -101,16 +121,19 @@ export default function MessagesInboxScreen() {
         setThreads(warm);
         setLoading(false);
       }
-      await load();
+      await Promise.all([loadInbox(), loadRequests()]);
     })();
-  }, [load]);
+  }, [loadInbox, loadRequests]);
 
   useEffect(() => {
     void getRealtimeSocket();
     let timer: ReturnType<typeof setTimeout> | null = null;
     const schedule = () => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void load({ silent: true }), 200);
+      timer = setTimeout(() => {
+        void loadInbox({ silent: true });
+        void loadRequests();
+      }, 200);
     };
     const offInbox = onRealtime("inbox:updated", schedule);
     const offNew = onRealtime("message:new", (...args: unknown[]) => {
@@ -141,31 +164,98 @@ export default function MessagesInboxScreen() {
       offNew();
       if (timer) clearTimeout(timer);
     };
-  }, [load]);
+  }, [loadInbox, loadRequests]);
+
+  const data = tab === "inbox" ? threads : requests;
+
+  async function submitGroup() {
+    const title = groupTitle.trim();
+    const usernames = groupMembers
+      .split(/[\s,]+/)
+      .map((u) => u.replace(/^@/, "").trim())
+      .filter(Boolean);
+    if (!title || !usernames.length) {
+      Alert.alert("Missing info", "Add a title and at least one username.");
+      return;
+    }
+    setGroupBusy(true);
+    try {
+      const thread = await api.createGroup(title, usernames);
+      setGroupOpen(false);
+      setGroupTitle("");
+      setGroupMembers("");
+      void loadInbox();
+      router.push(`/messages/${thread.id}`);
+    } catch {
+      Alert.alert("Couldn’t create group", "Check usernames and try again.");
+    } finally {
+      setGroupBusy(false);
+    }
+  }
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: "Messages" }} />
+      <Stack.Screen
+        options={{
+          title: "Messages",
+          headerRight: () => (
+            <Pressable
+              onPress={() => setGroupOpen(true)}
+              hitSlop={10}
+              style={{ marginRight: 4 }}
+            >
+              <Ionicons name="people-outline" size={22} color={colors.text} />
+            </Pressable>
+          ),
+        }}
+      />
+      <View style={styles.tabs}>
+        <Pressable
+          style={[styles.tab, tab === "inbox" && styles.tabActive]}
+          onPress={() => setTab("inbox")}
+        >
+          <Text style={[styles.tabText, tab === "inbox" && styles.tabTextActive]}>
+            Inbox
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.tab, tab === "requests" && styles.tabActive]}
+          onPress={() => setTab("requests")}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              tab === "requests" && styles.tabTextActive,
+            ]}
+          >
+            Requests{requests.length > 0 ? ` (${requests.length})` : ""}
+          </Text>
+        </Pressable>
+      </View>
       {loading ? (
         <Loading />
       ) : (
         <FlatList
-          data={threads}
+          data={data}
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => {
                 setRefreshing(true);
-                void load();
+                void Promise.all([loadInbox(), loadRequests()]);
               }}
               tintColor={colors.accent}
             />
           }
           ListEmptyComponent={
             <Empty
-              title="No messages yet"
-              subtitle="Start a conversation from someone’s profile."
+              title={tab === "inbox" ? "No messages yet" : "No requests"}
+              subtitle={
+                tab === "inbox"
+                  ? "Start a conversation from someone’s profile."
+                  : "Message requests from people you don’t follow appear here."
+              }
             />
           }
           renderItem={({ item }) => {
@@ -204,25 +294,90 @@ export default function MessagesInboxScreen() {
           }}
         />
       )}
+
+      <Modal
+        visible={groupOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setGroupOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setGroupOpen(false)}>
+          <Pressable
+            style={styles.modalSheet}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <Text style={styles.modalTitle}>New group</Text>
+            <Field
+              value={groupTitle}
+              onChangeText={setGroupTitle}
+              placeholder="Group name"
+              autoCapitalize="words"
+            />
+            <Field
+              value={groupMembers}
+              onChangeText={setGroupMembers}
+              placeholder="Usernames, comma-separated"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={{ marginTop: 10 }}
+            />
+            <View style={styles.modalActions}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label="Cancel"
+                  variant="ghost"
+                  onPress={() => setGroupOpen(false)}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label="Create"
+                  onPress={() => void submitGroup()}
+                  disabled={groupBusy}
+                  loading={groupBusy}
+                />
+              </View>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  tabs: {
+    flexDirection: "row",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: space.lg,
+  },
+  tab: {
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+    marginRight: 20,
+  },
+  tabActive: {
+    borderBottomWidth: 2,
+    borderBottomColor: colors.text,
+  },
+  tabText: { fontSize: 15, fontWeight: "500", color: colors.muted },
+  tabTextActive: { color: colors.text, fontWeight: "700" },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingHorizontal: space.lg,
-    paddingVertical: 12,
+    paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
     backgroundColor: colors.surface,
   },
-  name: { fontSize: 15, fontWeight: "500", color: colors.text },
-  unread: { fontWeight: "700" },
-  preview: { marginTop: 2, fontSize: 13, color: colors.muted },
+  name: { fontSize: 15, fontWeight: "600", color: colors.text },
+  unread: { fontWeight: "800" },
+  preview: { marginTop: 3, fontSize: 13, color: colors.muted, lineHeight: 18 },
   badge: {
     minWidth: 22,
     height: 22,
@@ -233,4 +388,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   badgeText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "flex-end",
+  },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: space.lg,
+    paddingBottom: space.xl,
+    gap: 4,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.text,
+    marginBottom: 12,
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 16,
+  },
 });

@@ -870,6 +870,20 @@ export const api = {
     );
   },
 
+  likeComment(postId: string, commentId: string) {
+    return request<{ liked: true; likesCount: number }>(
+      `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}/like`,
+      { method: "POST" },
+    );
+  },
+
+  unlikeComment(postId: string, commentId: string) {
+    return request<{ liked: false; likesCount: number }>(
+      `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}/like`,
+      { method: "DELETE" },
+    );
+  },
+
   changePassword(input: { currentPassword: string; newPassword: string }) {
     return request<{ success: true; revokedOtherSessions: number }>(
       "/auth/password",

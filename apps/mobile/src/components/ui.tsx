@@ -9,7 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Image } from "expo-image";
-import { colors, space } from "@/lib/theme";
+import { colors, hit, radius, space, type } from "@/lib/theme";
 import { mediaUrl } from "@/lib/config";
 
 export function Screen({
@@ -36,34 +36,45 @@ export function Button({
   variant = "primary",
   disabled,
   loading,
+  size = "md",
 }: {
   label: string;
   onPress: () => void;
   variant?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
   loading?: boolean;
+  size?: "sm" | "md";
 }) {
+  const small = size === "sm";
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.btn,
+        small && styles.btnSm,
         variant === "primary" && styles.btnPrimary,
         variant === "secondary" && styles.btnSecondary,
         variant === "ghost" && styles.btnGhost,
         variant === "danger" && styles.btnDanger,
-        (disabled || loading) && { opacity: 0.45 },
-        pressed && { opacity: 0.85 },
+        (disabled || loading) && { opacity: 0.4 },
+        pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === "primary" ? "#fff" : colors.accent} />
+        <ActivityIndicator
+          color={
+            variant === "primary" || variant === "danger"
+              ? colors.white
+              : colors.accent
+          }
+        />
       ) : (
         <Text
           style={[
             styles.btnText,
-            variant === "secondary" && { color: colors.accent },
+            small && { fontSize: 13 },
+            variant === "secondary" && { color: colors.text },
             variant === "ghost" && { color: colors.accent },
             variant === "danger" && { color: colors.white },
           ]}
@@ -120,7 +131,13 @@ export function Avatar({
         justifyContent: "center",
       }}
     >
-      <Text style={{ color: colors.accent, fontWeight: "600", fontSize: size * 0.4 }}>
+      <Text
+        style={{
+          color: colors.accent,
+          fontWeight: "700",
+          fontSize: size * 0.38,
+        }}
+      >
         {initial}
       </Text>
     </View>
@@ -136,6 +153,7 @@ export function Empty({
 }) {
   return (
     <View style={styles.empty}>
+      <View style={styles.emptyMark} />
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.emptySub}>{subtitle}</Text> : null}
     </View>
@@ -156,64 +174,77 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   title: {
-    fontSize: 24,
-    fontWeight: "600",
+    ...type.title,
     color: colors.text,
-    letterSpacing: -0.2,
   },
   subtitle: {
-    marginTop: 4,
-    fontSize: 14,
+    marginTop: 6,
+    ...type.callout,
     color: colors.muted,
-    lineHeight: 20,
   },
   btn: {
-    height: 44,
-    borderRadius: 8,
+    minHeight: hit,
+    borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: space.lg,
   },
+  btnSm: {
+    minHeight: 36,
+    paddingHorizontal: space.md,
+  },
   btnPrimary: { backgroundColor: colors.accent },
-  btnSecondary: { backgroundColor: colors.soft },
+  btnSecondary: {
+    backgroundColor: colors.soft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
   btnGhost: { backgroundColor: "transparent" },
   btnDanger: { backgroundColor: colors.danger },
   btnText: {
     color: colors.white,
     fontSize: 15,
     fontWeight: "600",
+    letterSpacing: -0.1,
   },
   input: {
-    height: 48,
-    borderWidth: 1,
+    minHeight: hit,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     paddingHorizontal: 14,
     fontSize: 16,
     color: colors.text,
   },
   empty: {
-    padding: 32,
+    paddingVertical: 56,
+    paddingHorizontal: 32,
     alignItems: "center",
   },
+  emptyMark: {
+    width: 40,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.accent,
+    marginBottom: 16,
+  },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: "600",
+    ...type.headline,
     color: colors.text,
     textAlign: "center",
   },
   emptySub: {
     marginTop: 8,
-    fontSize: 14,
+    ...type.callout,
     color: colors.muted,
     textAlign: "center",
-    maxWidth: 280,
-    lineHeight: 20,
+    maxWidth: 260,
   },
   loading: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: colors.bg,
   },
 });

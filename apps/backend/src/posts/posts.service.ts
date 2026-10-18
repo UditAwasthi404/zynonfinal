@@ -47,6 +47,8 @@ export type CommentTreeNode = {
   parentId: string | null;
   author: Author;
   isOwn: boolean;
+  likesCount: number;
+  likedByViewer: boolean;
   replies: CommentTreeNode[];
 };
 
@@ -65,6 +67,10 @@ type PostRow = {
   audioUrl?: string | null;
   remixOfId?: string | null;
   distributionDial?: string | null;
+  pinnedAt?: Date | null;
+  isTrialReel?: boolean;
+  captionsUrl?: string | null;
+  templateId?: string | null;
   user: Author;
 };
 
@@ -153,6 +159,9 @@ export class PostsService {
         scheduledAt,
         publishedAt: scheduledAt ? null : new Date(),
         distributionDial: dial,
+        isTrialReel: Boolean(dto.isTrialReel) && isReel,
+        captionsUrl: dto.captionsUrl?.trim() || null,
+        templateId: dto.templateId?.trim() || null,
         media: {
           create: urls.map((url, sortOrder) => ({
             url,
@@ -175,12 +184,17 @@ export class PostsService {
         audioTitle: true,
         audioUrl: true,
         remixOfId: true,
+        pinnedAt: true,
+        isTrialReel: true,
         user: { select: authorSelect },
       },
     });
     await this.syncHashtags(post.id, caption);
     if (dto.taggedUsernames !== undefined) {
       await this.syncUserTags(userId, post.id, dto.taggedUsernames);
+    }
+    if (dto.collabUsernames?.length) {
+      await this.inviteCollabs(userId, post.id, dto.collabUsernames);
     }
     await this.library.clearDraft(userId);
     this.cache.invalidate(`explore:`);
@@ -354,12 +368,23 @@ export class PostsService {
 
     // Fetch a wider window then rank/filter for better Favorites/Suggested UX
     const fetchTake = Math.min(80, Math.max(limit * 3, limit + 1));
+    const followingIds = following.map((f) => f.followingId);
     const rows = await this.prisma.post.findMany({
       where: {
         userId: { in: authorIds },
         archivedAt: null,
         scheduledAt: null,
         OR: [{ isReel: false }, { alsoOnFeed: true }],
+        // Trial Reels: hidden from existing followers (Wave 10)
+        AND: [
+          {
+            OR: [
+              { isTrialReel: false },
+              { userId: viewerId },
+              { userId: { notIn: followingIds } },
+            ],
+          },
+        ],
         user: { status: UserStatus.ACTIVE },
         ...(cursorPost
           ? {
@@ -614,16 +639,21 @@ export class PostsService {
       where: {
         userId: user.id,
         archivedAt: null,
+        ...(isOwn ? {} : { scheduledAt: null }),
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ pinnedAt: 'desc' }, { createdAt: 'desc' }],
       select: {
         id: true,
         imageUrl: true,
         mediaType: true,
         caption: true,
+        altText: true,
+        location: true,
         createdAt: true,
         userId: true,
         archivedAt: true,
+        isReel: true,
+        pinnedAt: true,
         user: { select: authorSelect },
       },
     });
@@ -866,6 +896,12 @@ export class PostsService {
         userId: true,
         parentId: true,
         user: { select: authorSelect },
+        _count: { select: { likes: true } },
+        likes: {
+          where: { userId: viewerId },
+          select: { id: true },
+          take: 1,
+        },
       },
     });
 
@@ -896,6 +932,8 @@ export class PostsService {
         parentId: c.parentId,
         author: c.user,
         isOwn: c.userId === viewerId,
+        likesCount: c._count.likes,
+        likedByViewer: c.likes.length > 0,
         replies: [],
       });
     }
@@ -981,6 +1019,70 @@ export class PostsService {
       name: tag.name,
       items,
       nextCursor: hasMore ? (page[page.length - 1]?.post.id ?? null) : null,
+    };
+  }
+
+  async listByLocation(
+    viewerId: string,
+    rawName: string,
+    opts?: { cursor?: string; limit?: number },
+  ) {
+    const name = decodeURIComponent(rawName).trim();
+    if (!name) throw new BadRequestException('Invalid place');
+    const limit = opts?.limit ?? 20;
+
+    const cursorPost = opts?.cursor
+      ? await this.prisma.post.findUnique({
+          where: { id: opts.cursor },
+          select: { id: true, createdAt: true },
+        })
+      : null;
+
+    const rows = await this.prisma.post.findMany({
+      where: {
+        archivedAt: null,
+        location: { equals: name, mode: 'insensitive' },
+        user: { status: UserStatus.ACTIVE },
+        ...(cursorPost
+          ? {
+              OR: [
+                { createdAt: { lt: cursorPost.createdAt } },
+                {
+                  createdAt: cursorPost.createdAt,
+                  id: { lt: cursorPost.id },
+                },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      select: {
+        id: true,
+        imageUrl: true,
+        mediaType: true,
+        caption: true,
+        altText: true,
+        location: true,
+        createdAt: true,
+        userId: true,
+        archivedAt: true,
+        isReel: true,
+        audioTitle: true,
+        audioUrl: true,
+        remixOfId: true,
+        user: { select: authorSelect },
+      },
+    });
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const items = await this.enrichPosts(viewerId, page);
+    const label = page[0]?.location ?? name;
+    return {
+      name: label,
+      items,
+      nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
     };
   }
 
@@ -1079,8 +1181,45 @@ export class PostsService {
       parentId: created.parentId,
       author: created.user,
       isOwn: true as const,
+      likesCount: 0,
+      likedByViewer: false,
       replies: [] as [],
     };
+  }
+
+  async likeComment(viewerId: string, postId: string, commentId: string) {
+    await this.requireVisiblePost(viewerId, postId);
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId, postId },
+      select: { id: true, userId: true },
+    });
+    if (!comment) throw new NotFoundException('Comment not found');
+
+    const existing = await this.prisma.commentLike.findUnique({
+      where: {
+        userId_commentId: { userId: viewerId, commentId },
+      },
+    });
+    if (!existing) {
+      await this.prisma.commentLike.create({
+        data: { userId: viewerId, commentId },
+      });
+    }
+    const likesCount = await this.prisma.commentLike.count({
+      where: { commentId },
+    });
+    return { liked: true as const, likesCount };
+  }
+
+  async unlikeComment(viewerId: string, postId: string, commentId: string) {
+    await this.requireVisiblePost(viewerId, postId);
+    await this.prisma.commentLike.deleteMany({
+      where: { userId: viewerId, commentId },
+    });
+    const likesCount = await this.prisma.commentLike.count({
+      where: { commentId },
+    });
+    return { liked: false as const, likesCount };
   }
 
   async deleteComment(viewerId: string, postId: string, commentId: string) {
@@ -1363,8 +1502,168 @@ export class PostsService {
         audioUrl: p.audioUrl ?? null,
         remixOfId: p.remixOfId ?? null,
         distributionDial: p.distributionDial ?? null,
+        pinnedAt: p.pinnedAt?.toISOString?.() ?? p.pinnedAt ?? null,
+        isTrialReel: Boolean(p.isTrialReel),
+        captionsUrl: p.captionsUrl ?? null,
+        templateId: p.templateId ?? null,
       };
     });
+  }
+
+  async setPinned(userId: string, postId: string, pinned: boolean) {
+    const post = await this.prisma.post.findUnique({
+      where: { id: postId },
+      select: { id: true, userId: true, pinnedAt: true },
+    });
+    if (!post) throw new NotFoundException('Post not found');
+    if (post.userId !== userId) {
+      throw new ForbiddenException('Not your post');
+    }
+    if (pinned) {
+      const pinnedCount = await this.prisma.post.count({
+        where: { userId, pinnedAt: { not: null }, id: { not: postId } },
+      });
+      if (pinnedCount >= 3) {
+        throw new BadRequestException('You can pin up to 3 posts');
+      }
+    }
+    const updated = await this.prisma.post.update({
+      where: { id: postId },
+      data: { pinnedAt: pinned ? new Date() : null },
+      select: {
+        id: true,
+        imageUrl: true,
+        mediaType: true,
+        caption: true,
+        altText: true,
+        location: true,
+        createdAt: true,
+        userId: true,
+        archivedAt: true,
+        isReel: true,
+        pinnedAt: true,
+        user: { select: authorSelect },
+      },
+    });
+    const [enriched] = await this.enrichPosts(userId, [updated]);
+    return enriched;
+  }
+
+  async inviteCollabs(
+    authorId: string,
+    postId: string,
+    usernames: string[],
+  ) {
+    const names = [
+      ...new Set(
+        usernames
+          .map((u) => u.replace(/^@/, '').toLowerCase().trim())
+          .filter(Boolean),
+      ),
+    ].slice(0, 5);
+    if (!names.length) return { invited: 0 };
+    const users = await this.prisma.user.findMany({
+      where: { username: { in: names }, status: UserStatus.ACTIVE },
+      select: { id: true },
+    });
+    let invited = 0;
+    for (const u of users) {
+      if (u.id === authorId) continue;
+      await this.prisma.postCollab.upsert({
+        where: { postId_userId: { postId, userId: u.id } },
+        create: { postId, userId: u.id, status: 'PENDING' },
+        update: { status: 'PENDING' },
+      });
+      invited += 1;
+    }
+    return { invited };
+  }
+
+  async respondCollab(
+    userId: string,
+    postId: string,
+    accept: boolean,
+  ) {
+    const row = await this.prisma.postCollab.findUnique({
+      where: { postId_userId: { postId, userId } },
+    });
+    if (!row) throw new NotFoundException('Collab invite not found');
+    const updated = await this.prisma.postCollab.update({
+      where: { id: row.id },
+      data: { status: accept ? 'ACCEPTED' : 'DECLINED' },
+    });
+    return updated;
+  }
+
+  async listCollabInvites(userId: string) {
+    return this.prisma.postCollab.findMany({
+      where: { userId, status: 'PENDING' },
+      include: {
+        post: {
+          select: {
+            id: true,
+            imageUrl: true,
+            caption: true,
+            user: { select: authorSelect },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+  }
+
+  async followHashtag(userId: string, rawName: string) {
+    const name = rawName.replace(/^#/, '').toLowerCase().trim();
+    if (!name) throw new BadRequestException('Invalid hashtag');
+    const tag = await this.prisma.hashtag.upsert({
+      where: { name },
+      create: { name },
+      update: {},
+    });
+    await this.prisma.hashtagFollow.upsert({
+      where: {
+        userId_hashtagId: { userId, hashtagId: tag.id },
+      },
+      create: { userId, hashtagId: tag.id },
+      update: {},
+    });
+    return { following: true as const, name: tag.name };
+  }
+
+  async unfollowHashtag(userId: string, rawName: string) {
+    const name = rawName.replace(/^#/, '').toLowerCase().trim();
+    const tag = await this.prisma.hashtag.findUnique({ where: { name } });
+    if (!tag) return { following: false as const, name };
+    await this.prisma.hashtagFollow.deleteMany({
+      where: { userId, hashtagId: tag.id },
+    });
+    return { following: false as const, name };
+  }
+
+  async listFollowedHashtags(userId: string) {
+    const rows = await this.prisma.hashtagFollow.findMany({
+      where: { userId },
+      include: { hashtag: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return {
+      items: rows.map((r) => ({
+        name: r.hashtag.name,
+        followedAt: r.createdAt,
+      })),
+    };
+  }
+
+  async hashtagFollowState(userId: string, rawName: string) {
+    const name = rawName.replace(/^#/, '').toLowerCase().trim();
+    const tag = await this.prisma.hashtag.findUnique({ where: { name } });
+    if (!tag) return { name, following: false };
+    const row = await this.prisma.hashtagFollow.findUnique({
+      where: { userId_hashtagId: { userId, hashtagId: tag.id } },
+    });
+    return { name, following: Boolean(row) };
   }
 
   private async requireVisiblePost(viewerId: string, postId: string) {

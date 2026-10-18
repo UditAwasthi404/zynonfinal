@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Alert,
   FlatList,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
+import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
 import {
@@ -18,13 +23,26 @@ import {
   cacheSet,
   ensureCacheHydrated,
 } from "@/lib/query-cache";
+import { getExpoAv } from "@/lib/safe-native";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
-import type { ChatMessage, ConversationThread } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import type { ChatMessage, ConversationThread, GifItem } from "@/lib/types";
+import { colors, radius, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
 import { Button, Empty, Field, Loading } from "@/components/ui";
 
 const MAX_CACHED = 400;
+
+type SoundHandle = {
+  unloadAsync: () => Promise<unknown>;
+  setOnPlaybackStatusUpdate: (
+    cb: (status: { isLoaded: boolean; didJustFinish?: boolean }) => void,
+  ) => void;
+};
+
+type RecordingHandle = {
+  stopAndUnloadAsync: () => Promise<unknown>;
+  getURI: () => string | null;
+};
 
 function persistThread(thread: ConversationThread) {
   const messages =
@@ -45,8 +63,19 @@ export default function ConversationScreen() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [gifOpen, setGifOpen] = useState(false);
+  const [gifQ, setGifQ] = useState("happy");
+  const [gifs, setGifs] = useState<GifItem[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
+  const voicePlayer = useRef<SoundHandle | null>(null);
+  const [activeCallId, setActiveCallId] = useState<string | null>(null);
+  const [peerTyping, setPeerTyping] = useState(false);
   const listRef = useRef<FlatList>(null);
   const idRef = useRef(id);
+  const recorder = useRef<RecordingHandle | null>(null);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingSent = useRef(false);
 
   useEffect(() => {
     idRef.current = id;
@@ -116,7 +145,58 @@ export default function ConversationScreen() {
       );
     };
 
+    const onTyping = (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        userId?: string;
+        typing?: boolean;
+      };
+      if (!payload?.conversationId || payload.conversationId !== idRef.current)
+        return;
+      if (payload.userId === user?.id) return;
+      setPeerTyping(Boolean(payload.typing));
+    };
+
+    const onReaction = (...args: unknown[]) => {
+      const payload = args[0] as {
+        messageId?: string;
+        userId?: string;
+        emoji?: string | null;
+      };
+      if (!payload?.messageId || !payload.userId) return;
+      setThread((prev) => {
+        if (!prev) return prev;
+        const next = {
+          ...prev,
+          messages: prev.messages.map((m) => {
+            if (m.id !== payload.messageId) return m;
+            const without = (m.reactions ?? []).filter(
+              (r) => r.userId !== payload.userId,
+            );
+            const reactions =
+              payload.emoji == null
+                ? without
+                : [
+                    ...without,
+                    {
+                      emoji: payload.emoji,
+                      userId: payload.userId!,
+                      username: "",
+                      avatarUrl: null,
+                      isOwn: payload.userId === user?.id,
+                    },
+                  ];
+            return { ...m, reactions };
+          }),
+        };
+        persistThread(next);
+        return next;
+      });
+    };
+
     const offNew = onRealtime("message:new", onNew);
+    const offTyping = onRealtime("typing", onTyping);
+    const offReaction = onRealtime("message:reaction", onReaction);
     const offConnect = onRealtime("connect", () => {
       if (!idRef.current) return;
       void api.getConversation(idRef.current).then((data) => {
@@ -126,31 +206,223 @@ export default function ConversationScreen() {
     });
     return () => {
       offNew();
+      offTyping();
+      offReaction();
       offConnect();
     };
-  }, []);
+  }, [user?.id]);
+
+  function appendMessage(msg: ChatMessage) {
+    setThread((prev) => {
+      if (!prev) return prev;
+      if (prev.messages.some((m) => m.id === msg.id)) return prev;
+      const next = { ...prev, messages: [...prev.messages, msg] };
+      persistThread(next);
+      return next;
+    });
+    requestAnimationFrame(() =>
+      listRef.current?.scrollToEnd({ animated: true }),
+    );
+  }
+
+  function onComposerChange(next: string) {
+    setText(next);
+    if (!id) return;
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    if (next.trim() && !typingSent.current) {
+      typingSent.current = true;
+      void api.sendTyping(id, true).catch(() => undefined);
+    }
+    typingTimer.current = setTimeout(() => {
+      typingSent.current = false;
+      void api.sendTyping(id, false).catch(() => undefined);
+    }, 1200);
+  }
 
   async function send() {
     const value = text.trim();
     if (!value || !id || busy) return;
     setBusy(true);
     setText("");
+    typingSent.current = false;
+    void api.sendTyping(id, false).catch(() => undefined);
     try {
-      const msg = await api.sendInConversation(id, value);
-      setThread((prev) => {
-        if (!prev) return prev;
-        if (prev.messages.some((m) => m.id === msg.id)) return prev;
-        const next = { ...prev, messages: [...prev.messages, msg] };
-        persistThread(next);
-        return next;
-      });
-      requestAnimationFrame(() =>
-        listRef.current?.scrollToEnd({ animated: true }),
+      appendMessage(await api.sendInConversation(id, value));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function react(messageId: string, emoji: string) {
+    try {
+      await api.reactToMessage(messageId, emoji);
+      // optimistic: wait for socket or refetch
+      if (id) {
+        const data = await api.getConversation(id);
+        setThread(data);
+        persistThread(data);
+      }
+    } catch {
+      Alert.alert("Reaction failed", "Could not add reaction.");
+    }
+  }
+
+  async function sendGif(gif: GifItem) {
+    if (!id || busy) return;
+    setBusy(true);
+    setGifOpen(false);
+    try {
+      appendMessage(
+        await api.sendInConversation(id, {
+          type: "GIF",
+          mediaUrl: gif.url,
+          text: "",
+        }),
       );
     } finally {
       setBusy(false);
     }
   }
+
+  async function toggleVoice() {
+    if (!id) return;
+    if (recording && recorder.current) {
+      setRecording(false);
+      try {
+        await recorder.current.stopAndUnloadAsync();
+        const uri = recorder.current.getURI();
+        recorder.current = null;
+        if (!uri) return;
+        setBusy(true);
+        const uploaded = await api.uploadMessageMedia(id, {
+          uri,
+          name: "voice.m4a",
+          type: "audio/m4a",
+        });
+        appendMessage(
+          await api.sendInConversation(id, {
+            type: "VOICE",
+            mediaUrl: uploaded.url,
+          }),
+        );
+      } catch {
+        Alert.alert("Voice failed", "Could not send voice note.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    const av = await getExpoAv();
+    if (!av) {
+      Alert.alert(
+        "Voice unavailable",
+        "Recording needs a development build (not Expo Go).",
+      );
+      return;
+    }
+    try {
+      const perm = await av.Audio.requestPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("Microphone needed", "Allow mic access for voice notes.");
+        return;
+      }
+      await av.Audio.setAudioModeAsync({
+        allowsRecordingIOS: true,
+        playsInSilentModeIOS: true,
+      });
+      const rec = new av.Audio.Recording();
+      await rec.prepareToRecordAsync(
+        av.Audio.RecordingOptionsPresets.HIGH_QUALITY,
+      );
+      await rec.startAsync();
+      recorder.current = rec as RecordingHandle;
+      setRecording(true);
+    } catch {
+      Alert.alert("Voice failed", "Could not start recording.");
+    }
+  }
+
+  async function playVoice(messageId: string, url: string) {
+    const av = await getExpoAv();
+    if (!av) {
+      Alert.alert(
+        "Playback unavailable",
+        "Voice playback needs a development build (not Expo Go).",
+      );
+      return;
+    }
+    try {
+      if (voicePlayer.current) {
+        await voicePlayer.current.unloadAsync();
+        voicePlayer.current = null;
+      }
+      if (playingVoiceId === messageId) {
+        setPlayingVoiceId(null);
+        return;
+      }
+      await av.Audio.setAudioModeAsync({
+        allowsRecordingIOS: false,
+        playsInSilentModeIOS: true,
+      });
+      const { sound } = await av.Audio.Sound.createAsync(
+        { uri: mediaUrl(url) },
+        { shouldPlay: true },
+      );
+      voicePlayer.current = sound;
+      setPlayingVoiceId(messageId);
+      sound.setOnPlaybackStatusUpdate((status) => {
+        if (!status.isLoaded) return;
+        if (status.didJustFinish) {
+          setPlayingVoiceId(null);
+          void sound.unloadAsync();
+          if (voicePlayer.current === sound) voicePlayer.current = null;
+        }
+      });
+    } catch {
+      Alert.alert("Playback failed", "Could not play this voice note.");
+      setPlayingVoiceId(null);
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      void voicePlayer.current?.unloadAsync();
+    };
+  }, []);
+
+  async function startCall(kind: "AUDIO" | "VIDEO") {
+    if (!id) return;
+    try {
+      const call = await api.startCall(id, kind);
+      setActiveCallId(call.id);
+      Alert.alert(
+        kind === "VIDEO" ? "Video call" : "Audio call",
+        "Call started. Full WebRTC media is on web; here you can end the session.",
+        [
+          {
+            text: "End call",
+            style: "destructive",
+            onPress: () => {
+              void api.endCall(id, call.id).then(() => setActiveCallId(null));
+            },
+          },
+        ],
+      );
+    } catch {
+      Alert.alert("Call failed", "Could not start the call.");
+    }
+  }
+
+  useEffect(() => {
+    if (!gifOpen) return;
+    const t = setTimeout(() => {
+      void api
+        .searchGifs(gifQ.trim() || "happy")
+        .then(setGifs)
+        .catch(() => setGifs([]));
+    }, 200);
+    return () => clearTimeout(t);
+  }, [gifOpen, gifQ]);
 
   if (loading || !thread) return <Loading />;
 
@@ -171,7 +443,49 @@ export default function ConversationScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={88}
     >
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen
+        options={{
+          title,
+          headerRight: () =>
+            canReply ? (
+              <View style={styles.headerCalls}>
+                <Pressable
+                  onPress={() => void startCall("AUDIO")}
+                  hitSlop={8}
+                  style={{ marginRight: 14 }}
+                >
+                  <Ionicons name="call-outline" size={20} color={colors.text} />
+                </Pressable>
+                <Pressable
+                  onPress={() => void startCall("VIDEO")}
+                  hitSlop={8}
+                  style={{ marginRight: 4 }}
+                >
+                  <Ionicons
+                    name="videocam-outline"
+                    size={22}
+                    color={colors.text}
+                  />
+                </Pressable>
+              </View>
+            ) : null,
+        }}
+      />
+      {activeCallId ? (
+        <View style={styles.callBanner}>
+          <Text style={styles.callBannerText}>Call in progress</Text>
+          <Pressable
+            onPress={() => {
+              if (!id || !activeCallId) return;
+              void api.endCall(id, activeCallId).then(() =>
+                setActiveCallId(null),
+              );
+            }}
+          >
+            <Text style={styles.callEnd}>End</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <FlatList
         ref={listRef}
         data={thread.messages}
@@ -228,7 +542,29 @@ export default function ConversationScreen() {
                     </View>
                   </View>
                 ) : null}
-                {item.text ? (
+                {item.type === "VOICE" && item.mediaUrl ? (
+                  <Pressable
+                    onPress={() => void playVoice(item.id, item.mediaUrl!)}
+                    style={styles.voiceRow}
+                  >
+                    <Ionicons
+                      name={
+                        playingVoiceId === item.id
+                          ? "pause-circle"
+                          : "play-circle"
+                      }
+                      size={28}
+                      color={own ? "#fff" : colors.accent}
+                    />
+                    <Text
+                      style={[styles.bubbleText, own && { color: "#fff" }]}
+                    >
+                      {playingVoiceId === item.id
+                        ? "Playing…"
+                        : "Voice message"}
+                    </Text>
+                  </Pressable>
+                ) : item.text ? (
                   <Text
                     style={[
                       styles.bubbleText,
@@ -251,21 +587,66 @@ export default function ConversationScreen() {
                           ? own
                             ? "You replied to their story"
                             : "Replied to your story"
-                          : item.type === "VOICE"
-                            ? "Voice message"
-                            : ""}
+                          : ""}
                   </Text>
                 ) : null}
+                {item.reactions && item.reactions.length > 0 ? (
+                  <View style={styles.reactionRow}>
+                    {[...new Set(item.reactions.map((r) => r.emoji))].map(
+                      (emoji) => (
+                        <Text key={emoji} style={styles.reactionChip}>
+                          {emoji}{" "}
+                          {
+                            item.reactions!.filter((r) => r.emoji === emoji)
+                              .length
+                          }
+                        </Text>
+                      ),
+                    )}
+                  </View>
+                ) : null}
               </View>
+              <Pressable
+                onLongPress={() => {
+                  Alert.alert("React", undefined, [
+                    { text: "❤️", onPress: () => void react(item.id, "❤️") },
+                    { text: "😂", onPress: () => void react(item.id, "😂") },
+                    { text: "🔥", onPress: () => void react(item.id, "🔥") },
+                    { text: "👍", onPress: () => void react(item.id, "👍") },
+                    { text: "Cancel", style: "cancel" },
+                  ]);
+                }}
+                hitSlop={8}
+                style={styles.reactHint}
+              >
+                <Ionicons
+                  name="happy-outline"
+                  size={16}
+                  color={colors.muted}
+                />
+              </Pressable>
             </View>
           );
         }}
       />
+      {peerTyping ? (
+        <Text style={styles.typing}>typing…</Text>
+      ) : null}
       {canReply ? (
         <View style={styles.composer}>
+          <Pressable onPress={() => setGifOpen(true)} hitSlop={8}>
+            <Ionicons name="happy-outline" size={24} color={colors.text} />
+          </Pressable>
+          <Pressable onPress={() => void toggleVoice()} hitSlop={8}>
+            <Ionicons
+              name={recording ? "stop-circle" : "mic-outline"}
+              size={24}
+              color={recording ? colors.accent : colors.text}
+            />
+          </Pressable>
           <Field
             value={text}
-            onChangeText={setText}
+            onChangeText={onComposerChange}
             placeholder="Message…"
             style={{ flex: 1, height: 44 }}
           />
@@ -276,11 +657,74 @@ export default function ConversationScreen() {
             disabled={!text.trim()}
           />
         </View>
+      ) : thread?.status === "REQUESTED" && !thread.isRequester ? (
+        <View style={styles.requestActions}>
+          <Text style={styles.requestHint}>Message request</Text>
+          <View style={styles.requestRow}>
+            <Button
+              label="Decline"
+              variant="secondary"
+              onPress={() =>
+                void api.declineMessageRequest(thread.id).then(() => {
+                  router.back();
+                })
+              }
+            />
+            <Button
+              label="Accept"
+              onPress={() =>
+                void api
+                  .acceptMessageRequest(thread.id)
+                  .then(() => api.getConversation(thread.id))
+                  .then((next) => {
+                    setThread(next);
+                    persistThread(next);
+                  })
+              }
+            />
+          </View>
+        </View>
       ) : (
         <Text style={styles.requestHint}>
-          Accept this request on web to reply, or wait for them to accept.
+          Waiting for them to accept your request.
         </Text>
       )}
+
+      <Modal visible={gifOpen} animationType="slide" transparent>
+        <Pressable style={styles.gifBackdrop} onPress={() => setGifOpen(false)}>
+          <Pressable style={styles.gifSheet} onPress={(e) => e.stopPropagation()}>
+            <Text style={styles.gifTitle}>GIFs</Text>
+            <TextInput
+              value={gifQ}
+              onChangeText={setGifQ}
+              placeholder="Search GIFs"
+              placeholderTextColor={colors.muted}
+              style={styles.gifInput}
+              autoCapitalize="none"
+            />
+            <FlatList
+              data={gifs}
+              keyExtractor={(g) => g.id}
+              numColumns={2}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 8, paddingBottom: 24 }}
+              columnWrapperStyle={{ gap: 8 }}
+              renderItem={({ item }) => (
+                <Pressable
+                  style={styles.gifCell}
+                  onPress={() => void sendGif(item)}
+                >
+                  <Image
+                    source={{ uri: item.previewUrl || item.url }}
+                    style={styles.gifThumb}
+                    contentFit="cover"
+                  />
+                </Pressable>
+              )}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -296,9 +740,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  bubbleOwn: { backgroundColor: colors.accent, borderBottomRightRadius: 4 },
-  bubblePeer: { backgroundColor: colors.soft, borderBottomLeftRadius: 4 },
+  bubbleOwn: {
+    backgroundColor: colors.accent,
+    borderBottomRightRadius: 4,
+  },
+  bubblePeer: {
+    backgroundColor: colors.soft,
+    borderBottomLeftRadius: 4,
+  },
   bubbleMedia: { padding: 4, overflow: "hidden" },
+  voiceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minWidth: 140,
+  },
   media: { width: 220, height: 220, borderRadius: 14 },
   storyCard: {
     width: 180,
@@ -329,6 +785,28 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   bubbleText: { fontSize: 15, color: colors.text, lineHeight: 20 },
+  reactionRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+    marginTop: 6,
+  },
+  reactionChip: {
+    fontSize: 12,
+    backgroundColor: "rgba(0,0,0,0.08)",
+    overflow: "hidden",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  reactHint: { padding: 4, alignSelf: "flex-end" },
+  typing: {
+    paddingHorizontal: space.lg,
+    paddingBottom: 4,
+    fontSize: 12,
+    color: colors.muted,
+    fontStyle: "italic",
+  },
   composer: {
     flexDirection: "row",
     gap: 8,
@@ -338,10 +816,53 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: "center",
   },
+  headerCalls: { flexDirection: "row", alignItems: "center" },
+  callBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: space.lg,
+    paddingVertical: 10,
+    backgroundColor: colors.accentSoft,
+  },
+  callBannerText: { fontWeight: "600", color: colors.text },
+  callEnd: { fontWeight: "700", color: colors.accent },
+  gifBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: "flex-end",
+  },
+  gifSheet: {
+    maxHeight: "70%",
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: space.lg,
+  },
+  gifTitle: { fontSize: 17, fontWeight: "700", color: colors.text, marginBottom: 10 },
+  gifInput: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: colors.text,
+    marginBottom: 12,
+  },
+  gifCell: { flex: 1, aspectRatio: 1, borderRadius: 8, overflow: "hidden" },
+  gifThumb: { width: "100%", height: "100%" },
   requestHint: {
     padding: space.lg,
     textAlign: "center",
     color: colors.muted,
     fontSize: 13,
   },
+  requestActions: {
+    padding: space.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: 10,
+  },
+  requestRow: { flexDirection: "row", gap: 10, justifyContent: "center" },
 });

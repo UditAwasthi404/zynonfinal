@@ -18,13 +18,22 @@ import {
   cachedQuery,
   ensureCacheHydrated,
 } from "@/lib/query-cache";
-import type { PostItem, StoryTrayGroup } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import type { FeedMode, PostItem, StoryTrayGroup } from "@/lib/types";
+import { colors, radius, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
 import { onMobilePostUploaded } from "@/lib/upload-queue";
 import { useHomeFeed } from "@/hooks/use-home-feed";
+import { NotesTray } from "@/components/notes-tray";
 import { PostCard } from "@/components/post-card";
+import { UploadBanner } from "@/components/upload-banner";
 import { Avatar, Empty, Loading } from "@/components/ui";
+
+const FEED_MODES: { id: FeedMode; label: string }[] = [
+  { id: "FOLLOWING", label: "Following" },
+  { id: "FAVORITES", label: "Favorites" },
+  { id: "LATEST", label: "Latest" },
+  { id: "SUGGESTED", label: "Suggested" },
+];
 
 const FeedRow = memo(function FeedRow({
   post,
@@ -39,6 +48,7 @@ const FeedRow = memo(function FeedRow({
 export default function HomeScreen() {
   const { user } = useAuth();
   const client = useQueryClient();
+  const [mode, setMode] = useState<FeedMode>("FOLLOWING");
   const {
     items,
     isLoading,
@@ -46,7 +56,7 @@ export default function HomeScreen() {
     refetch,
     onEndReached,
     patchItem,
-  } = useHomeFeed(Boolean(user));
+  } = useHomeFeed(Boolean(user), mode);
 
   const [stories, setStories] = useState<StoryTrayGroup[]>(
     () => cachePeek<StoryTrayGroup[]>("stories:tray") ?? [],
@@ -66,7 +76,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     return onMobilePostUploaded((post) => {
-      client.setQueryData(queryKeys.feed.home(), (data: unknown) => {
+      client.setQueryData(queryKeys.feed.home(mode), (data: unknown) => {
         const typed = data as
           | { pages: { items: PostItem[]; nextCursor: string | null }[]; pageParams: unknown[] }
           | undefined;
@@ -84,7 +94,7 @@ export default function HomeScreen() {
         };
       });
     });
-  }, [client]);
+  }, [client, mode]);
 
   const renderItem = useCallback(
     ({ item }: { item: PostItem }) => (
@@ -96,48 +106,73 @@ export default function HomeScreen() {
   const keyExtractor = useCallback((item: PostItem) => item.id, []);
 
   const listHeader = (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.stories}
-      contentContainerStyle={{ gap: 12, paddingVertical: 8 }}
-    >
-      <Pressable
-        style={styles.storyItem}
-        onPress={() => router.push("/create")}
+    <View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.modeRow}
       >
-        <View style={styles.storyRingMuted}>
-          <Avatar
-            uri={user?.avatarUrl}
-            name={user?.fullName || user?.username || "You"}
-            size={56}
-          />
-        </View>
-        <Text style={styles.storyLabel}>Your story</Text>
-      </Pressable>
-      {stories
-        .filter((g) => g.user.id !== user?.id)
-        .map((g) => (
+        {FEED_MODES.map((m) => (
           <Pressable
-            key={g.user.id}
-            style={styles.storyItem}
-            onPress={() => router.push(`/story/${g.user.id}`)}
+            key={m.id}
+            onPress={() => setMode(m.id)}
+            style={[styles.modeChip, mode === m.id && styles.modeChipActive]}
           >
-            <View
-              style={g.hasUnseen ? styles.storyRing : styles.storyRingMuted}
+            <Text
+              style={[
+                styles.modeChipText,
+                mode === m.id && styles.modeChipTextActive,
+              ]}
             >
-              <Avatar
-                uri={g.user.avatarUrl}
-                name={g.user.fullName || g.user.username}
-                size={56}
-              />
-            </View>
-            <Text style={styles.storyLabel} numberOfLines={1}>
-              {g.user.username}
+              {m.label}
             </Text>
           </Pressable>
         ))}
-    </ScrollView>
+      </ScrollView>
+      <NotesTray />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.stories}
+        contentContainerStyle={{ gap: 12, paddingVertical: 8 }}
+      >
+        <Pressable
+          style={styles.storyItem}
+          onPress={() => router.push("/create")}
+        >
+          <View style={styles.storyRingMuted}>
+            <Avatar
+              uri={user?.avatarUrl}
+              name={user?.fullName || user?.username || "You"}
+              size={56}
+            />
+          </View>
+          <Text style={styles.storyLabel}>Your story</Text>
+        </Pressable>
+        {stories
+          .filter((g) => g.user.id !== user?.id)
+          .map((g) => (
+            <Pressable
+              key={g.user.id}
+              style={styles.storyItem}
+              onPress={() => router.push(`/story/${g.user.id}`)}
+            >
+              <View
+                style={g.hasUnseen ? styles.storyRing : styles.storyRingMuted}
+              >
+                <Avatar
+                  uri={g.user.avatarUrl}
+                  name={g.user.fullName || g.user.username}
+                  size={56}
+                />
+              </View>
+              <Text style={styles.storyLabel} numberOfLines={1}>
+                {g.user.username}
+              </Text>
+            </Pressable>
+          ))}
+      </ScrollView>
+    </View>
   );
 
   return (
@@ -145,23 +180,28 @@ export default function HomeScreen() {
       <Stack.Screen
         options={{
           title: "Zynon",
+          headerTitleStyle: {
+            fontWeight: "800",
+            fontSize: 22,
+            color: colors.text,
+          },
           headerRight: () => (
             <View style={styles.headerActions}>
-              <Pressable onPress={() => router.push("/create")} hitSlop={8}>
+              <Pressable onPress={() => router.push("/create")} hitSlop={10}>
                 <Ionicons
                   name="add-circle-outline"
                   size={26}
-                  color={colors.accent}
+                  color={colors.text}
                 />
               </Pressable>
               <Pressable
                 onPress={() => router.push("/messages")}
-                hitSlop={8}
-                style={{ marginLeft: 14 }}
+                hitSlop={10}
+                style={{ marginLeft: 16 }}
               >
                 <Ionicons
-                  name="chatbubble-ellipses-outline"
-                  size={24}
+                  name="paper-plane-outline"
+                  size={23}
                   color={colors.text}
                 />
               </Pressable>
@@ -169,6 +209,8 @@ export default function HomeScreen() {
           ),
         }}
       />
+
+      <UploadBanner />
 
       {isLoading ? (
         <Loading />
@@ -202,25 +244,52 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  list: { padding: space.lg, paddingBottom: 40 },
-  headerActions: { flexDirection: "row", alignItems: "center", marginRight: 4 },
-  stories: { marginBottom: space.md },
-  storyItem: { width: 72, alignItems: "center" },
+  list: { paddingBottom: 48 },
+  headerActions: { flexDirection: "row", alignItems: "center", marginRight: 8 },
+  modeRow: {
+    gap: 8,
+    paddingHorizontal: space.md,
+    paddingVertical: 10,
+    backgroundColor: colors.surface,
+  },
+  modeChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.soft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  modeChipActive: {
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.accent,
+  },
+  modeChipText: { fontSize: 13, fontWeight: "600", color: colors.muted },
+  modeChipTextActive: { color: colors.accent },
+  stories: {
+    marginBottom: 4,
+    backgroundColor: colors.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+    paddingHorizontal: space.md,
+  },
+  storyItem: { width: 76, alignItems: "center" },
   storyRing: {
-    padding: 2,
+    padding: 2.5,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: colors.accent,
   },
   storyRingMuted: {
-    padding: 2,
+    padding: 2.5,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: colors.border,
   },
   storyLabel: {
-    marginTop: 4,
+    marginTop: 6,
     fontSize: 11,
+    fontWeight: "500",
     color: colors.muted,
     maxWidth: 72,
     textAlign: "center",

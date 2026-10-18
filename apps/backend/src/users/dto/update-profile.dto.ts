@@ -30,4 +30,24 @@ export class UpdateProfileDto {
   @IsString()
   @MaxLength(2000)
   avatarUrl?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  pronouns?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  ctaLabel?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  ctaUrl?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^(PERSONAL|CREATOR|BUSINESS)$/)
+  accountType?: 'PERSONAL' | 'CREATOR' | 'BUSINESS';
 }

@@ -57,10 +57,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, [refreshUser]);
 
+  useEffect(() => {
+    if (!user) return;
+    void import("@/lib/push")
+      .then((m) => m.registerForPushNotifications())
+      .catch(() => undefined);
+  }, [user?.id]);
+
   const setSession = useCallback(async (res: AuthResponse) => {
     await tokenStorage.set(res);
     setUser(res.user);
     void syncRealtimeAuth({ forceReconnect: true });
+    void import("@/lib/push")
+      .then((m) => m.registerForPushNotifications())
+      .catch(() => undefined);
   }, []);
 
   const logout = useCallback(async () => {

@@ -136,6 +136,16 @@ model User {
   bio          String?
   /// Multi link-in-bio entries [{ title, url }] (Z8)
   bioLinks     Json       @default("[]")
+  /// Profile pronouns (Wave 8)
+  pronouns     String?
+  /// Profile CTA button (Wave 8)
+  ctaLabel     String?
+  ctaUrl       String?
+  /// PERSONAL | CREATOR | BUSINESS (Wave 8 / Z11)
+  accountType  String     @default("PERSONAL")
+  /// Verification request / grant (Wave 8)
+  verificationRequestedAt DateTime?
+  verifiedAt   DateTime?
   /// Creator / professional label (Z8)
   isProfessional Boolean  @default(false)
   avatarUrl    String?
@@ -171,6 +181,7 @@ model User {
   posts                Post[]
   likes                Like[]
   comments             Comment[]
+  commentLikes         CommentLike[]
   savedPosts           SavedPost[]
   saveCollections      SaveCollection[]
   postDraft            PostDraft?
@@ -217,6 +228,9 @@ model User {
   liveSessions         LiveSession[]
   reelWatches          ReelWatch[]
   notesMuted           NoteMute[]
+  hashtagFollows       HashtagFollow[]
+  collabInvites        PostCollab[]    @relation("CollabInvitee")
+  shopProducts         ShopProduct[]
 
   @@index([deletionScheduledAt])
   @@index([status, deletionScheduledAt])
@@ -265,6 +279,14 @@ model UserSettings {
   reelsFocusLimit            Int?
   /// Hide read receipts in DMs (Z6)
   hideReadReceipts           Boolean        @default(false)
+  /// Quiet mode / Do Not Disturb until (Wave 11)
+  quietModeUntil             DateTime?
+  /// Prefer closed captions on video (Wave 7)
+  captionsEnabled            Boolean        @default(true)
+  /// Opt-in Take a Break reminders (Wave 11)
+  takeABreakReminders        Boolean        @default(false)
+  /// Opt-in AI creation assist (Wave 12)
+  aiAssistEnabled            Boolean        @default(false)
   updatedAt                  DateTime       @updatedAt
 }
 
@@ -405,6 +427,14 @@ model Post {
   publishedAt DateTime?
   /// REACH_NEW | NOTIFY_FOLLOWERS (Z8)
   distributionDial String  @default("NOTIFY_FOLLOWERS")
+  /// Pin on profile grid (Wave 8); null = not pinned
+  pinnedAt   DateTime?
+  /// Trial Reels: not shown to existing followers (Wave 10)
+  isTrialReel Boolean    @default(false)
+  /// Optional captions track URL (Wave 7)
+  captionsUrl String?
+  /// Reels template id reference (Wave 10)
+  templateId String?
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
   likes      Like[]
@@ -414,17 +444,35 @@ model Post {
   media      PostMedia[]
   hashtags   PostHashtag[]
   userTags   PostUserTag[]
+  collabs    PostCollab[]
   reelWatches ReelWatch[]
   reports    Report[]
 
   @@index([userId, createdAt])
   /// Matches profile/list ordering: author + createdAt desc + id tie-break
   @@index([userId, createdAt, id])
+  @@index([userId, pinnedAt])
   @@index([archivedAt, createdAt])
   @@index([mediaType, createdAt])
   @@index([isReel, createdAt])
   @@index([scheduledAt])
   @@index([remixOfId])
+}
+
+/// Collab invite on a post (Wave 8)
+model PostCollab {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation("CollabInvitee", fields: [userId], references: [id], onDelete: Cascade)
+  /// PENDING | ACCEPTED | DECLINED
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([postId, userId])
+  @@index([userId, status])
 }
 
 /// People tagged in a post (Z1). Visibility gated by tagged user’s allowTagsFrom.
@@ -457,8 +505,38 @@ model Hashtag {
   name      String        @unique @db.Citext
   createdAt DateTime      @default(now())
   posts     PostHashtag[]
+  followers HashtagFollow[]
 
   @@index([name])
+}
+
+/// Follow a hashtag for Explore / notifications (Wave 7)
+model HashtagFollow {
+  userId    String
+  hashtagId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hashtag   Hashtag @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, hashtagId])
+  @@index([hashtagId])
+}
+
+/// Lightweight shop product (Wave 16 commerce shell)
+model ShopProduct {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  priceCents  Int
+  currency    String   @default("USD")
+  imageUrl    String?
+  url         String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, createdAt])
 }
 
 model PostHashtag {
@@ -538,6 +616,7 @@ model Comment {
   parentId  String?
   parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies   Comment[] @relation("CommentReplies")
+  likes     CommentLike[]
   text      String
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -545,6 +624,18 @@ model Comment {
   @@index([postId, createdAt])
   @@index([postId, parentId, createdAt])
   @@index([userId])
+}
+
+model CommentLike {
+  id        String   @id @default(cuid())
+  userId    String
+  commentId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, commentId])
+  @@index([commentId])
 }
 
 /// DIRECT: userLowId/userHighId ordered pair. GROUP: those null, use members.

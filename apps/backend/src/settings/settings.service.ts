@@ -74,6 +74,10 @@ export class SettingsService {
       reelsFocusLimit: settings.reelsFocusLimit ?? null,
       hideReadReceipts: settings.hideReadReceipts ?? false,
       panicMuteUntil: settings.panicMuteUntil ?? null,
+      quietModeUntil: settings.quietModeUntil ?? null,
+      captionsEnabled: settings.captionsEnabled ?? true,
+      takeABreakReminders: settings.takeABreakReminders ?? false,
+      aiAssistEnabled: settings.aiAssistEnabled ?? false,
       updatedAt: settings.updatedAt,
     };
   }
@@ -170,6 +174,17 @@ export class SettingsService {
     }
     if (dto.hideReadReceipts !== undefined)
       settingsData.hideReadReceipts = dto.hideReadReceipts;
+    if (dto.quietModeUntil !== undefined) {
+      settingsData.quietModeUntil = dto.quietModeUntil
+        ? new Date(dto.quietModeUntil)
+        : null;
+    }
+    if (dto.captionsEnabled !== undefined)
+      settingsData.captionsEnabled = dto.captionsEnabled;
+    if (dto.takeABreakReminders !== undefined)
+      settingsData.takeABreakReminders = dto.takeABreakReminders;
+    if (dto.aiAssistEnabled !== undefined)
+      settingsData.aiAssistEnabled = dto.aiAssistEnabled;
     if (dto.limitInteractions === true) {
       settingsData.limitInteractionsUntil = new Date(
         Date.now() + 24 * 3600_000,

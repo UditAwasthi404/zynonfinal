@@ -15,6 +15,12 @@ export type SafeUser = {
   fullName: string | null;
   bio: string | null;
   avatarUrl: string | null;
+  pronouns: string | null;
+  ctaLabel: string | null;
+  ctaUrl: string | null;
+  accountType: string;
+  verifiedAt: Date | null;
+  verificationRequestedAt: Date | null;
   status: User['status'];
   emailVerifiedAt: Date | null;
   lastLoginAt: Date | null;
@@ -69,6 +75,10 @@ export class UsersService {
       fullName?: string | null;
       bio?: string | null;
       avatarUrl?: string | null;
+      pronouns?: string | null;
+      ctaLabel?: string | null;
+      ctaUrl?: string | null;
+      accountType?: string;
     } = {};
 
     if (dto.username !== undefined) {
@@ -91,6 +101,19 @@ export class UsersService {
     if (dto.avatarUrl !== undefined) {
       const value = dto.avatarUrl?.trim() || null;
       data.avatarUrl = value;
+    }
+
+    if (dto.pronouns !== undefined) {
+      data.pronouns = dto.pronouns?.trim() || null;
+    }
+    if (dto.ctaLabel !== undefined) {
+      data.ctaLabel = dto.ctaLabel?.trim() || null;
+    }
+    if (dto.ctaUrl !== undefined) {
+      data.ctaUrl = dto.ctaUrl?.trim() || null;
+    }
+    if (dto.accountType !== undefined) {
+      data.accountType = dto.accountType;
     }
 
     const user = await this.prisma.user.update({
@@ -124,6 +147,39 @@ export class UsersService {
     return this.toSafeUser(user);
   }
 
+  async registerPushToken(
+    userId: string,
+    deviceId: string,
+    pushToken: string,
+  ) {
+    const key = deviceId.trim();
+    const token = pushToken.trim();
+    if (!key || !token) {
+      throw new BadRequestException('deviceId and pushToken required');
+    }
+    const device = await this.prisma.device.findUnique({
+      where: { userId_deviceKey: { userId, deviceKey: key } },
+    });
+    if (!device) {
+      // Create a lightweight device row if login hasn't linked yet
+      await this.prisma.device.create({
+        data: {
+          userId,
+          deviceKey: key,
+          name: 'Mobile',
+          pushToken: token,
+          lastSeenAt: new Date(),
+        },
+      });
+      return { registered: true as const };
+    }
+    await this.prisma.device.update({
+      where: { id: device.id },
+      data: { pushToken: token, lastSeenAt: new Date() },
+    });
+    return { registered: true as const };
+  }
+
   toSafeUser(user: User): SafeUser {
     return {
       id: user.id,
@@ -132,6 +188,12 @@ export class UsersService {
       fullName: user.fullName,
       bio: user.bio,
       avatarUrl: user.avatarUrl,
+      pronouns: user.pronouns ?? null,
+      ctaLabel: user.ctaLabel ?? null,
+      ctaUrl: user.ctaUrl ?? null,
+      accountType: user.accountType ?? 'PERSONAL',
+      verifiedAt: user.verifiedAt ?? null,
+      verificationRequestedAt: user.verificationRequestedAt ?? null,
       status: user.status,
       emailVerifiedAt: user.emailVerifiedAt,
       lastLoginAt: user.lastLoginAt,

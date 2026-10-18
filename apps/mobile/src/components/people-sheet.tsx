@@ -63,7 +63,7 @@ export function PeopleSheet({
               <Text style={styles.muted}>Nobody yet</Text>
             }
             renderItem={({ item: u }) => (
-              <Link href={`/${u.username}`} asChild>
+              <Link href={`/user/${u.username}`} asChild>
                 <Pressable style={styles.row} onPress={onClose}>
                   <Avatar uri={u.avatarUrl} name={u.username} size={40} />
                   <View style={styles.meta}>

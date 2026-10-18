@@ -2,17 +2,22 @@ import { useCallback, useMemo } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { gcTimes, queryKeys, staleTimes } from "@zynon/shared";
 import { api } from "@/lib/api";
-import type { PostItem } from "@/lib/types";
+import type { FeedMode, PostItem } from "@/lib/types";
 
 const PAGE = 12;
 
-export function useHomeFeed(enabled: boolean) {
+export function useHomeFeed(enabled: boolean, mode: FeedMode = "FOLLOWING") {
   const client = useQueryClient();
+  const key = queryKeys.feed.home(mode);
 
   const query = useInfiniteQuery({
-    queryKey: queryKeys.feed.home(),
+    queryKey: key,
     queryFn: ({ pageParam }) =>
-      api.getFeed({ cursor: pageParam ?? undefined, limit: PAGE }),
+      api.getFeed({
+        cursor: pageParam ?? undefined,
+        limit: PAGE,
+        mode,
+      }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
     enabled,
@@ -33,7 +38,7 @@ export function useHomeFeed(enabled: boolean) {
 
   const patchItem = useCallback(
     (next: PostItem) => {
-      client.setQueryData(queryKeys.feed.home(), (data: typeof query.data) => {
+      client.setQueryData(key, (data: typeof query.data) => {
         if (!data) return data;
         return {
           ...data,
@@ -44,7 +49,7 @@ export function useHomeFeed(enabled: boolean) {
         };
       });
     },
-    [client, query.data],
+    [client, key, query.data],
   );
 
   return {

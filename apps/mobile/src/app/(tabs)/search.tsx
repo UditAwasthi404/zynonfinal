@@ -34,7 +34,7 @@ export default function SearchScreen() {
 
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 1) {
+    if (term.length < 1 || term.startsWith("#")) {
       setResults([]);
       return;
     }
@@ -44,7 +44,9 @@ export default function SearchScreen() {
     return () => clearTimeout(t);
   }, [q]);
 
-  const searching = q.trim().length > 0;
+  const raw = q.trim();
+  const tagQuery = raw.startsWith("#") ? raw.slice(1) : raw.startsWith("%23") ? raw.slice(3) : null;
+  const searching = raw.length > 0 && !tagQuery;
 
   return (
     <View style={styles.screen}>
@@ -52,13 +54,35 @@ export default function SearchScreen() {
         <Field
           value={q}
           onChangeText={setQ}
-          placeholder="Search people"
+          placeholder="Search people or #tags"
           autoCapitalize="none"
           autoCorrect={false}
         />
       </View>
 
-      {searching ? (
+      {tagQuery && tagQuery.length > 0 ? (
+        <View style={styles.list}>
+          <Pressable
+            style={styles.row}
+            onPress={() =>
+              router.push({
+                pathname: "/tag/[name]",
+                params: { name: tagQuery },
+              })
+            }
+          >
+            <Text style={styles.tagHit}>#{tagQuery}</Text>
+            <Text style={styles.tagSub}>Open hashtag</Text>
+          </Pressable>
+          <Pressable
+            style={styles.row}
+            onPress={() => router.push("/map" as never)}
+          >
+            <Text style={styles.tagHit}>Map</Text>
+            <Text style={styles.tagSub}>Browse places</Text>
+          </Pressable>
+        </View>
+      ) : searching ? (
         <FlatList
           data={results}
           keyExtractor={(item) => item.id}
@@ -152,26 +176,34 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  searchWrap: { padding: space.lg, paddingBottom: space.sm },
+  searchWrap: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    paddingBottom: space.md,
+    backgroundColor: colors.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
   list: { paddingHorizontal: space.lg, paddingBottom: 40 },
+  tagHit: { color: colors.text, fontWeight: "700", fontSize: 16 },
+  tagSub: { color: colors.muted, marginTop: 2 },
   exploreTitle: {
     paddingHorizontal: space.lg,
-    paddingBottom: space.sm,
-    fontSize: 13,
-    fontWeight: "600",
+    paddingVertical: space.md,
+    fontSize: 12,
+    fontWeight: "700",
     color: colors.muted,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   user: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-  name: { fontSize: 15, fontWeight: "600", color: colors.text },
+  name: { fontSize: 15, fontWeight: "700", color: colors.text },
   handle: { fontSize: 13, color: colors.muted },
 });

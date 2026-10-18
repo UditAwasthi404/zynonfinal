@@ -68,4 +68,17 @@ export class UsersController {
   removeAvatar(@CurrentUser() user: AuthUser) {
     return this.usersAvatarService.remove(user.id);
   }
+
+  /** Register Expo / FCM / APNs push token for this device (Z3) */
+  @Post('me/push-token')
+  registerPushToken(
+    @CurrentUser() user: AuthUser,
+    @Body() body: { pushToken?: string; deviceId?: string },
+  ) {
+    return this.usersService.registerPushToken(
+      user.id,
+      body.deviceId ?? '',
+      body.pushToken ?? '',
+    );
+  }
 }

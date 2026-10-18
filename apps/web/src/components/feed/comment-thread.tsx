@@ -14,11 +14,13 @@ export function CommentThread({
   depth = 0,
   onReply,
   onDelete,
+  onToggleLike,
 }: {
   comments: CommentItem[];
   depth?: number;
   onReply: (comment: CommentItem) => void;
   onDelete: (comment: CommentItem) => void;
+  onToggleLike?: (comment: CommentItem) => void;
 }) {
   return (
     <ul
@@ -34,6 +36,7 @@ export function CommentThread({
           depth={depth}
           onReply={onReply}
           onDelete={onDelete}
+          onToggleLike={onToggleLike}
         />
       ))}
     </ul>
@@ -45,11 +48,13 @@ function CommentRow({
   depth,
   onReply,
   onDelete,
+  onToggleLike,
 }: {
   comment: CommentItem;
   depth: number;
   onReply: (comment: CommentItem) => void;
   onDelete: (comment: CommentItem) => void;
+  onToggleLike?: (comment: CommentItem) => void;
 }) {
   const [expanded, setExpanded] = useState(depth < 2);
   const replies = comment.replies ?? [];
@@ -85,6 +90,22 @@ function CommentRow({
             <time dateTime={comment.createdAt}>
               {formatPostTime(comment.createdAt)}
             </time>
+            {onToggleLike ? (
+              <button
+                type="button"
+                className={[
+                  "hover:text-[var(--z-text)]",
+                  comment.likedByViewer ? "text-[var(--z-accent)]" : "",
+                ].join(" ")}
+                onClick={() => onToggleLike(comment)}
+              >
+                {comment.likedByViewer ? "Liked" : "Like"}
+                {typeof comment.likesCount === "number" &&
+                comment.likesCount > 0
+                  ? ` · ${comment.likesCount}`
+                  : ""}
+              </button>
+            ) : null}
             {depth < 7 ? (
               <button
                 type="button"
@@ -124,6 +145,7 @@ function CommentRow({
                     depth={depth + 1}
                     onReply={onReply}
                     onDelete={onDelete}
+                    onToggleLike={onToggleLike}
                   />
                 ) : (
                   /* Cap indent: keep deeper replies in the same column */
@@ -135,6 +157,7 @@ function CommentRow({
                         depth={depth}
                         onReply={onReply}
                         onDelete={onDelete}
+                        onToggleLike={onToggleLike}
                       />
                     ))}
                   </ul>

@@ -5,6 +5,12 @@ export type SafeUser = {
   fullName: string | null;
   bio: string | null;
   avatarUrl: string | null;
+  pronouns?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  accountType?: string;
+  verifiedAt?: string | null;
+  verificationRequestedAt?: string | null;
   status: string;
   twoFactorEnabled: boolean;
   createdAt: string;
@@ -40,10 +46,18 @@ export type PostAuthor = {
 
 export type MediaKind = "IMAGE" | "VIDEO";
 
+export type PostMediaItem = {
+  url: string;
+  mediaType: MediaKind;
+  sortOrder: number;
+};
+
 export type PostItem = {
   id: string;
   imageUrl: string;
   mediaType?: MediaKind;
+  /** Carousel slides when present. */
+  media?: PostMediaItem[];
   caption: string | null;
   createdAt: string;
   author?: PostAuthor;
@@ -53,9 +67,69 @@ export type PostItem = {
   savedByViewer?: boolean;
   archived?: boolean;
   isOwn?: boolean;
+  isReel?: boolean;
+  location?: string | null;
+  altText?: string | null;
+  audioTitle?: string | null;
+  audioUrl?: string | null;
+  remixOfId?: string | null;
+  pinnedAt?: string | null;
+  isTrialReel?: boolean;
+  captionsUrl?: string | null;
+  templateId?: string | null;
+  scheduledAt?: string | null;
 };
 
-export type FeedPage = { items: PostItem[]; nextCursor: string | null };
+export type PostDraft = {
+  caption: string | null;
+  altText: string | null;
+  mediaUrls: string[];
+  updatedAt: string;
+  createdAt: string;
+};
+
+export type StorySticker =
+  | { type: "text"; text: string; x?: number; y?: number }
+  | { type: "mention"; username: string; x?: number; y?: number }
+  | {
+      type: "poll";
+      question: string;
+      options: string[];
+      x?: number;
+      y?: number;
+    }
+  | { type: "link"; url: string; label?: string; x?: number; y?: number }
+  | {
+      type: "countdown";
+      title: string;
+      endsAt: string;
+      x?: number;
+      y?: number;
+    }
+  | { type: "add_yours"; prompt: string; x?: number; y?: number };
+
+export type FeedMode = "FOLLOWING" | "FAVORITES" | "LATEST" | "SUGGESTED";
+
+export type FeedPage = {
+  items: PostItem[];
+  nextCursor: string | null;
+  mode?: FeedMode;
+};
+
+export type SaveCollection = {
+  id: string;
+  name: string;
+  postsCount: number;
+  createdAt: string;
+};
+
+export type StoryHighlight = {
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  itemsCount: number;
+  sortOrder?: number;
+};
 
 export type CommentItem = {
   id: string;
@@ -64,6 +138,8 @@ export type CommentItem = {
   parentId?: string | null;
   author: PostAuthor;
   isOwn: boolean;
+  likesCount?: number;
+  likedByViewer?: boolean;
   replies?: CommentItem[];
 };
 
@@ -74,6 +150,20 @@ export type ProfileListUser = {
   avatarUrl: string | null;
   isFollowing: boolean;
   isOwnProfile?: boolean;
+};
+
+export type ListedUser = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+};
+
+export type GifItem = {
+  id: string;
+  url: string;
+  previewUrl: string;
+  kind?: "gif" | "sticker";
 };
 
 export type PublicProfile = {
@@ -108,6 +198,14 @@ export type MessageType =
   | "GIF"
   | "IMAGE";
 
+export type MessageReaction = {
+  emoji: string;
+  userId: string;
+  username: string;
+  avatarUrl: string | null;
+  isOwn: boolean;
+};
+
 export type ChatMessage = {
   id: string;
   type?: MessageType;
@@ -118,6 +216,7 @@ export type ChatMessage = {
   sender?: ChatUser;
   isOwn: boolean;
   conversationId?: string;
+  reactions?: MessageReaction[];
   sharedPost?: {
     id: string;
     imageUrl: string;
@@ -181,6 +280,10 @@ export type StoryItem = {
   imageUrl: string;
   mediaType?: MediaKind;
   caption: string | null;
+  closeFriendsOnly?: boolean;
+  stickers?: StorySticker[];
+  ttlHours?: number;
+  expiresAt?: string;
   createdAt: string;
   seen: boolean;
   isOwn: boolean;
@@ -211,4 +314,42 @@ export type StoryTrayGroup = {
   user: ChatUser;
   items: StoryItem[];
   hasUnseen: boolean;
+};
+
+export type AudienceOption =
+  | "EVERYONE"
+  | "FOLLOWERS"
+  | "FOLLOWING"
+  | "OFF";
+
+export type UserSettings = {
+  isPrivate: boolean;
+  allowTagsFrom: AudienceOption;
+  allowMentionsFrom: AudienceOption;
+  allowCommentsFrom: AudienceOption;
+  allowMessageRequestsFrom: AudienceOption;
+  allowStoryRepliesFrom: AudienceOption;
+  showActivityStatus: boolean;
+  hideLikeAndViewCounts: boolean;
+  similarAccountSuggestions: boolean;
+  allowPostSharing: boolean;
+  allowRemixes: boolean;
+  limitInteractions: boolean;
+  notifications: Record<string, boolean>;
+  hideReadReceipts?: boolean;
+  panicMuteUntil?: string | null;
+  quietModeUntil?: string | null;
+  captionsEnabled?: boolean;
+  takeABreakReminders?: boolean;
+  aiAssistEnabled?: boolean;
+  feedMode?: FeedMode;
+  suggestedFeedEnabled?: boolean;
+  reelsFocusLimit?: number | null;
+  updatedAt: string;
+};
+
+export type FollowRequestItem = {
+  id: string;
+  createdAt: string;
+  user: ChatUser;
 };

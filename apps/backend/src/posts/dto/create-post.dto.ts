@@ -105,4 +105,27 @@ export class CreatePostDto {
   @IsOptional()
   @IsString()
   distributionDial?: 'REACH_NEW' | 'NOTIFY_FOLLOWERS';
+
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  isTrialReel?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  captionsUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  templateId?: string;
+
+  /** Usernames invited as collab partners (Wave 8). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  collabUsernames?: string[];
 }

@@ -61,7 +61,7 @@ pnpm dev:mobile       # Expo
 
 **Live (web-strong):** 1:1 + requests, groups (roles), realtime (Socket.IO + Ably fallback), media/GIF/voice types, reactions, edit/unsend/forward, typing/presence, vanish/disappear, themes, linked devices, encrypted backup, E2E key wraps + security code, WebRTC call signaling + web call UI.
 
-**Mobile:** inbox + thread basics; advanced DM/E2E/calls/groups management incomplete.
+**Mobile:** inbox + requests, group create, GIF picker, voice notes (+ playback), call start/end entry; E2E/WebRTC media still web-first.
 
 ---
 
@@ -79,7 +79,9 @@ pnpm dev:mobile       # Expo
 
 **Live controls:** privacy, comments, tags/mentions, messages/story replies, sharing, story, limit interactions, like counts, follow & invite, notifications prefs, follow requests, blocked/restricted/muted/CF, saved, archive, linked devices, encrypted backup, theme.
 
-**Shell (coming soon):** favorites, your activity, time management, content prefs, hidden words, device permissions, archiving/download, a11y, language, data usage, website permissions, help, privacy center, account status, about.
+**Live (Waves 7–11):** hidden words UI, quiet mode, Take a Break, captions, AI assist opt-in, Your Algorithm, Limits.
+
+**Shell:** multi-account, teen/parental, GDPR export, device permissions matrix.
 
 ---
 
@@ -91,13 +93,17 @@ Cloudinary direct upload when env set → else server multipart → S3/R2 if con
 
 ## 10. Mobile (Expo)
 
-Auth, home feed, search/explore, notifications, profile, create post/story, user profiles, messages list/thread, story viewer. Gaps vs web: settings/privacy depth, E2E, calls, delta sync, group management.
+Auth, home feed modes, search/explore/`#tags`, notifications, profile (highlights + Saved + Insights + pin), create (alt text, schedule, collabs, trial Reel, templates, filters/effects/music, story stickers link/countdown/Add Yours), places + Map, Live (practice/schedule), Channels, Shop shell, QR, Verified request, Editor entry, algorithm controls, edit/share/report/see-fewer, block/mute/restrict/hidden words, comment likes, CF/favorites, messages, push (dev build; soft-skip Expo Go Android).
+
+Gaps: E2E mobile crypto, Live SFU A/V, Friend Map GPS, full NLE, shop checkout.
 
 ---
 
-## 11. Intentionally not built (plan backlog)
+## 11. Waves 7–16 / Z11–Z16 (2026-10-18)
 
-Reels tab, ranked/suggested feed modes, carousel, highlights, push, Hidden Words enforcement, reports queue, GDPR export, Live, Shopping/Ads.
+**Shipped:** pin/collab/schedule, hashtag follow, feed feedback, captions/quiet/AI settings, trial Reels, templates, map places, channels replies, Live practice+schedule, AI caption suggest, verification request, shop products, QR payload, editor/verified/algorithm screens.
+
+**Still deepen:** multi-account, Live SFU, Friend Map GPS, NLE export, commerce payments.
 
 ---
 

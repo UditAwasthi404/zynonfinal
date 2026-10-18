@@ -11,7 +11,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.zynon.mobile",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "Allow Zynon to access your photos for posts and stories."
+        "NSPhotoLibraryUsageDescription": "Allow Zynon to access your photos for posts and stories.",
+        "NSCameraUsageDescription": "Allow Zynon to use your camera for posts and stories.",
+        "NSMicrophoneUsageDescription": "Allow Zynon to record audio for video posts and Reels."
       }
     },
     "android": {
@@ -38,7 +40,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Zynon to access your photos for posts and stories."
+          "photosPermission": "Allow Zynon to access your photos for posts and stories.",
+          "cameraPermission": "Allow Zynon to use your camera for posts and stories."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#2563EB"
         }
       ],
       "expo-font",

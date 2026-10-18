@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { NotificationType, Prisma } from '@prisma/client';
 import { MessagesRealtimeService } from '../messages/messages-realtime.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { PushService } from './push.service';
 
 const actorSelect = {
   id: true,
@@ -34,6 +35,7 @@ export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: MessagesRealtimeService,
+    private readonly push: PushService,
   ) {}
 
   async create(input: {
@@ -81,12 +83,64 @@ export class NotificationsService {
       include: { actor: { select: actorSelect } },
     });
 
-    this.realtime.emitNotification(
-      input.recipientId,
-      this.toDto(created),
-    );
+    const dto = this.toDto(created);
+    this.realtime.emitNotification(input.recipientId, dto);
+
+    const title = this.pushTitle(input.type);
+    const body =
+      input.preview?.trim() ||
+      this.pushBody(input.type, created.actor.username);
+    void this.push
+      .sendToUser(input.recipientId, {
+        title,
+        body,
+        data: {
+          type: input.type,
+          notificationId: created.id,
+          ...(input.postId ? { postId: input.postId } : {}),
+          ...(created.actor.username
+            ? { username: created.actor.username }
+            : {}),
+          screen: 'notifications',
+        },
+      })
+      .catch(() => undefined);
 
     return created;
+  }
+
+  private pushTitle(type: NotificationType) {
+    switch (type) {
+      case NotificationType.LIKE:
+        return 'New like';
+      case NotificationType.COMMENT:
+        return 'New comment';
+      case NotificationType.FOLLOW:
+        return 'New follower';
+      case NotificationType.FOLLOW_REQUEST:
+        return 'Follow request';
+      case NotificationType.FOLLOW_ACCEPT:
+        return 'Request accepted';
+      default:
+        return 'Zynon';
+    }
+  }
+
+  private pushBody(type: NotificationType, username: string) {
+    switch (type) {
+      case NotificationType.LIKE:
+        return `@${username} liked your post`;
+      case NotificationType.COMMENT:
+        return `@${username} commented on your post`;
+      case NotificationType.FOLLOW:
+        return `@${username} started following you`;
+      case NotificationType.FOLLOW_REQUEST:
+        return `@${username} requested to follow you`;
+      case NotificationType.FOLLOW_ACCEPT:
+        return `@${username} accepted your follow request`;
+      default:
+        return 'You have a new notification';
+    }
   }
 
   async list(userId: string, opts?: { cursor?: string; limit?: number }) {

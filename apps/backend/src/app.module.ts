@@ -27,6 +27,7 @@ import { ObjectStorageModule } from './storage/object-storage.module';
 import { StoriesModule } from './stories/stories.module';
 import { SyncModule } from './sync/sync.module';
 import { UsersModule } from './users/users.module';
+import { WaveExtrasModule } from './wave-extras/wave-extras.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { UsersModule } from './users/users.module';
     NotificationsModule,
     StoriesModule,
     SyncModule,
+    WaveExtrasModule,
   ],
   controllers: [AppController],
   providers: [

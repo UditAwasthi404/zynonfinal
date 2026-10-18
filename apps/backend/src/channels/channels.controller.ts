@@ -51,6 +51,15 @@ export class ChannelsController {
     return this.channels.broadcast(user.id, id, body.text ?? '');
   }
 
+  @Post(':id/reply')
+  reply(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body: { text: string },
+  ) {
+    return this.channels.reply(user.id, id, body.text ?? '');
+  }
+
   @Get(':id/messages')
   messages(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.channels.messages(user.id, id);

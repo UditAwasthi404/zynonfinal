@@ -1,6 +1,7 @@
 import { AudienceOption } from '@prisma/client';
 import {
   IsBoolean,
+  IsDateString,
   IsEnum,
   IsInt,
   IsObject,
@@ -8,6 +9,7 @@ import {
   IsString,
   Max,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -82,6 +84,23 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsBoolean()
   hideReadReceipts?: boolean;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsDateString()
+  quietModeUntil?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  captionsEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  takeABreakReminders?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  aiAssistEnabled?: boolean;
 }
 
 export class UsernameBodyDto {

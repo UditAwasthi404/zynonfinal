@@ -222,6 +222,8 @@ export type CommentItem = {
   parentId?: string | null;
   author: PostAuthor;
   isOwn: boolean;
+  likesCount?: number;
+  likedByViewer?: boolean;
   replies?: CommentItem[];
 };
 

@@ -1,14 +1,20 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActionSheetIOS,
   Alert,
+  Dimensions,
   Modal,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
   Pressable,
+  ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import * as Linking from "expo-linking";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Link } from "expo-router";
@@ -16,11 +22,24 @@ import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
 import { isVideoMedia, mediaUrl } from "@/lib/config";
-import type { PostItem } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import type { PostItem, SaveCollection } from "@/lib/types";
+import { colors, radius, space } from "@/lib/theme";
 import { Avatar, Button, Field } from "./ui";
 import { CommentsSheet } from "./comments-sheet";
 import { PeopleSheet } from "./people-sheet";
+import { RichCaption } from "./rich-caption";
+
+const REPORT_REASONS = [
+  { id: "SPAM" as const, label: "Spam" },
+  { id: "HARASSMENT" as const, label: "Harassment" },
+  { id: "HATE" as const, label: "Hate" },
+  { id: "NUDITY" as const, label: "Nudity" },
+  { id: "VIOLENCE" as const, label: "Violence" },
+  { id: "IMPERSONATION" as const, label: "Impersonation" },
+  { id: "OTHER" as const, label: "Other" },
+];
+
+const SCREEN_W = Dimensions.get("window").width;
 
 function formatTime(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -34,30 +53,106 @@ function formatTime(iso: string) {
   return new Date(iso).toLocaleDateString();
 }
 
-function PostMedia({ post }: { post: PostItem }) {
-  const uri = mediaUrl(post.imageUrl);
-  const isVideo = isVideoMedia(post.mediaType, post.imageUrl);
-  const player = useVideoPlayer(isVideo ? uri : null, (p) => {
+function Slide({
+  url,
+  mediaType,
+  active,
+}: {
+  url: string;
+  mediaType: string;
+  active: boolean;
+}) {
+  const uri = mediaUrl(url);
+  const isVideo = isVideoMedia(mediaType, url);
+  const player = useVideoPlayer(isVideo && active ? uri : null, (p) => {
     p.loop = true;
     p.muted = true;
+    p.play();
   });
 
   if (!uri) {
-    return <View style={[styles.image, { backgroundColor: colors.soft }]} />;
+    return <View style={[styles.image, { width: SCREEN_W }]} />;
   }
-
   if (isVideo) {
     return (
       <VideoView
         player={player}
-        style={styles.image}
-        contentFit="contain"
-        nativeControls
+        style={[styles.image, { width: SCREEN_W }]}
+        contentFit="cover"
+        nativeControls={active}
       />
     );
   }
+  return (
+    <Image
+      source={{ uri }}
+      style={[styles.image, { width: SCREEN_W }]}
+      contentFit="cover"
+    />
+  );
+}
 
-  return <Image source={{ uri }} style={styles.image} contentFit="contain" />;
+function PostMedia({ post }: { post: PostItem }) {
+  const slides =
+    post.media && post.media.length > 0
+      ? [...post.media].sort((a, b) => a.sortOrder - b.sortOrder)
+      : [
+          {
+            url: post.imageUrl,
+            mediaType: post.mediaType ?? "IMAGE",
+            sortOrder: 0,
+          },
+        ];
+  const [index, setIndex] = useState(0);
+
+  function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    const x = e.nativeEvent.contentOffset.x;
+    const i = Math.round(x / SCREEN_W);
+    if (i !== index && i >= 0 && i < slides.length) setIndex(i);
+  }
+
+  if (slides.length === 1) {
+    const only = slides[0]!;
+    return (
+      <View style={styles.mediaWrap}>
+        <Slide url={only.url} mediaType={only.mediaType} active />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.mediaWrap}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        {slides.map((s, i) => (
+          <Slide
+            key={`${s.url}-${i}`}
+            url={s.url}
+            mediaType={s.mediaType}
+            active={i === index}
+          />
+        ))}
+      </ScrollView>
+      <View style={styles.dots}>
+        {slides.map((_, i) => (
+          <View
+            key={i}
+            style={[styles.dot, i === index && styles.dotActive]}
+          />
+        ))}
+      </View>
+      <View style={styles.counter}>
+        <Text style={styles.counterText}>
+          {index + 1}/{slides.length}
+        </Text>
+      </View>
+    </View>
+  );
 }
 
 export function PostCard({
@@ -77,6 +172,16 @@ export function PostCard({
   const [shareOpen, setShareOpen] = useState(false);
   const [shareUser, setShareUser] = useState("");
   const [sharing, setSharing] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editMode, setEditMode] = useState<"caption" | "alt">("caption");
+  const [editCaption, setEditCaption] = useState("");
+  const [editBusy, setEditBusy] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [collections, setCollections] = useState<SaveCollection[]>([]);
+  const [newCollectionName, setNewCollectionName] = useState("");
+  const [heartBurst, setHeartBurst] = useState(false);
+  const lastTap = useRef(0);
   const author = post.author;
 
   function sync(next: PostItem) {
@@ -153,15 +258,50 @@ export function PostCard({
     }
   }
 
+  function postShareUrl() {
+    return Linking.createURL(`/p/${post.id}`);
+  }
+
+  async function systemShare() {
+    try {
+      await Share.share({
+        message: post.caption
+          ? `${post.caption}\n${postShareUrl()}`
+          : postShareUrl(),
+        url: postShareUrl(),
+      });
+    } catch {
+      /* dismissed */
+    }
+  }
+
   function openMenu() {
     const own = Boolean(post.isOwn);
+    const pinned = Boolean(post.pinnedAt);
     const options = own
-      ? ["Delete", "Archive", "Cancel"]
-      : author
-        ? [`Unfollow @${author.username}`, "Cancel"]
-        : ["Cancel"];
+      ? [
+          "Edit caption",
+          "Edit alt text",
+          pinned ? "Unpin from profile" : "Pin to profile",
+          "Share…",
+          "Save to collection",
+          "Archive",
+          "Delete",
+          "Cancel",
+        ]
+      : [
+          "Share…",
+          "Save to collection",
+          "See fewer posts like this",
+          "Not interested",
+          "Report",
+          ...(author ? [`Unfollow @${author.username}`] : []),
+          "Cancel",
+        ];
     const cancelButtonIndex = options.length - 1;
-    const destructiveButtonIndex = own ? 0 : author ? 0 : undefined;
+    const destructiveButtonIndex = own
+      ? options.indexOf("Delete")
+      : options.indexOf("Report");
 
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
@@ -171,7 +311,7 @@ export function PostCard({
           destructiveButtonIndex,
         },
         (idx) => {
-          void handleMenu(idx, own);
+          void handleMenu(options[idx] ?? "");
         },
       );
       return;
@@ -188,29 +328,133 @@ export function PostCard({
             : idx === destructiveButtonIndex
               ? "destructive"
               : "default",
-        onPress: () => void handleMenu(idx, own),
+        onPress: () => void handleMenu(label),
       })),
     );
   }
 
-  async function handleMenu(idx: number, own: boolean) {
+  async function handleMenu(label: string) {
     try {
-      if (own) {
-        if (idx === 0) {
-          await api.deletePost(post.id);
-          onRemoved?.(post.id);
-        } else if (idx === 1) {
-          await api.archivePost(post.id);
-          onRemoved?.(post.id);
-        }
+      if (label === "Cancel" || !label) return;
+      if (label === "Edit caption") {
+        setEditMode("caption");
+        setEditCaption(post.caption ?? "");
+        setEditOpen(true);
         return;
       }
-      if (author && idx === 0) {
+      if (label === "Edit alt text") {
+        setEditMode("alt");
+        setEditCaption(post.altText ?? "");
+        setEditOpen(true);
+        return;
+      }
+      if (label === "Pin to profile") {
+        const next = await api.pinPost(post.id);
+        sync({ ...post, ...next, pinnedAt: new Date().toISOString() });
+        return;
+      }
+      if (label === "Unpin from profile") {
+        const next = await api.unpinPost(post.id);
+        sync({ ...post, ...next, pinnedAt: null });
+        return;
+      }
+      if (label === "See fewer posts like this") {
+        await api.submitFeedFeedback({
+          type: "SEE_FEWER",
+          postId: post.id,
+          authorId: author?.id,
+        });
+        Alert.alert("Got it", "We’ll show fewer posts like this.");
+        onRemoved?.(post.id);
+        return;
+      }
+      if (label === "Not interested") {
+        await api.submitFeedFeedback({
+          type: "NOT_INTERESTED",
+          postId: post.id,
+          authorId: author?.id,
+        });
+        Alert.alert("Got it", "Thanks for the feedback.");
+        onRemoved?.(post.id);
+        return;
+      }
+      if (label === "Share…") {
+        Alert.alert("Share", undefined, [
+          { text: "System share", onPress: () => void systemShare() },
+          { text: "Send in DM", onPress: () => setShareOpen(true) },
+          { text: "Cancel", style: "cancel" },
+        ]);
+        return;
+      }
+      if (label === "Save to collection") {
+        const data = await api.listCollections();
+        setCollections(data.collections);
+        setCollectionsOpen(true);
+        return;
+      }
+      if (label === "Report") {
+        setReportOpen(true);
+        return;
+      }
+      if (label === "Archive") {
+        await api.archivePost(post.id);
+        onRemoved?.(post.id);
+        return;
+      }
+      if (label === "Delete") {
+        await api.deletePost(post.id);
+        onRemoved?.(post.id);
+        return;
+      }
+      if (label.startsWith("Unfollow") && author) {
         await api.unfollow(author.username);
       }
     } catch (err) {
       Alert.alert(
         "Action failed",
+        err instanceof ApiError ? err.message : "Try again",
+      );
+    }
+  }
+
+  async function submitEdit() {
+    setEditBusy(true);
+    try {
+      if (editMode === "alt") {
+        const next = await api.updatePost(post.id, {
+          altText: editCaption.trim() || null,
+        });
+        sync({ ...post, ...next, altText: editCaption.trim() || null });
+      } else {
+        const next = await api.updatePost(post.id, {
+          caption: editCaption.trim(),
+        });
+        sync({ ...post, ...next, caption: editCaption.trim() || null });
+      }
+      setEditOpen(false);
+    } catch (err) {
+      Alert.alert(
+        "Could not update",
+        err instanceof ApiError ? err.message : "Try again",
+      );
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  async function saveToCollection(collectionId: string | null) {
+    try {
+      if (post.savedByViewer) {
+        await api.moveSavedPost(post.id, collectionId);
+      } else {
+        await api.savePost(post.id, collectionId);
+      }
+      sync({ ...post, savedByViewer: true });
+      setCollectionsOpen(false);
+      Alert.alert("Saved", collectionId ? "Added to collection." : "Saved.");
+    } catch (err) {
+      Alert.alert(
+        "Could not save",
         err instanceof ApiError ? err.message : "Try again",
       );
     }
@@ -229,7 +473,23 @@ export function PostCard({
               />
               <View>
                 <Text style={styles.name}>{author.username}</Text>
-                <Text style={styles.handle}>{formatTime(post.createdAt)}</Text>
+                {post.location ? (
+                  <Link
+                    href={{
+                      pathname: "/place/[name]",
+                      params: { name: post.location },
+                    }}
+                    asChild
+                  >
+                    <Pressable>
+                      <Text style={styles.location} numberOfLines={1}>
+                        {post.location}
+                      </Text>
+                    </Pressable>
+                  </Link>
+                ) : (
+                  <Text style={styles.handle}>{formatTime(post.createdAt)}</Text>
+                )}
               </View>
             </Pressable>
           </Link>
@@ -241,7 +501,26 @@ export function PostCard({
         </Pressable>
       </View>
 
-      <PostMedia post={post} />
+      <Pressable
+        onPress={() => {
+          const now = Date.now();
+          if (now - lastTap.current < 280) {
+            lastTap.current = 0;
+            if (!post.likedByViewer) void toggleLike();
+            setHeartBurst(true);
+            setTimeout(() => setHeartBurst(false), 700);
+          } else {
+            lastTap.current = now;
+          }
+        }}
+      >
+        <PostMedia post={post} />
+        {heartBurst ? (
+          <View style={styles.burst} pointerEvents="none">
+            <Ionicons name="heart" size={88} color="#fff" />
+          </View>
+        ) : null}
+      </Pressable>
 
       <View style={styles.actions}>
         <Pressable onPress={() => void toggleLike()} style={styles.action}>
@@ -279,13 +558,15 @@ export function PostCard({
         </Text>
       ) : null}
 
+      {post.remixOfId ? (
+        <Text style={styles.metaLine}>Remix · credit chain</Text>
+      ) : null}
+      {post.audioTitle ? (
+        <Text style={styles.metaLine}>♪ {post.audioTitle}</Text>
+      ) : null}
+
       {post.caption ? (
-        <Text style={styles.caption}>
-          {author ? (
-            <Text style={styles.captionUser}>{author.username} </Text>
-          ) : null}
-          {post.caption}
-        </Text>
+        <RichCaption caption={post.caption} author={author?.username} />
       ) : null}
 
       <Pressable onPress={() => setCommentsOpen(true)}>
@@ -320,7 +601,7 @@ export function PostCard({
         >
           <SafeAreaView style={styles.shareCardWrap}>
             <Pressable style={styles.shareCard} onPress={() => undefined}>
-              <Text style={styles.shareTitle}>Share post</Text>
+              <Text style={styles.shareTitle}>Share to DM</Text>
               <Field
                 value={shareUser}
                 onChangeText={setShareUser}
@@ -338,6 +619,136 @@ export function PostCard({
           </SafeAreaView>
         </Pressable>
       </Modal>
+
+      <Modal
+        visible={editOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setEditOpen(false)}
+      >
+        <Pressable
+          style={[styles.shareBackdrop, { justifyContent: "flex-end", padding: 0 }]}
+          onPress={() => setEditOpen(false)}
+        >
+          <Pressable style={styles.sheet} onPress={() => undefined}>
+            <Text style={styles.shareTitle}>
+              {editMode === "alt" ? "Edit alt text" : "Edit caption"}
+            </Text>
+            <Field
+              value={editCaption}
+              onChangeText={setEditCaption}
+              placeholder={
+                editMode === "alt"
+                  ? "Describe this media"
+                  : "Caption"
+              }
+              multiline
+              style={{ minHeight: 88, textAlignVertical: "top" }}
+            />
+            <Button
+              label="Save"
+              onPress={() => void submitEdit()}
+              loading={editBusy}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={reportOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setReportOpen(false)}
+      >
+        <Pressable
+          style={[styles.shareBackdrop, { justifyContent: "flex-end", padding: 0 }]}
+          onPress={() => setReportOpen(false)}
+        >
+          <Pressable style={styles.sheet} onPress={() => undefined}>
+            <Text style={styles.shareTitle}>Report post</Text>
+            {REPORT_REASONS.map((r) => (
+              <Pressable
+                key={r.id}
+                style={styles.sheetRow}
+                onPress={() => {
+                  void api
+                    .reportContent({
+                      targetType: post.isReel ? "REEL" : "POST",
+                      targetId: post.id,
+                      reason: r.id,
+                    })
+                    .then(() => {
+                      setReportOpen(false);
+                      Alert.alert("Thanks", "Report submitted.");
+                    })
+                    .catch((err) =>
+                      Alert.alert(
+                        "Report failed",
+                        err instanceof ApiError ? err.message : "Try again",
+                      ),
+                    );
+                }}
+              >
+                <Text style={styles.sheetRowText}>{r.label}</Text>
+              </Pressable>
+            ))}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={collectionsOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setCollectionsOpen(false)}
+      >
+        <Pressable
+          style={[styles.shareBackdrop, { justifyContent: "flex-end", padding: 0 }]}
+          onPress={() => setCollectionsOpen(false)}
+        >
+          <Pressable style={styles.sheet} onPress={() => undefined}>
+            <Text style={styles.shareTitle}>Save to</Text>
+            <Pressable
+              style={styles.sheetRow}
+              onPress={() => void saveToCollection(null)}
+            >
+              <Text style={styles.sheetRowText}>All saved</Text>
+            </Pressable>
+            {collections.map((c) => (
+              <Pressable
+                key={c.id}
+                style={styles.sheetRow}
+                onPress={() => void saveToCollection(c.id)}
+              >
+                <Text style={styles.sheetRowText}>
+                  {c.name} · {c.postsCount}
+                </Text>
+              </Pressable>
+            ))}
+            <Field
+              value={newCollectionName}
+              onChangeText={setNewCollectionName}
+              placeholder="New collection name"
+              style={{ marginTop: 8 }}
+            />
+            <Button
+              label="Create & save"
+              variant="secondary"
+              size="sm"
+              disabled={!newCollectionName.trim()}
+              onPress={() => {
+                const n = newCollectionName.trim();
+                if (!n) return;
+                void api.createCollection(n).then((c) => {
+                  setCollections((prev) => [c, ...prev]);
+                  setNewCollectionName("");
+                  return saveToCollection(c.id);
+                });
+              }}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -347,32 +758,86 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
-    marginBottom: space.md,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: space.lg,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   author: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-  name: { fontSize: 14, fontWeight: "600", color: colors.text },
+  name: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.text,
+    letterSpacing: -0.1,
+  },
   handle: { fontSize: 11, color: colors.muted, marginTop: 1 },
+  location: {
+    fontSize: 11,
+    color: colors.accent,
+    marginTop: 1,
+    fontWeight: "600",
+    maxWidth: 200,
+  },
+  metaLine: {
+    paddingHorizontal: space.lg,
+    marginTop: 4,
+    fontSize: 13,
+    color: colors.muted,
+    fontWeight: "500",
+  },
   moreBtn: { padding: 4 },
-  image: { width: "100%", aspectRatio: 1, backgroundColor: colors.soft },
+  mediaWrap: { width: "100%", backgroundColor: colors.black },
+  image: { width: "100%", aspectRatio: 1, backgroundColor: colors.black },
+  burst: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dots: {
+    position: "absolute",
+    bottom: 10,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 5,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(255,255,255,0.35)",
+  },
+  dotActive: { backgroundColor: "#fff" },
+  counter: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  counterText: { color: "#fff", fontSize: 11, fontWeight: "700" },
   actions: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 6,
-    paddingTop: 8,
+    paddingHorizontal: 8,
+    paddingTop: 10,
   },
   action: { paddingHorizontal: 8, paddingVertical: 4 },
   save: { marginLeft: "auto" },
   likes: {
     paddingHorizontal: space.lg,
-    marginTop: 4,
+    marginTop: 6,
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "700",
     color: colors.text,
   },
   caption: {
@@ -382,7 +847,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     lineHeight: 20,
   },
-  captionUser: { fontWeight: "600" },
+  captionUser: { fontWeight: "700" },
   viewComments: {
     paddingHorizontal: space.lg,
     paddingTop: 6,
@@ -391,25 +856,40 @@ const styles = StyleSheet.create({
   },
   time: {
     paddingHorizontal: space.lg,
-    paddingTop: 4,
-    paddingBottom: 12,
+    paddingTop: 6,
+    paddingBottom: 14,
     fontSize: 11,
     color: colors.muted,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
   },
   shareBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: colors.overlay,
     justifyContent: "center",
     padding: space.xl,
   },
   shareCardWrap: { width: "100%" },
   shareCard: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: radius.md,
     padding: space.xl,
     gap: 12,
   },
-  shareTitle: { fontSize: 17, fontWeight: "600", color: colors.text },
+  shareTitle: { fontSize: 17, fontWeight: "700", color: colors.text },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: space.lg,
+    paddingBottom: space.xl,
+    marginTop: "auto" as unknown as number,
+    gap: 8,
+    width: "100%",
+  },
+  sheetRow: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  sheetRowText: { fontSize: 15, color: colors.text, fontWeight: "500" },
 });

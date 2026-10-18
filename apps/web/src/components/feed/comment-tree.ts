@@ -39,6 +39,26 @@ export function removeCommentFromTree(
     );
 }
 
+export function patchCommentLike(
+  list: CommentItem[],
+  commentId: string,
+  liked: boolean,
+  likesCount: number,
+): CommentItem[] {
+  return list.map((c) => {
+    if (c.id === commentId) {
+      return { ...c, likedByViewer: liked, likesCount };
+    }
+    if (c.replies?.length) {
+      return {
+        ...c,
+        replies: patchCommentLike(c.replies, commentId, liked, likesCount),
+      };
+    }
+    return c;
+  });
+}
+
 export function formatPostTime(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);

@@ -97,6 +97,23 @@ export class ChannelsService {
     });
   }
 
+  /** Member reply in a channel (Wave 9). */
+  async reply(userId: string, channelId: string, text: string) {
+    const member = await this.prisma.channelMember.findUnique({
+      where: { channelId_userId: { channelId, userId } },
+    });
+    if (!member) throw new ForbiddenException('Not a member');
+    const trimmed = text.trim();
+    if (!trimmed) throw new BadRequestException('Empty message');
+    return this.prisma.channelMessage.create({
+      data: {
+        channelId,
+        senderId: userId,
+        text: trimmed.slice(0, 2000),
+      },
+    });
+  }
+
   async messages(userId: string, channelId: string) {
     const member = await this.prisma.channelMember.findUnique({
       where: { channelId_userId: { channelId, userId } },

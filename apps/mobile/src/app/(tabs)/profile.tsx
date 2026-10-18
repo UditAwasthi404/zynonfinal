@@ -2,17 +2,18 @@ import { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from "react-native";
 import { Image } from "expo-image";
-import { router, Stack } from "expo-router";
+import { router, Stack, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
-import type { PostItem, PublicProfile } from "@/lib/types";
+import type { PostItem, PublicProfile, StoryHighlight } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar, Button, Empty, Loading } from "@/components/ui";
@@ -23,17 +24,20 @@ export default function ProfileScreen() {
   const tile = (width - 2) / 3;
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<PostItem[]>([]);
+  const [highlights, setHighlights] = useState<StoryHighlight[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const [p, list] = await Promise.all([
+      const [p, list, hl] = await Promise.all([
         api.getProfile(user.username),
         api.getUserPosts(user.username),
+        api.listHighlights(user.username).catch(() => [] as StoryHighlight[]),
       ]);
       setProfile(p);
       setPosts(list);
+      setHighlights(hl);
     } finally {
       setLoading(false);
     }
@@ -77,7 +81,49 @@ export default function ProfileScreen() {
               <Stat label="Followers" value={profile.followersCount} />
               <Stat label="Following" value={profile.followingCount} />
             </View>
+            {highlights.length ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.highlights}
+              >
+                {highlights.map((h) => (
+                  <Pressable
+                    key={h.id}
+                    style={styles.highlightItem}
+                    onPress={() =>
+                      router.push(`/highlight/${h.id}` as unknown as Href)
+                    }
+                  >
+                    {h.coverUrl ? (
+                      <Image
+                        source={{ uri: mediaUrl(h.coverUrl) }}
+                        style={styles.highlightCover}
+                        contentFit="cover"
+                      />
+                    ) : (
+                      <View style={[styles.highlightCover, styles.highlightEmpty]}>
+                        <Ionicons name="sparkles" size={18} color={colors.muted} />
+                      </View>
+                    )}
+                    <Text style={styles.highlightLabel} numberOfLines={1}>
+                      {h.title}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : null}
             <View style={styles.actions}>
+              <Button
+                label="Saved"
+                variant="secondary"
+                onPress={() => router.push("/saved" as unknown as Href)}
+              />
+              <Button
+                label="Go live"
+                variant="secondary"
+                onPress={() => router.push("/live" as unknown as Href)}
+              />
               <Button
                 label="Messages"
                 variant="secondary"
@@ -149,7 +195,36 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 12, color: colors.muted, marginTop: 2 },
   actions: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
     gap: 8,
     marginTop: 18,
+  },
+  highlights: {
+    gap: 12,
+    marginTop: 16,
+    paddingHorizontal: 4,
+    alignItems: "flex-start",
+  },
+  highlightItem: { width: 72, alignItems: "center" },
+  highlightCover: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  highlightEmpty: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.soft,
+  },
+  highlightLabel: {
+    marginTop: 4,
+    fontSize: 11,
+    color: colors.text,
+    fontWeight: "500",
+    maxWidth: 72,
+    textAlign: "center",
   },
 });
