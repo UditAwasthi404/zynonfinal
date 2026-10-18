@@ -105,12 +105,12 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
       fill: variant === "reel" || variant === "feed",
       playsinline: true,
       bigPlayButton: variant !== "reel",
-      controlBar:
-        variant === "reel"
-          ? false
-          : {
-              pictureInPictureToggle: false,
-            },
+      // Keep the control bar component even for reels (hidden via
+      // `controls: false`): the ImageKit plugin looks up its children and
+      // throws "reading 'getChild'" when the bar is disabled outright.
+      controlBar: {
+        pictureInPictureToggle: false,
+      },
     }),
     [showControls, autoPlay, muted, loop, preload, variant],
   );
