@@ -106,9 +106,9 @@ export class StoriesService {
         : []),
     ];
     const captionBase = opts.caption?.trim() || '';
-    const caption = audioTitle
-      ? [captionBase, `♪ ${audioTitle}`].filter(Boolean).join('\n')
-      : captionBase || null;
+    // Music lives only in the sticker (clients render one chip); don't also
+    // bake "♪ title" into the caption or it shows twice.
+    const caption = captionBase || null;
 
     const story = await this.prisma.story.create({
       data: {
