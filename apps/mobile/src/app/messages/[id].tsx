@@ -29,6 +29,8 @@ import type { ChatMessage, ConversationThread, GifItem } from "@/lib/types";
 import { colors, radius, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
 import { Button, Empty, Field, Loading } from "@/components/ui";
+import { toast } from "@/lib/toast";
+import { haptics } from "@/lib/haptics";
 
 const MAX_CACHED = 400;
 
@@ -248,6 +250,12 @@ export default function ConversationScreen() {
     void api.sendTyping(id, false).catch(() => undefined);
     try {
       appendMessage(await api.sendInConversation(id, value));
+      haptics.tap();
+    } catch {
+      // Don't lose what they typed.
+      setText((cur) => cur || value);
+      haptics.error();
+      toast.error("Message not sent. Tap send to retry.");
     } finally {
       setBusy(false);
     }
