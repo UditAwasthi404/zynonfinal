@@ -315,24 +315,40 @@ export function HomeFeed() {
                 </div>
               ))}
 
-              {caughtUp && !hasNextPage ? (
+              {!hasNextPage && !isLoading ? (
                 <div className="flex flex-col items-center gap-2 py-10 text-center z-fade">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--z-brand-grad)] text-white shadow-lg">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--z-text)] text-[var(--z-text)]">
                     <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
                       <path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" />
                     </svg>
                   </div>
                   <p className="text-[18px] font-semibold">You&apos;re all caught up</p>
                   <p className="max-w-xs text-[13px] text-[var(--z-muted)]">
-                    You&apos;ve seen recent posts from accounts you follow.
+                    {caughtUp || mode === "FOLLOWING"
+                      ? "You’ve seen all new posts from the past few days."
+                      : "That’s everything in this feed for now."}
                   </p>
-                  <button
-                    type="button"
-                    className="mt-1 text-[12px] font-bold text-[var(--z-accent)]"
-                    onClick={() => setMode("SUGGESTED")}
-                  >
-                    Discover more
-                  </button>
+                  <div className="mt-1 flex items-center gap-4">
+                    {mode !== "SUGGESTED" ? (
+                      <button
+                        type="button"
+                        className="text-[13px] font-semibold text-[var(--z-text)] underline-offset-2 hover:underline"
+                        onClick={() => {
+                          setMode("SUGGESTED");
+                          window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+                        }}
+                      >
+                        View suggested posts
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="text-[13px] font-semibold text-[var(--z-muted)] underline-offset-2 hover:text-[var(--z-text)] hover:underline"
+                      onClick={() => window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" })}
+                    >
+                      Back to top
+                    </button>
+                  </div>
                 </div>
               ) : null}
 
