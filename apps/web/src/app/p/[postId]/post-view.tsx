@@ -10,6 +10,8 @@ import { FeedPostCard } from "@/components/feed/feed-post-card";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyIcon } from "@/components/ui/empty-icon";
+import { PostSkeleton } from "@/components/ui/skeleton";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 
 export function PostView({ postId }: { postId: string }) {
@@ -60,7 +62,18 @@ export function PostView({ postId }: { postId: string }) {
               className="z-icon-btn !h-9 !w-9"
               aria-label="Go back"
             >
-              ←
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
             </button>
             <div>
               <h1 className="z-page-title text-lg">Post</h1>
@@ -80,11 +93,10 @@ export function PostView({ postId }: { postId: string }) {
         </header>
 
         {loading ? (
-          <p className="px-4 py-12 text-center text-sm text-[var(--z-muted)]">
-            Loading post…
-          </p>
+          <PostSkeleton />
         ) : error || !post ? (
           <EmptyState
+            icon={<EmptyIcon name="camera" />}
             title="Post unavailable"
             description={
               error ?? "This post may have been deleted or is private."
