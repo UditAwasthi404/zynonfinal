@@ -157,37 +157,44 @@ export default function NotificationsPage() {
             }
           />
         ) : (
-          <ul className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)]">
-            {items.map((n) => (
-              <li key={n.id}>
-                <Link
-                  href={notificationHref(n)}
-                  className={[
-                    "flex items-start gap-3 border-b border-[var(--z-border)] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--z-hover)]",
-                    n.readAt ? "bg-[var(--z-surface)]" : "bg-[var(--z-accent-soft)]/55",
-                  ].join(" ")}
-                >
-                  <Avatar
-                    src={n.actor.avatarUrl}
-                    name={n.actor.fullName || n.actor.username}
-                    size="sm"
-                    className="!h-10 !w-10"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm leading-snug text-[var(--z-text)]">
-                      {notificationCopy(n)}
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--z-muted)]">
-                      {formatTime(n.createdAt)}
-                    </p>
-                  </div>
-                  {!n.readAt ? (
-                    <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--z-accent)]" />
-                  ) : null}
-                </Link>
-              </li>
+          <div className="space-y-5">
+            {groupByAge(items).map((section) => (
+              <section key={section.label} aria-label={section.label}>
+                <h2 className="mb-2 px-1 text-[15px] font-bold">{section.label}</h2>
+                <ul className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)]">
+                  {section.items.map((n) => (
+                    <li key={n.id}>
+                      <Link
+                        href={notificationHref(n)}
+                        className={[
+                          "flex items-start gap-3 border-b border-[var(--z-border)] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--z-hover)]",
+                          n.readAt ? "bg-[var(--z-surface)]" : "bg-[var(--z-accent-soft)]/55",
+                        ].join(" ")}
+                      >
+                        <Avatar
+                          src={n.actor.avatarUrl}
+                          name={n.actor.fullName || n.actor.username}
+                          size="sm"
+                          className="!h-10 !w-10"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm leading-snug text-[var(--z-text)]">
+                            {notificationCopy(n)}
+                          </p>
+                          <p className="mt-1 text-xs text-[var(--z-muted)]">
+                            {formatTime(n.createdAt)}
+                          </p>
+                        </div>
+                        {!n.readAt ? (
+                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--z-accent)]" />
+                        ) : null}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
 
         <InfiniteSentinel
@@ -198,4 +205,33 @@ export default function NotificationsPage() {
       </main>
     </AppShell>
   );
+}
+
+/** Instagram-style buckets: Today, Yesterday, This week, This month, Earlier. */
+function groupByAge(list: NotificationItem[]) {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const day = 86_400_000;
+  const t0 = startOfToday.getTime();
+  const order = ["Today", "Yesterday", "This week", "This month", "Earlier"];
+  const buckets = new Map<string, NotificationItem[]>();
+  for (const n of list) {
+    const t = new Date(n.createdAt).getTime();
+    const label =
+      t >= t0
+        ? "Today"
+        : t >= t0 - day
+          ? "Yesterday"
+          : t >= t0 - 7 * day
+            ? "This week"
+            : t >= t0 - 30 * day
+              ? "This month"
+              : "Earlier";
+    const arr = buckets.get(label) ?? [];
+    arr.push(n);
+    buckets.set(label, arr);
+  }
+  return order
+    .filter((label) => buckets.has(label))
+    .map((label) => ({ label, items: buckets.get(label)! }));
 }
