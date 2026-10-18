@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
 import { postPath } from "@/lib/post-url";
+import { setPostNav } from "@/lib/post-nav";
 import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
@@ -71,10 +72,12 @@ function ExploreTile({
   post,
   tall,
   className = "",
+  onOpen,
 }: {
   post: PostItem;
   tall?: boolean;
   className?: string;
+  onOpen?: () => void;
 }) {
   const video = isVideo(post);
   const label = [
@@ -87,6 +90,7 @@ function ExploreTile({
   return (
     <Link
       href={postPath(post.id)}
+      onClick={onOpen}
       aria-label={label}
       className={[
         "group relative block overflow-hidden bg-[var(--z-surface)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--z-text)]",
@@ -239,6 +243,17 @@ export default function ExplorePage() {
   }, [items, filter]);
 
   const blocks = useMemo(() => buildExploreBlocks(visible), [visible]);
+  // Reading order of the rendered grid, for prev/next on the post page.
+  const openFromGrid = () =>
+    setPostNav(
+      blocks.flatMap((b) =>
+        !b.tall
+          ? b.items
+          : b.side === "left"
+            ? [b.tall, ...b.items]
+            : [...b.items.slice(0, 2), b.tall, ...b.items.slice(2)],
+      ).map((p) => p.id),
+    );
 
   if (authLoading || !user) {
     return (
@@ -309,17 +324,18 @@ export default function ExplorePage() {
                   <div key={bi} className="grid grid-cols-3 grid-rows-2 gap-1">
                     <ExploreTile
                       post={block.tall}
+                      onOpen={openFromGrid}
                       tall
                       className={block.side === "left" ? "col-start-1 row-span-2 row-start-1" : "col-start-3 row-span-2 row-start-1"}
                     />
                     {block.items.map((post) => (
-                      <ExploreTile key={post.id} post={post} />
+                      <ExploreTile key={post.id} post={post} onOpen={openFromGrid} />
                     ))}
                   </div>
                 ) : (
                   <div key={bi} className="grid grid-cols-3 gap-1">
                     {block.items.map((post) => (
-                      <ExploreTile key={post.id} post={post} />
+                      <ExploreTile key={post.id} post={post} onOpen={openFromGrid} />
                     ))}
                   </div>
                 ),

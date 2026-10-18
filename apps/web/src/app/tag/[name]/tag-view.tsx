@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { postPath } from "@/lib/post-url";
+import { setPostNav } from "@/lib/post-nav";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
@@ -72,6 +73,7 @@ export function TagView({ tag }: { tag: string }) {
               <Link
                 key={post.id}
                 href={postPath(post.id)}
+                onClick={() => setPostNav(items.map((p) => p.id))}
                 className="relative aspect-square overflow-hidden bg-[var(--z-surface-soft)]"
               >
                 <MediaFrame

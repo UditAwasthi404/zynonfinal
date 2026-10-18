@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
 import { postPath } from "@/lib/post-url";
+import { setPostNav } from "@/lib/post-nav";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Button } from "@/components/ui/button";
 import { compactCount } from "@/lib/format";
@@ -189,6 +190,7 @@ export function PostsGrid({
             <Link
               key={post.id}
               href={postPath(post.id)}
+              onClick={() => setPostNav(posts.map((p) => p.id))}
               className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
             >
               {inner}

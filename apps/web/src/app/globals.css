@@ -1283,3 +1283,28 @@ body {
     transform: none;
   }
 }
+
+/* Post page prev/next chevrons (desktop) */
+.z-post-nav {
+  position: fixed;
+  top: 50%;
+  z-index: 40;
+  height: 40px;
+  width: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--z-surface);
+  color: var(--z-text);
+  border: 1px solid var(--z-border);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  transform: translateY(-50%);
+  transition: transform 150ms var(--z-ease-standard), background 150ms var(--z-ease-standard);
+}
+.z-post-nav:hover {
+  transform: translateY(-50%) scale(1.06);
+}
+.z-post-nav:focus-visible {
+  outline: 2px solid var(--z-text);
+  outline-offset: 2px;
+}

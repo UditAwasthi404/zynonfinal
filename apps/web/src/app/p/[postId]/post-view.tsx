@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { postNeighbors } from "@/lib/post-nav";
+import { postPath } from "@/lib/post-url";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { CommentsPanel } from "@/components/feed/comments-panel";
 import { ApiError, api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
@@ -20,6 +24,48 @@ export function PostView({ postId }: { postId: string }) {
   const [post, setPost] = useState<PostItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  // Only rendered after auth resolves on the client, so reading
+  // sessionStorage here can't cause a hydration mismatch.
+  const nav = useMemo(
+    () =>
+      typeof window === "undefined"
+        ? { prev: null, next: null, index: -1, total: 0 }
+        : postNeighbors(postId),
+    [postId],
+  );
+
+  useEffect(() => {
+    if (nav.prev) router.prefetch(postPath(nav.prev));
+    if (nav.next) router.prefetch(postPath(nav.next));
+  }, [nav, router]);
+
+  const go = useCallback(
+    (id: string | null) => {
+      if (id) router.replace(postPath(id), { scroll: true });
+    },
+    [router],
+  );
+
+  // ←/→ (and J/K) step through the grid the post was opened from.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest("input, textarea, select, [contenteditable='true']") || t.closest('[role="dialog"]'))) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const k = e.key;
+      if ((k === "ArrowLeft" || k === "k") && nav.prev) {
+        e.preventDefault();
+        go(nav.prev);
+      } else if ((k === "ArrowRight" || k === "j") && nav.next) {
+        e.preventDefault();
+        go(nav.next);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [nav, go]);
 
   const load = useCallback(async () => {
     if (!postId) return;
@@ -50,7 +96,12 @@ export function PostView({ postId }: { postId: string }) {
 
   return (
     <AppShell>
-      <main className="z-main z-enter mx-auto w-full max-w-xl px-0 sm:px-4">
+      <main
+        className={[
+          "z-enter mx-auto w-full",
+          desktop ? "z-main-wide" : "z-main max-w-xl px-0 sm:px-4",
+        ].join(" ")}
+      >
         <header className="z-page-header px-3 sm:px-0">
           <div className="flex items-center gap-3">
             <button
@@ -108,15 +159,79 @@ export function PostView({ postId }: { postId: string }) {
             }
           />
         ) : (
-          <FeedPostCard
+          <div
             key={post.id}
-            post={post}
-            onUpdated={setPost}
-            onRemoved={() =>
-              router.replace(post.author ? `/${post.author.username}` : "/")
+            className={
+              desktop
+                ? "z-fade-in grid grid-cols-[minmax(0,1fr)_minmax(340px,400px)] items-start gap-6"
+                : "z-fade-in"
             }
-          />
+          >
+            <FeedPostCard
+              post={post}
+              onUpdated={setPost}
+              onRemoved={() =>
+                router.replace(post.author ? `/${post.author.username}` : "/")
+              }
+            />
+            {desktop ? (
+              <aside
+                aria-label="Comments"
+                className="sticky top-6 flex h-[min(calc(100dvh-48px),820px)] flex-col overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)]"
+              >
+                <p className="shrink-0 border-b border-[var(--z-border)] px-5 py-3 text-sm font-semibold">
+                  Comments
+                  {typeof post.commentsCount === "number" && post.commentsCount > 0 ? (
+                    <span className="ml-1.5 font-normal text-[var(--z-muted)]">
+                      {post.commentsCount}
+                    </span>
+                  ) : null}
+                </p>
+                <CommentsPanel
+                  active
+                  post={post}
+                  onCountChange={(n) =>
+                    setPost((p) => (p && p.commentsCount !== n ? { ...p, commentsCount: n } : p))
+                  }
+                />
+              </aside>
+            ) : null}
+          </div>
         )}
+
+        {nav.total > 1 ? (
+          <>
+            {nav.prev ? (
+              <button
+                type="button"
+                aria-label="Previous post"
+                title="Previous (←)"
+                onClick={() => go(nav.prev)}
+                className="z-post-nav left-[calc(var(--z-sidebar,0px)+12px)] hidden lg:flex"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} aria-hidden>
+                  <path d="m15 6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            ) : null}
+            {nav.next ? (
+              <button
+                type="button"
+                aria-label="Next post"
+                title="Next (→)"
+                onClick={() => go(nav.next)}
+                className="z-post-nav right-3 hidden lg:flex"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} aria-hidden>
+                  <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            ) : null}
+            <p className="sr-only" aria-live="polite">
+              Post {nav.index + 1} of {nav.total}. Use left and right arrow keys to move between posts.
+            </p>
+          </>
+        ) : null}
       </main>
     </AppShell>
   );

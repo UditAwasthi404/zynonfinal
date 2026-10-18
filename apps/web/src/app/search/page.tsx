@@ -11,6 +11,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "@/components/profile/avatar";
 import { MediaFrame } from "@/components/media/media-frame";
 import { postPath } from "@/lib/post-url";
+import { setPostNav } from "@/lib/post-nav";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
@@ -484,6 +485,7 @@ export default function SearchPage() {
                     <Link
                       key={post.id}
                       href={postPath(post.id)}
+                      onClick={() => setPostNav(posts.map((p) => p.id))}
                       className="relative aspect-square overflow-hidden rounded-[var(--z-radius-sm)] bg-[var(--z-surface-soft)]"
                     >
                       <MediaFrame
