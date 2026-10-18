@@ -9,6 +9,7 @@ import {
   FeedFeedbackType,
   MediaKind,
   NotificationType,
+  Prisma,
   UserStatus,
 } from '@prisma/client';
 import { MemoryCacheService } from '../common/cache/memory-cache.service';
@@ -616,33 +617,11 @@ export class PostsService {
    */
   async listTaggedByUsername(username: string, viewerId: string) {
     const user = await this.assertProfileViewable(username, viewerId);
-    const [following, blocks] = await Promise.all([
-      this.prisma.follow.findMany({
-        where: { followerId: viewerId },
-        select: { followingId: true },
-      }),
-      this.prisma.block.findMany({
-        where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
-        select: { blockerId: true, blockedId: true },
-      }),
-    ]);
-    const followingIds = following.map((f) => f.followingId);
-    const blockedIds = blocks.map((b) =>
-      b.blockerId === viewerId ? b.blockedId : b.blockerId,
-    );
+    const visible = await this.visiblePostsWhere(viewerId);
     const rows = await this.prisma.post.findMany({
       where: {
         userTags: { some: { userId: user.id } },
-        archivedAt: null,
-        scheduledAt: null,
-        userId: { notIn: blockedIds },
-        user: {
-          status: UserStatus.ACTIVE,
-          OR: [
-            { isPrivate: false },
-            { id: { in: [...followingIds, viewerId] } },
-          ],
-        },
+        ...visible,
       },
       orderBy: { createdAt: 'desc' },
       take: 60,
@@ -663,6 +642,39 @@ export class PostsService {
       },
     });
     return this.enrichPosts(viewerId, rows);
+  }
+
+  /**
+   * Posts a viewer may see in grids/search: live (not archived/scheduled),
+   * author active, no block either way, private authors only if followed.
+   */
+  private async visiblePostsWhere(viewerId: string) {
+    const [following, blocks] = await Promise.all([
+      this.prisma.follow.findMany({
+        where: { followerId: viewerId },
+        select: { followingId: true },
+      }),
+      this.prisma.block.findMany({
+        where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
+        select: { blockerId: true, blockedId: true },
+      }),
+    ]);
+    const followingIds = following.map((f) => f.followingId);
+    const blockedIds = blocks.map((b) =>
+      b.blockerId === viewerId ? b.blockedId : b.blockerId,
+    );
+    return {
+      archivedAt: null,
+      scheduledAt: null,
+      userId: { notIn: blockedIds },
+      user: {
+        status: UserStatus.ACTIVE,
+        OR: [
+          { isPrivate: false },
+          { id: { in: [...followingIds, viewerId] } },
+        ],
+      },
+    } satisfies Prisma.PostWhereInput;
   }
 
   /** Shared profile gate: exists, active, not blocked, private ⇒ followed. */
