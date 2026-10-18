@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { cacheInvalidateAll } from "@/lib/query-cache";
 import {
   disconnectRealtimeSocket,
@@ -45,8 +45,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         if (!tokenStorage.getAccess()) return;
-        const me = await api.me();
-        if (!cancelled) {
+        // A blip (5xx, timeout, offline) must not sign the user out: retry,
+        // and only drop the session when the server rejects it (401/403).
+        let me: SafeUser | null = null;
+        for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
+          try {
+            me = await api.me();
+            break;
+          } catch (err) {
+            const rejected =
+              err instanceof ApiError && (err.status === 401 || err.status === 403);
+            if (rejected) throw err;
+            if (attempt < 2) await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+          }
+        }
+        if (!cancelled && me) {
           setUser(me);
           syncRealtimeAuth();
         }

@@ -117,8 +117,13 @@ async function refreshTokens(): Promise<boolean> {
   });
 
   if (!res.ok) {
-    tokenStorage.clear();
-    return false;
+    // Only a rejected refresh token ends the session; a 5xx/edge blip is
+    // surfaced as a temporary error so callers don't sign the user out.
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      tokenStorage.clear();
+      return false;
+    }
+    throw new ApiError("Session refresh is temporarily unavailable", res.status);
   }
 
   const data = (await res.json()) as AuthTokens;
