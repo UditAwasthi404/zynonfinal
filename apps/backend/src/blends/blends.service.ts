@@ -271,7 +271,8 @@ export class BlendsService {
     let inter = 0;
     for (const x of setA) if (setB.has(x)) inter++;
     // Overlap relative to the smaller taste profile (Szymkiewicz–Simpson).
-    return Math.round((inter / Math.min(setA.size, setB.size)) * 100);
+    // Floor the denominator so two people with one shared like don't read 100%.
+    return Math.round((inter / Math.max(5, Math.min(setA.size, setB.size))) * 100);
   }
 
   async feed(viewerId: string, id: string, kind: 'all' | 'reels') {
