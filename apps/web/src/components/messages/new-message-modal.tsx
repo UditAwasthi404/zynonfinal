@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
 import { MsgKeys } from "@/lib/message-cache";
-import { cacheInvalidate } from "@/lib/query-cache";
-import type { ProfileListUser } from "@/lib/types";
+import { cacheInvalidate, cachePeek } from "@/lib/query-cache";
+import type { InboxThread, ProfileListUser } from "@/lib/types";
 import { Modal } from "@/components/profile/modal";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ export function NewMessageModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<ProfileListUser | null>(null);
+  const [inbox, setInbox] = useState<InboxThread[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -36,7 +37,24 @@ export function NewMessageModal({
     setBusy(false);
     setResults([]);
     setPicked(null);
+    setInbox(cachePeek<InboxThread[]>(MsgKeys.inbox) ?? []);
   }, [open, initialUsername]);
+
+  // 1:1 threads you already have, for "Suggested" and jumping straight in.
+  const dmThreads = inbox.filter((t) => t.kind !== "GROUP" && t.otherUser);
+  const pickedName = (picked?.username ?? username)
+    .trim()
+    .replace(/^@/, "")
+    .toLowerCase();
+  const existing = pickedName
+    ? dmThreads.find((t) => t.otherUser?.username.toLowerCase() === pickedName)
+    : undefined;
+
+  function pick(u: ProfileListUser) {
+    setPicked(u);
+    setUsername(u.username);
+    setResults([]);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -61,7 +79,15 @@ export function NewMessageModal({
     e.preventDefault();
     const to = (picked?.username ?? username).trim().replace(/^@/, "").toLowerCase();
     const body = text.trim();
-    if (!to || !body) return;
+    if (!to) return;
+    if (!body) {
+      // No message typed: open the existing chat instead of sending nothing.
+      if (existing) {
+        onClose();
+        router.push(`/messages/${existing.id}`);
+      }
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -123,11 +149,7 @@ export function NewMessageModal({
                 <li key={u.id}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setPicked(u);
-                      setUsername(u.username);
-                      setResults([]);
-                    }}
+                    onClick={() => pick(u)}
                     className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-[var(--z-hover)]"
                   >
                     <Avatar
@@ -151,11 +173,58 @@ export function NewMessageModal({
           </ul>
         ) : null}
 
+        {!picked && !username.trim() && dmThreads.length > 0 ? (
+          <div className="max-h-56 overflow-y-auto border-b border-[var(--z-border)] py-1">
+            <p className="px-4 pb-1 pt-2 text-xs font-semibold text-[var(--z-muted)]">
+              Suggested
+            </p>
+            <ul>
+              {dmThreads.slice(0, 8).map((t) => {
+                const u = t.otherUser;
+                if (!u) return null;
+                return (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        pick({
+                          id: u.id,
+                          username: u.username,
+                          fullName: u.fullName,
+                          avatarUrl: u.avatarUrl,
+                          isFollowing: false,
+                          isOwnProfile: false,
+                        })
+                      }
+                      className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-[var(--z-hover)]"
+                    >
+                      <Avatar
+                        src={u.avatarUrl}
+                        name={u.fullName || u.username}
+                        size="sm"
+                        className="!h-9 !w-9"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {u.fullName || u.username}
+                        </p>
+                        <p className="truncate text-xs text-[var(--z-muted)]">
+                          @{u.username}
+                        </p>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="px-4 py-3">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Write your first message…"
+            placeholder={existing ? "Message… (optional)" : "Write your first message…"}
             maxLength={2200}
             rows={4}
             className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-[var(--z-muted)]"
@@ -168,13 +237,9 @@ export function NewMessageModal({
           <Button
             type="submit"
             className="h-9 w-full text-sm"
-            disabled={
-              busy ||
-              !(picked?.username ?? username).trim() ||
-              !text.trim()
-            }
+            disabled={busy || !pickedName || (!text.trim() && !existing)}
           >
-            {busy ? "Sending…" : "Send"}
+            {busy ? "Sending…" : !text.trim() && existing ? "Chat" : "Send"}
           </Button>
         </div>
       </form>
