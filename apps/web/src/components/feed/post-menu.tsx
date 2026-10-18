@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { BottomSheet, SheetItem, SheetSection } from "@/components/ui/bottom-sheet";
 import { toast } from "@/components/ui/toaster";
 import { MoreIcon } from "./post-icons";
+import { CommunityNotesSheet } from "./community-notes";
 import { useAuth } from "@/providers/auth-provider";
 
 export function PostMenu({
@@ -30,6 +31,7 @@ export function PostMenu({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const isOwn = Boolean(post.isOwn);
   const { user } = useAuth();
 
@@ -237,6 +239,14 @@ export function PostMenu({
               </SheetItem>
 
               <SheetSection>Manage</SheetSection>
+              <SheetItem
+                onClick={() => {
+                  setOpen(false);
+                  setNotesOpen(true);
+                }}
+              >
+                Community notes
+              </SheetItem>
               {post.isCollaborator ? (
                 <SheetItem onClick={() => void leaveCollab()} disabled={busy}>
                   Remove me as collaborator
@@ -320,6 +330,9 @@ export function PostMenu({
         <MoreIcon />
       </button>
       {sheet}
+      {notesOpen ? (
+        <CommunityNotesSheet postId={post.id} open={notesOpen} onClose={() => setNotesOpen(false)} />
+      ) : null}
       <ConfirmDialog
         open={confirmDelete}
         title="Delete this post?"

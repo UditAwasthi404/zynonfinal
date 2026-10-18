@@ -26,6 +26,8 @@ import type {
   PostItem,
   UsageSummary,
   AudioPage,
+  CommunityNotesList,
+  CommunityNoteStatus,
   InsightsOverview,
   MapCity,
   MapFriend,
@@ -615,6 +617,28 @@ export const api = {
       method: "POST",
       body: input,
     });
+  },
+
+  communityNotes(postId: string) {
+    return request<CommunityNotesList>(`/posts/${postId}/community-notes`);
+  },
+
+  addCommunityNote(postId: string, input: { text: string; sourceUrl?: string }) {
+    return request<{ id: string; status: CommunityNoteStatus }>(
+      `/posts/${postId}/community-notes`,
+      { method: "POST", body: input },
+    );
+  },
+
+  rateCommunityNote(noteId: string, helpful: boolean | null) {
+    return request<{ id: string; status: CommunityNoteStatus; helpfulCount: number; notHelpfulCount: number }>(
+      `/community-notes/${noteId}/rate`,
+      { method: "POST", body: { helpful } },
+    );
+  },
+
+  deleteCommunityNote(noteId: string) {
+    return request<{ ok: true }>(`/community-notes/${noteId}`, { method: "DELETE" });
   },
 
   getInsightsOverview(days = 30) {

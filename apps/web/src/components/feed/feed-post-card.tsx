@@ -29,6 +29,7 @@ import {
   ShareIcon,
 } from "./post-icons";
 import { PostMenu } from "./post-menu";
+import { CommunityNoteBox } from "./community-notes";
 import { SaveToCollectionSheet } from "@/components/saved/save-to-collection-sheet";
 
 function renderCaptionWithTags(text: string) {
@@ -405,6 +406,9 @@ export function FeedPostCard({
       </FeedMedia>
 
       <div className="px-4 pb-4 pt-3">
+        {post.communityNote ? (
+          <CommunityNoteBox postId={post.id} note={post.communityNote} />
+        ) : null}
         {post.audioTitle ? (
           <Link
             href={`/audio/${encodeURIComponent(post.audioTitle)}${post.isReel ? `?from=${post.id}` : ""}`}

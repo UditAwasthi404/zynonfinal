@@ -360,6 +360,34 @@ export type PostItem = {
   aspectRatio?: number | null;
   remixOfId?: string | null;
   distributionDial?: string | null;
+  /** Crowd context rated helpful by a mix of people. */
+  communityNote?: CommunityNoteShown | null;
+};
+
+export type CommunityNoteShown = {
+  id: string;
+  text: string;
+  sourceUrl: string | null;
+  helpfulCount: number;
+};
+
+export type CommunityNoteStatus = "NEEDS_RATINGS" | "SHOWN" | "NOT_HELPFUL";
+
+export type CommunityNotesList = {
+  isPostAuthor: boolean;
+  canWrite: boolean;
+  notes: {
+    id: string;
+    text: string;
+    sourceUrl: string | null;
+    status: CommunityNoteStatus;
+    helpfulCount: number;
+    notHelpfulCount: number;
+    createdAt: string;
+    isMine: boolean;
+    myRating: boolean | null;
+    canRate: boolean;
+  }[];
 };
 
 export type PostDraft = {
