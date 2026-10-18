@@ -1,5 +1,7 @@
 import { api } from "./api";
 import { cacheInvalidate } from "./query-cache";
+import { haptics } from "./haptics";
+import { toast } from "./toast";
 import type { PostItem } from "./types";
 
 type Job = {
@@ -133,6 +135,8 @@ async function pump() {
           trim: job.trim,
         });
         job.status = "done";
+        haptics.success();
+        toast.success(job.isReel ? "Your reel is live" : "Your post is live");
         cacheInvalidate("feed:");
         for (const fn of uploadedListeners) fn(post);
         const idx = jobs.findIndex((j) => j.id === job.id);
@@ -141,6 +145,8 @@ async function pump() {
       } catch (err) {
         job.status = "error";
         job.error = err instanceof Error ? err.message : "Upload failed";
+        haptics.error();
+        toast.error("Upload failed. Retry from the banner.");
         emit();
       }
     }
