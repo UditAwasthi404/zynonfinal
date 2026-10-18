@@ -50,4 +50,24 @@ export class UpdateProfileDto {
   @IsString()
   @Matches(/^(PERSONAL|CREATOR|BUSINESS)$/)
   accountType?: 'PERSONAL' | 'CREATOR' | 'BUSINESS';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  profileMusicTitle?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  profileMusicArtist?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  profileMusicVideoId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  profileMusicUrl?: string | null;
 }

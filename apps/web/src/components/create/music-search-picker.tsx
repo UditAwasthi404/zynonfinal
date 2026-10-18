@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { YoutubeAudioPlayer } from "@/components/music/youtube-audio-player";
 import { InlineAlert } from "@/components/ui/inline-alert";
 
 export type MusicTrack = {
@@ -17,12 +18,19 @@ type Props = {
   value: MusicTrack | null;
   onChange: (track: MusicTrack | null) => void;
   compact?: boolean;
+  /** Show play / visualizer / download when a track is selected */
+  playable?: boolean;
 };
 
 /**
  * YouTube Music search (backend → Data API v3). Debounced + generation-guarded.
  */
-export function MusicSearchPicker({ value, onChange, compact }: Props) {
+export function MusicSearchPicker({
+  value,
+  onChange,
+  compact,
+  playable = true,
+}: Props) {
   const listId = useId();
   const genRef = useRef(0);
   const [query, setQuery] = useState("");
@@ -67,37 +75,51 @@ export function MusicSearchPicker({ value, onChange, compact }: Props) {
 
   if (value) {
     return (
-      <div
-        className={[
-          "flex items-center gap-3 border border-[var(--z-border)] bg-[var(--z-bg)] p-2.5",
-          compact ? "rounded-lg" : "rounded-xl",
-        ].join(" ")}
-      >
-        {value.thumbnailUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={value.thumbnailUrl}
-            alt=""
-            className="h-11 w-11 shrink-0 object-cover"
-          />
-        ) : (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-[var(--z-surface-soft)] text-[14px]">
-            ♪
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold">{value.title}</p>
-          <p className="truncate text-[11px] text-[var(--z-muted)]">
-            {value.artist}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className="shrink-0 px-2 text-[12px] font-semibold text-[var(--z-muted)] hover:text-[var(--z-text)]"
+      <div className="space-y-2">
+        <div
+          className={[
+            "flex items-center gap-3 border border-[var(--z-border)] bg-[var(--z-bg)] p-2.5",
+            compact ? "rounded-lg" : "rounded-xl",
+          ].join(" ")}
         >
-          Clear
-        </button>
+          {value.thumbnailUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={value.thumbnailUrl}
+              alt=""
+              className="h-11 w-11 shrink-0 object-cover"
+            />
+          ) : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-[var(--z-surface-soft)] text-[14px]">
+              ♪
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-semibold">{value.title}</p>
+            <p className="truncate text-[11px] text-[var(--z-muted)]">
+              {value.artist}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="shrink-0 px-2 text-[12px] font-semibold text-[var(--z-muted)] hover:text-[var(--z-text)]"
+          >
+            Clear
+          </button>
+        </div>
+        {playable ? (
+          <YoutubeAudioPlayer
+            track={{
+              title: value.title,
+              artist: value.artist,
+              videoId: value.videoId,
+              url: value.url,
+            }}
+            compact
+            autoResolve={false}
+          />
+        ) : null}
       </div>
     );
   }

@@ -149,6 +149,11 @@ model User {
   /// Creator / professional label (Z8)
   isProfessional Boolean  @default(false)
   avatarUrl    String?
+  /// Profile soundtrack (YouTube) — title · artist · videoId · watch URL
+  profileMusicTitle   String?
+  profileMusicArtist  String?
+  profileMusicVideoId String?
+  profileMusicUrl     String?
   status       UserStatus @default(ACTIVE)
   emailVerifiedAt     DateTime?
   passwordChangedAt   DateTime?

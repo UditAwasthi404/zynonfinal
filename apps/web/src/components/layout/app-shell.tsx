@@ -135,7 +135,6 @@ export function AppShell({
   const { toggleTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [query, setQuery] = useState("");
   const [notifUnread, setNotifUnread] = useState(0);
   const [msgUnread, setMsgUnread] = useState(0);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -290,12 +289,6 @@ export function AppShell({
     }
   }
 
-  function submitSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const q = query.trim();
-    router.push(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
-  }
-
   return (
     <div className="min-h-dvh w-full text-[var(--z-text)]">
       <aside className="z-rail" aria-label="Main">
@@ -439,75 +432,9 @@ export function AppShell({
         </div>
       </aside>
 
-      <header className="z-topbar">
-        <form
-          onSubmit={submitSearch}
-          className="flex max-w-sm flex-1 items-center gap-2 rounded-full bg-[var(--z-surface)] px-4 py-2"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-4 w-4 shrink-0 text-[var(--z-muted)]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            aria-hidden
-          >
-            <circle cx="11" cy="11" r="6.5" />
-            <path strokeLinecap="round" d="m16 16 4 4" />
-          </svg>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search creators, audio, tags…"
-            className="w-full bg-transparent text-[13px] text-[var(--z-text)] placeholder:text-[var(--z-muted)] focus:outline-none"
-          />
-        </form>
-
-        <div className="flex items-center gap-2">
-          <Link
-            href="/messages"
-            className="z-icon-btn relative"
-            aria-label="Messages"
-          >
-            <NavIcon name="messages" />
-            {msgUnread > 0 ? (
-              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--z-like)]" />
-            ) : null}
-          </Link>
-          <button
-            type="button"
-            className="z-icon-btn"
-            aria-label="Appearance"
-            onClick={() => toggleTheme()}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-[20px] w-[20px]"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-            >
-              <circle cx="12" cy="12" r="3" />
-              <path
-                strokeLinecap="round"
-                d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
-              />
-            </svg>
-          </button>
-          <Link href={`/${user.username}`} className="ml-1 one-press">
-            <Avatar
-              src={user.avatarUrl}
-              name={user.username}
-              size="sm"
-              className="!h-8 !w-8"
-            />
-          </Link>
-        </div>
-      </header>
-
       <div
         className={[
-          "min-h-dvh pt-[var(--z-nav-h)] pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:pl-[var(--z-sidebar)] md:pb-0",
+          "min-h-dvh pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:pl-[var(--z-sidebar)] md:pb-0",
           wide ? "overflow-hidden" : "",
         ].join(" ")}
       >

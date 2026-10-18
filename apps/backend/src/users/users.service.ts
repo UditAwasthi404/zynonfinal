@@ -27,6 +27,10 @@ export type SafeUser = {
   twoFactorEnabled: boolean;
   deletionScheduledAt: Date | null;
   encryptionPublicKey: string | null;
+  profileMusicTitle: string | null;
+  profileMusicArtist: string | null;
+  profileMusicVideoId: string | null;
+  profileMusicUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -79,6 +83,10 @@ export class UsersService {
       ctaLabel?: string | null;
       ctaUrl?: string | null;
       accountType?: string;
+      profileMusicTitle?: string | null;
+      profileMusicArtist?: string | null;
+      profileMusicVideoId?: string | null;
+      profileMusicUrl?: string | null;
     } = {};
 
     if (dto.username !== undefined) {
@@ -114,6 +122,19 @@ export class UsersService {
     }
     if (dto.accountType !== undefined) {
       data.accountType = dto.accountType;
+    }
+
+    if (dto.profileMusicTitle !== undefined) {
+      data.profileMusicTitle = dto.profileMusicTitle?.trim() || null;
+    }
+    if (dto.profileMusicArtist !== undefined) {
+      data.profileMusicArtist = dto.profileMusicArtist?.trim() || null;
+    }
+    if (dto.profileMusicVideoId !== undefined) {
+      data.profileMusicVideoId = dto.profileMusicVideoId?.trim() || null;
+    }
+    if (dto.profileMusicUrl !== undefined) {
+      data.profileMusicUrl = dto.profileMusicUrl?.trim() || null;
     }
 
     const user = await this.prisma.user.update({
@@ -200,6 +221,10 @@ export class UsersService {
       twoFactorEnabled: user.totpEnabled,
       deletionScheduledAt: user.deletionScheduledAt,
       encryptionPublicKey: user.encryptionPublicKey ?? null,
+      profileMusicTitle: user.profileMusicTitle ?? null,
+      profileMusicArtist: user.profileMusicArtist ?? null,
+      profileMusicVideoId: user.profileMusicVideoId ?? null,
+      profileMusicUrl: user.profileMusicUrl ?? null,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };

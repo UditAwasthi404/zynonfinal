@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { PublicProfile } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
+import {
+  MusicSearchPicker,
+  type MusicTrack,
+} from "@/components/create/music-search-picker";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { AvatarUploader } from "./avatar-uploader";
@@ -25,6 +29,7 @@ export function EditProfileModal({
   const [fullName, setFullName] = useState(profile.fullName ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? null);
+  const [musicTrack, setMusicTrack] = useState<MusicTrack | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -35,6 +40,20 @@ export function EditProfileModal({
     setBio(profile.bio ?? "");
     setAvatarUrl(profile.avatarUrl ?? null);
     setError(null);
+    if (profile.profileMusicVideoId && profile.profileMusicTitle) {
+      setMusicTrack({
+        id: profile.profileMusicVideoId,
+        videoId: profile.profileMusicVideoId,
+        title: profile.profileMusicTitle,
+        artist: profile.profileMusicArtist ?? "YouTube",
+        thumbnailUrl: null,
+        url:
+          profile.profileMusicUrl ??
+          `https://www.youtube.com/watch?v=${profile.profileMusicVideoId}`,
+      });
+    } else {
+      setMusicTrack(null);
+    }
   }, [open, profile]);
 
   async function onSubmit(e: React.FormEvent) {
@@ -46,6 +65,10 @@ export function EditProfileModal({
         username: username.trim(),
         fullName: fullName.trim(),
         bio: bio.trim(),
+        profileMusicTitle: musicTrack?.title ?? null,
+        profileMusicArtist: musicTrack?.artist ?? null,
+        profileMusicVideoId: musicTrack?.videoId ?? null,
+        profileMusicUrl: musicTrack?.url ?? null,
       });
       await refreshUser();
       onSaved(updated.username);
@@ -94,6 +117,14 @@ export function EditProfileModal({
             maxLength={150}
           />
         </Field>
+
+        <div className="space-y-3 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
+          <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+            Profile music
+          </p>
+          <MusicSearchPicker value={musicTrack} onChange={setMusicTrack} />
+        </div>
+
         {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="secondary" onClick={onClose}>

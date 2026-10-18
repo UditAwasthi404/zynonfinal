@@ -11,6 +11,10 @@ export type SafeUser = {
   twoFactorEnabled: boolean;
   deletionScheduledAt: string | null;
   encryptionPublicKey?: string | null;
+  profileMusicTitle?: string | null;
+  profileMusicArtist?: string | null;
+  profileMusicVideoId?: string | null;
+  profileMusicUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -95,6 +99,10 @@ export type PublicProfile = {
   fullName: string | null;
   bio: string | null;
   avatarUrl: string | null;
+  profileMusicTitle: string | null;
+  profileMusicArtist: string | null;
+  profileMusicVideoId: string | null;
+  profileMusicUrl: string | null;
   postsCount: number;
   followersCount: number;
   followingCount: number;

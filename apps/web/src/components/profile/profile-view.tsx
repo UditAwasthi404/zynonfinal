@@ -11,6 +11,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { onPostUploaded } from "@/providers/upload-queue-provider";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/layout/app-shell";
+import { YoutubeAudioPlayer } from "@/components/music/youtube-audio-player";
 import { Avatar } from "./avatar";
 import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
@@ -366,6 +367,27 @@ export function ProfileView({ username }: { username: string }) {
                   </p>
                 ) : null}
               </div>
+
+              {profile.profileMusicVideoId && profile.profileMusicTitle ? (
+                <div className="mt-5">
+                  <YoutubeAudioPlayer
+                    track={{
+                      title: profile.profileMusicTitle,
+                      artist: profile.profileMusicArtist,
+                      videoId: profile.profileMusicVideoId,
+                      url: profile.profileMusicUrl,
+                    }}
+                  />
+                </div>
+              ) : profile.isOwnProfile ? (
+                <button
+                  type="button"
+                  onClick={() => setEditOpen(true)}
+                  className="mt-5 w-full rounded-xl border border-dashed border-[var(--z-border-strong)] px-4 py-3 text-left text-[13px] text-[var(--z-muted)] hover:bg-[var(--z-hover)]"
+                >
+                  ♪ Add profile music — search, play, download in your browser
+                </button>
+              ) : null}
             </div>
           </div>
         </section>

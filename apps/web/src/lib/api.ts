@@ -351,6 +351,10 @@ export const api = {
     fullName?: string;
     bio?: string;
     avatarUrl?: string | null;
+    profileMusicTitle?: string | null;
+    profileMusicArtist?: string | null;
+    profileMusicVideoId?: string | null;
+    profileMusicUrl?: string | null;
   }) {
     return request<SafeUser>("/users/me", {
       method: "PATCH",
