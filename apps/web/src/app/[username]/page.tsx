@@ -1,10 +1,11 @@
 import { Suspense } from "react";
+import { ProfileSkeleton } from "@/components/ui/skeleton";
 import { UsernameView } from "./username-view";
 
 function ProfileFallback() {
   return (
-    <div className="flex min-h-dvh items-center justify-center text-[var(--z-muted)]">
-      Loading…
+    <div className="min-h-dvh">
+      <ProfileSkeleton />
     </div>
   );
 }

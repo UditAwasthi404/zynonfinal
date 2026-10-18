@@ -10,6 +10,7 @@ import type { PostItem, PublicProfile } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { onPostUploaded } from "@/providers/upload-queue-provider";
 import { Button } from "@/components/ui/button";
+import { ProfileSkeleton } from "@/components/ui/skeleton";
 import { AppShell } from "@/components/layout/app-shell";
 import { MusicPreviewPlayer } from "@/components/music/music-preview-player";
 import { musicSourceUrl } from "@/components/create/music-search-picker";
@@ -164,16 +165,16 @@ export function ProfileView({ username }: { username: string }) {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center text-[var(--z-muted)]">
-        Loading profile…
+      <div className="min-h-dvh">
+        <ProfileSkeleton />
       </div>
     );
   }
 
   if (loading && !profile) {
     return (
-      <div className="flex min-h-dvh items-center justify-center text-[var(--z-muted)]">
-        Loading profile…
+      <div className="min-h-dvh">
+        <ProfileSkeleton />
       </div>
     );
   }

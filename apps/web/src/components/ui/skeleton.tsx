@@ -105,3 +105,50 @@ export function FeedLoadingBlock() {
     </div>
   );
 }
+
+/** Profile header + grid placeholder (route fallback and first load). */
+export function ProfileSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-[935px] px-4 pt-6" aria-busy="true" aria-label="Loading profile">
+      <div className="flex items-center gap-6 md:gap-12 md:px-8">
+        <Skeleton className="h-20 w-20 shrink-0 !rounded-full md:h-36 md:w-36" />
+        <div className="flex-1 space-y-3">
+          <Skeleton className="h-5 w-40" />
+          <div className="flex gap-6">
+            <Skeleton className="h-3.5 w-14" />
+            <Skeleton className="h-3.5 w-16" />
+            <Skeleton className="h-3.5 w-16" />
+          </div>
+          <Skeleton className="h-3 w-56 max-w-full" />
+        </div>
+      </div>
+      <div className="mt-6 flex gap-2">
+        <Skeleton className="h-9 flex-1 !rounded-[10px]" />
+        <Skeleton className="h-9 flex-1 !rounded-[10px]" />
+      </div>
+      <div className="mt-6 grid grid-cols-3 gap-1">
+        {Array.from({ length: 9 }, (_, i) => (
+          <Skeleton key={i} className="aspect-square w-full !rounded-none" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Activity row: avatar, two text lines, trailing thumbnail. */
+export function NotificationRowSkeleton({ count = 8 }: { count?: number }) {
+  return (
+    <div className="space-y-1" aria-busy="true" aria-label="Loading activity">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 px-3 py-2.5">
+          <Skeleton className="h-11 w-11 shrink-0 !rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-3 w-3/4" />
+            <Skeleton className="h-2.5 w-1/3" />
+          </div>
+          <Skeleton className="h-11 w-11 shrink-0 !rounded-[6px]" />
+        </div>
+      ))}
+    </div>
+  );
+}
