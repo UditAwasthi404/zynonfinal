@@ -454,33 +454,106 @@ export function NewStoryModal({
 
         {step === 2 ? (
           <div className="space-y-4">
-            <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4">
-              <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+            <fieldset className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4">
+              <legend className="px-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
                 Audience
-              </p>
-              <label className="mt-3 flex items-center gap-2.5 text-[14px]">
-                <input
-                  type="checkbox"
-                  checked={closeFriendsOnly}
-                  onChange={(e) => setCloseFriendsOnly(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--z-accent)]"
-                />
-                Close Friends only
-              </label>
-              {closeFriendsOnly && lists.length > 0 ? (
-                <select
-                  value={listId}
-                  onChange={(e) => setListId(e.target.value)}
-                  className="mt-3 h-10 w-full rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-[13px]"
-                >
-                  {lists.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name} ({l.membersCount})
-                    </option>
-                  ))}
-                </select>
+              </legend>
+              <div className="mt-1 space-y-2">
+                {[
+                  { cf: false, label: "Your story", hint: "Followers who can view" },
+                  { cf: true, label: "Close Friends", hint: "Only people on a list" },
+                ].map((opt) => {
+                  const on = closeFriendsOnly === opt.cf;
+                  return (
+                    <label
+                      key={String(opt.cf)}
+                      className={[
+                        "z-press flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition",
+                        on
+                          ? "border-[var(--z-text)]"
+                          : "border-[var(--z-border)] hover:border-[var(--z-muted)]",
+                      ].join(" ")}
+                    >
+                      <input
+                        type="radio"
+                        name="story-audience"
+                        checked={on}
+                        onChange={() => setCloseFriendsOnly(opt.cf)}
+                        className="sr-only"
+                      />
+                      <span
+                        aria-hidden
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[14px]"
+                        style={
+                          opt.cf
+                            ? { background: "#0b7a2e", color: "#fff" }
+                            : { background: "var(--z-surface-2, var(--z-border))" }
+                        }
+                      >
+                        {opt.cf ? "★" : "◎"}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] font-semibold">{opt.label}</span>
+                        <span className="block text-[12px] text-[var(--z-muted)]">{opt.hint}</span>
+                      </span>
+                      <span
+                        aria-hidden
+                        className={[
+                          "h-5 w-5 shrink-0 rounded-full border-2 transition",
+                          on
+                            ? "border-[var(--z-text)] bg-[var(--z-text)] shadow-[inset_0_0_0_3px_var(--z-bg)]"
+                            : "border-[var(--z-border)]",
+                        ].join(" ")}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+              {closeFriendsOnly ? (
+                <div className="z-fade-in mt-3 space-y-2">
+                  {lists.length > 1 ? (
+                    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Close Friends list">
+                      {lists.map((l) => (
+                        <button
+                          key={l.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={listId === l.id}
+                          onClick={() => setListId(l.id)}
+                          className={[
+                            "rounded-full px-3 py-1.5 text-xs font-semibold transition",
+                            listId === l.id
+                              ? "bg-[var(--z-text)] text-[var(--z-bg)]"
+                              : "border border-[var(--z-border)] text-[var(--z-muted)]",
+                          ].join(" ")}
+                        >
+                          {l.name} <span className="tabular-nums opacity-70">{l.membersCount}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {(() => {
+                    const sel = lists.find((l) => l.id === listId);
+                    const count = sel?.membersCount ?? 0;
+                    return (
+                      <p className="text-[12px] text-[var(--z-muted)]">
+                        {count === 0
+                          ? "This list is empty, so nobody else will see this story. "
+                          : `${count} ${count === 1 ? "person" : "people"} will see this. `}
+                        <a
+                          href="/settings/close-friends"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-[var(--z-text)] underline-offset-2 hover:underline"
+                        >
+                          Edit list
+                        </a>
+                      </p>
+                    );
+                  })()}
+                </div>
               ) : null}
-            </div>
+            </fieldset>
 
             <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4 text-[13px] text-[var(--z-muted)]">
               <p className="font-semibold text-[var(--z-text)]">Ready to share</p>
