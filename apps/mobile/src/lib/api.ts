@@ -959,6 +959,13 @@ export const api = {
     );
   },
 
+  /** Posts this user is tagged in (profile Tagged tab). */
+  getTaggedPosts(username: string) {
+    return request<PostItem[]>(
+      `/profiles/${encodeURIComponent(username)}/tagged`,
+    );
+  },
+
   searchProfiles(q: string) {
     return request<ProfileListUser[]>(
       `/profiles/search?${new URLSearchParams({ q })}`,
