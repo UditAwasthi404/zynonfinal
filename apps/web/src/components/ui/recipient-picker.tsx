@@ -75,6 +75,7 @@ export function RecipientPicker({
   onClose,
   onConfirm,
   allowNote = false,
+  extraActions,
 }: {
   open: boolean;
   title: string;
@@ -86,6 +87,8 @@ export function RecipientPicker({
     note: string;
   }) => Promise<void>;
   allowNote?: boolean;
+  /** Shown in the footer while nobody is selected (e.g. Copy link). */
+  extraActions?: React.ReactNode;
 }) {
   const [baseRows, setBaseRows] = useState<RecipientRow[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -306,6 +309,9 @@ export function RecipientPicker({
           ) : null}
           {error ? (
             <p className="text-sm text-[var(--z-danger)]">{error}</p>
+          ) : null}
+          {extraActions && selected.size === 0 ? (
+            <div className="flex gap-2">{extraActions}</div>
           ) : null}
           <Button
             className="w-full"
