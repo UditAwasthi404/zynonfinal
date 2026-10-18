@@ -87,6 +87,12 @@ export class CreatePostDto {
   @IsBoolean()
   alsoOnFeed?: boolean;
 
+  /** Only followers (and the author) can see this post. */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  followersOnly?: boolean;
+
   @IsOptional()
   @IsString()
   @MaxLength(200)

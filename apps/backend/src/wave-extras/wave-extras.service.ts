@@ -146,6 +146,7 @@ export class WaveExtrasService {
         location: { not: null },
         archivedAt: null,
         scheduledAt: null,
+        followersOnly: false,
         user: {
           status: 'ACTIVE',
           isPrivate: false,

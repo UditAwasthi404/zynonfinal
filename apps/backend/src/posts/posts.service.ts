@@ -73,6 +73,7 @@ type PostRow = {
   isTrialReel?: boolean;
   captionsUrl?: string | null;
   templateId?: string | null;
+  followersOnly?: boolean;
   user: Author;
 };
 
@@ -157,6 +158,7 @@ export class PostsService {
         alsoOnFeed: isReel ? alsoOnFeed : true,
         audioTitle: dto.audioTitle?.trim() || null,
         audioUrl: dto.audioUrl?.trim() || null,
+        followersOnly: Boolean(dto.followersOnly),
         aspectRatio:
           typeof dto.aspectRatio === 'number' && Number.isFinite(dto.aspectRatio)
             ? Math.round(Math.min(10, Math.max(0.1, dto.aspectRatio)) * 10000) /
@@ -393,24 +395,29 @@ export class PostsService {
               { userId: { notIn: followingIds } },
             ],
           },
+          this.audienceWhere(viewerId, followingIds),
+          // Cursor lives in AND so it can't overwrite the reel OR above.
+          ...(cursorPost
+            ? [
+                {
+                  OR: [
+                    { createdAt: { lt: cursorPost.createdAt } },
+                    {
+                      createdAt: cursorPost.createdAt,
+                      id: { lt: cursorPost.id },
+                    },
+                  ],
+                },
+              ]
+            : []),
         ],
         user: { status: UserStatus.ACTIVE },
-        ...(cursorPost
-          ? {
-              OR: [
-                { createdAt: { lt: cursorPost.createdAt } },
-                {
-                  createdAt: cursorPost.createdAt,
-                  id: { lt: cursorPost.id },
-                },
-              ],
-            }
-          : {}),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: fetchTake,
       select: {
         id: true,
+        followersOnly: true,
         imageUrl: true,
         mediaType: true,
         aspectRatio: true,
@@ -562,6 +569,7 @@ export class PostsService {
     const rows = await this.prisma.post.findMany({
       where: {
         archivedAt: null,
+        followersOnly: false,
         userId: { notIn: [...excluded] },
         user: {
           status: UserStatus.ACTIVE,
@@ -718,7 +726,22 @@ export class PostsService {
           { id: { in: [...followingIds, viewerId] } },
         ],
       },
+      AND: [this.audienceWhere(viewerId, followingIds)],
     } satisfies Prisma.PostWhereInput;
+  }
+
+  /** Followers-only posts: visible to the author and their followers only. */
+  private audienceWhere(
+    viewerId: string,
+    followingIds: string[],
+  ): Prisma.PostWhereInput {
+    return {
+      OR: [
+        { followersOnly: false },
+        { userId: viewerId },
+        { userId: { in: followingIds } },
+      ],
+    };
   }
 
   /** Shared profile gate: exists, active, not blocked, private ⇒ followed. */
@@ -756,16 +779,28 @@ export class PostsService {
   async listByUsername(username: string, viewerId: string) {
     const user = await this.assertProfileViewable(username, viewerId);
     const isOwn = viewerId === user.id;
+    const follows =
+      !isOwn &&
+      Boolean(
+        await this.prisma.follow.findUnique({
+          where: {
+            followerId_followingId: { followerId: viewerId, followingId: user.id },
+          },
+          select: { followerId: true },
+        }),
+      );
 
     const rows = await this.prisma.post.findMany({
       where: {
         userId: user.id,
         archivedAt: null,
         ...(isOwn ? {} : { scheduledAt: null }),
+        ...(isOwn || follows ? {} : { followersOnly: false }),
       },
       orderBy: [{ pinnedAt: 'desc' }, { createdAt: 'desc' }],
       select: {
         id: true,
+        followersOnly: true,
         imageUrl: true,
         mediaType: true,
         aspectRatio: true,
@@ -936,6 +971,7 @@ export class PostsService {
         isTrialReel: true,
         captionsUrl: true,
         templateId: true,
+        followersOnly: true,
       },
     });
     const [enriched] = await this.enrichPosts(viewerId, [
@@ -1120,6 +1156,7 @@ export class PostsService {
         hashtagId: tag.id,
         post: {
           archivedAt: null,
+          followersOnly: false,
           user: { status: UserStatus.ACTIVE, isPrivate: false },
           ...(cursorPost
             ? {
@@ -1186,6 +1223,7 @@ export class PostsService {
     const rows = await this.prisma.post.findMany({
       where: {
         archivedAt: null,
+        followersOnly: false,
         location: { equals: name, mode: 'insensitive' },
         user: { status: UserStatus.ACTIVE },
         ...(cursorPost
@@ -1653,6 +1691,7 @@ export class PostsService {
         isTrialReel: Boolean(p.isTrialReel),
         captionsUrl: p.captionsUrl ?? null,
         templateId: p.templateId ?? null,
+        followersOnly: Boolean(p.followersOnly),
       };
     });
   }
@@ -1827,6 +1866,7 @@ export class PostsService {
         createdAt: true,
         userId: true,
         archivedAt: true,
+        followersOnly: true,
         user: {
           select: {
             ...authorSelect,
@@ -1854,7 +1894,10 @@ export class PostsService {
     });
     if (blocked) throw new NotFoundException('Post not found');
 
-    if (post.user.isPrivate && post.userId !== viewerId) {
+    if (
+      (post.user.isPrivate || post.followersOnly) &&
+      post.userId !== viewerId
+    ) {
       const follow = await this.prisma.follow.findUnique({
         where: {
           followerId_followingId: {
@@ -1864,6 +1907,10 @@ export class PostsService {
         },
       });
       if (!follow) {
+        if (!post.user.isPrivate) {
+          // Followers-only post on a public account: don't reveal it exists.
+          throw new NotFoundException('Post not found');
+        }
         throw new ForbiddenException('This account is private');
       }
     }

@@ -37,22 +37,26 @@ export class ReelsService {
     if (!user || user.status !== UserStatus.ACTIVE) {
       throw new NotFoundException('User not found');
     }
-    if (user.isPrivate && user.id !== viewerId) {
-      const follow = await this.prisma.follow.findUnique({
-        where: {
-          followerId_followingId: {
-            followerId: viewerId,
-            followingId: user.id,
-          },
-        },
-      });
-      if (!follow) throw new ForbiddenException('This account is private');
+    const follow =
+      user.id === viewerId
+        ? null
+        : await this.prisma.follow.findUnique({
+            where: {
+              followerId_followingId: {
+                followerId: viewerId,
+                followingId: user.id,
+              },
+            },
+          });
+    if (user.isPrivate && user.id !== viewerId && !follow) {
+      throw new ForbiddenException('This account is private');
     }
     const rows = await this.prisma.post.findMany({
       where: {
         userId: user.id,
         archivedAt: null,
         scheduledAt: null,
+        ...(user.id === viewerId || follow ? {} : { followersOnly: false }),
         OR: [{ isReel: true }, { mediaType: MediaKind.VIDEO }],
       },
       orderBy: [{ createdAt: 'desc' }],
@@ -210,6 +214,8 @@ export class ReelsService {
         archivedAt: null,
         scheduledAt: null,
         userId: authorFilter,
+        // "following" only contains followed authors; For You is strangers.
+        ...(opts.mode === 'following' ? {} : { followersOnly: false }),
         user: {
           status: UserStatus.ACTIVE,
           ...(opts.mode === 'foryou' ? { isPrivate: false } : {}),

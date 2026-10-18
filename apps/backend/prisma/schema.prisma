@@ -417,6 +417,9 @@ model Post {
   altText    String?
   /// Free-text location label (Z1)
   location   String?
+  /// Followers-only visibility: hidden from non-followers everywhere (feed,
+  /// explore, profile grid, search, tags, reels, direct fetch).
+  followersOnly Boolean  @default(false)
   /// When set, post is archived (hidden from profile grid / feed for others)
   archivedAt DateTime?
   /// Short-video / Reels surface (Z5)
