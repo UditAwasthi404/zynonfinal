@@ -17,6 +17,7 @@ import { api } from "@/lib/api";
 import { haptics } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
 import { CommentsSheet } from "@/components/comments-sheet";
+import { HeartBurst } from "@/components/heart-burst";
 import { mediaUrl } from "@/lib/config";
 import { getExpoAv } from "@/lib/safe-native";
 import type { PostItem } from "@/lib/types";
@@ -173,24 +174,76 @@ function ReelSlide({
       p.play();
     },
   );
-  useAttachedSong(post.audioUrl ? mediaUrl(post.audioUrl) : null, active);
+  const [paused, setPaused] = useState(false);
+  const [burst, setBurst] = useState(0);
+  const lastTap = useRef(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useAttachedSong(
+    post.audioUrl ? mediaUrl(post.audioUrl) : null,
+    active && !paused,
+  );
+
+  // Leaving the slide always resumes for next time.
+  useEffect(() => {
+    if (!active) setPaused(false);
+  }, [active]);
+
+  useEffect(() => {
+    if (!isVideo) return;
+    if (active && !paused) player.play();
+    else player.pause();
+  }, [player, isVideo, active, paused]);
+
+  useEffect(
+    () => () => {
+      if (tapTimer.current) clearTimeout(tapTimer.current);
+    },
+    [],
+  );
+
+  function onMediaPress() {
+    const now = Date.now();
+    if (now - lastTap.current < 260) {
+      // Double tap → like + heart (never unlikes, like Instagram).
+      lastTap.current = 0;
+      if (tapTimer.current) clearTimeout(tapTimer.current);
+      setBurst(now);
+      if (post.likedByViewer) haptics.tap();
+      else void toggleLike(true);
+      return;
+    }
+    lastTap.current = now;
+    tapTimer.current = setTimeout(() => setPaused((p) => !p), 260);
+  }
 
   return (
     <View style={styles.slide}>
-      {isVideo ? (
-        <VideoView
-          player={player}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          nativeControls={false}
-        />
-      ) : (
-        <Image
-          source={mediaUrl(post.imageUrl)}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-        />
-      )}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onMediaPress}
+        accessibilityLabel={paused ? "Play" : "Pause"}
+      >
+        {isVideo ? (
+          <VideoView
+            player={player}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            nativeControls={false}
+          />
+        ) : (
+          <Image
+            source={mediaUrl(post.imageUrl)}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+          />
+        )}
+        {paused ? (
+          <View style={styles.pauseBadge} pointerEvents="none">
+            <Ionicons name="play" size={44} color="#fff" />
+          </View>
+        ) : null}
+        <HeartBurst trigger={burst} size={110} />
+      </Pressable>
       <View style={styles.meta}>
         {post.author ? (
           <Pressable
@@ -459,6 +512,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#000",
     justifyContent: "flex-end",
+  },
+  pauseBadge: {
+    position: "absolute",
+    alignSelf: "center",
+    top: "45%",
+    backgroundColor: "rgba(0,0,0,0.35)",
+    borderRadius: 999,
+    padding: 16,
   },
   rail: {
     position: "absolute",
