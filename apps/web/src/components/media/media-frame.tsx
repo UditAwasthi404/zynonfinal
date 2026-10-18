@@ -80,10 +80,13 @@ function FeedVideo({
     {poster}
     <Suspense fallback={null}>
     {/* Positioned so the player stacks above the poster. */}
-    <div className="absolute inset-0">
+    <div className={posterSrc ? "z-feed-vjs absolute inset-0" : "absolute inset-0"}>
     <IkVideo
       ref={ref}
       {...props}
+      // Our <img> above is the poster (and the LCP); the player stays
+      // transparent until frames render instead of repainting a second one.
+      poster={posterSrc ? null : props.poster}
       autoPlay={active === undefined ? props.autoPlay : false}
       // Don't download every feed video up front; play() fetches on demand.
       // (Kept constant — changing it would re-init the Video.js player.)
