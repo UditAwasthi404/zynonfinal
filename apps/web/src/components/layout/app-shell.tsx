@@ -1,5 +1,6 @@
 "use client";
 
+import { NavProgress } from "./nav-progress";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -483,9 +484,10 @@ export function AppShell({
             </div>
           </header>
         ) : null}
-        <div id="z-content" tabIndex={-1} className="outline-none">
+        <div id="z-content" tabIndex={-1} className="z-route-in outline-none">
           {children}
         </div>
+        <NavProgress />
       </div>
 
       <nav className="z-mobile-nav" aria-label="Primary">
