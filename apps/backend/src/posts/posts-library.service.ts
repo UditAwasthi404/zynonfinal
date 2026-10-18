@@ -96,17 +96,42 @@ export class PostsLibraryService {
       orderBy: { createdAt: 'desc' },
       include: { _count: { select: { posts: true } } },
     });
-    const uncategorized = await this.prisma.savedPost.count({
-      where: { userId, collectionId: null },
-    });
+    const [uncategorized, total] = await Promise.all([
+      this.prisma.savedPost.count({ where: { userId, collectionId: null } }),
+      this.prisma.savedPost.count({ where: { userId, post: { archivedAt: null } } }),
+    ]);
+    // Up to 4 recent covers per collection (and for All) for mosaic cards.
+    const coversFor = async (collectionId?: string) => {
+      const saved = await this.prisma.savedPost.findMany({
+        where: {
+          userId,
+          post: { archivedAt: null },
+          ...(collectionId ? { collectionId } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 4,
+        select: { post: { select: { imageUrl: true, mediaType: true } } },
+      });
+      return saved.map((r) => ({
+        url: r.post.imageUrl,
+        mediaType: r.post.mediaType,
+      }));
+    };
+    const [allCovers, ...collectionCovers] = await Promise.all([
+      coversFor(),
+      ...rows.map((r) => coversFor(r.id)),
+    ]);
     return {
-      collections: rows.map((r) => ({
+      collections: rows.map((r, i) => ({
         id: r.id,
         name: r.name,
         postsCount: r._count.posts,
         createdAt: r.createdAt,
+        covers: collectionCovers[i] ?? [],
       })),
       uncategorizedCount: uncategorized,
+      totalCount: total,
+      allCovers,
     };
   }
 
