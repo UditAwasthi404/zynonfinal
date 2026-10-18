@@ -8,9 +8,12 @@ import { useUploadQueue } from "@/providers/upload-queue-provider";
 import { CaptionComposer } from "@/components/create/caption-composer";
 import { CreateWizardShell } from "@/components/create/create-wizard-shell";
 import {
+  ASPECTS,
   MediaEditStage,
   type MediaTag,
 } from "@/components/create/media-edit-stage";
+import { PostPreviewCard } from "@/components/create/post-preview-card";
+import { useAuth } from "@/providers/auth-provider";
 import { MediaDropzone } from "@/components/create/media-dropzone";
 import {
   MusicSearchPicker,
@@ -33,7 +36,8 @@ const MAX_VIDEO = 50 * 1024 * 1024;
 const STEPS = [
   { id: "media", label: "Media" },
   { id: "edit", label: "Edit & tag" },
-  { id: "share", label: "Caption" },
+  { id: "details", label: "Details" },
+  { id: "preview", label: "Preview" },
 ];
 
 const STICKER_PRESETS = ["✨", "🔥", "💛", "🎬", "🎨", "📌"];
@@ -53,6 +57,7 @@ export function NewPostModal({
   onQueued?: () => void;
   defaultAsReel?: boolean;
 }) {
+  const { user } = useAuth();
   const transferredBlobs = useRef(new Set<string>());
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState<"upload" | "url">("upload");
@@ -301,6 +306,8 @@ export function NewPostModal({
     return true;
   }
 
+  const chosenRatio = ASPECTS.find((a) => a.id === aspect)?.ratio;
+
   function share() {
     setError(null);
     try {
@@ -334,6 +341,7 @@ export function NewPostModal({
           alsoOnFeed: asReel ? alsoOnFeed : true,
           audioTitle: music,
           audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
+          aspectRatio: chosenRatio,
         });
         setFiles([]);
         setPreviewUrl(null);
@@ -351,6 +359,7 @@ export function NewPostModal({
           alsoOnFeed: asReel ? alsoOnFeed : true,
           audioTitle: music,
           audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
+          aspectRatio: chosenRatio,
         });
       }
       onQueued?.();
@@ -367,6 +376,9 @@ export function NewPostModal({
     isVideoMedia(undefined, preview);
   const canShare =
     mode === "upload" ? files.length > 0 : Boolean(imageUrl.trim());
+  const taggedAll = [
+    ...new Set([...photoTags.map((t) => t.username), ...collabChips]),
+  ];
 
   return (
     <>
@@ -425,8 +437,7 @@ export function NewPostModal({
                   className="min-h-[320px]"
                 >
                   <span
-                    className="flex h-16 w-16 items-center justify-center rounded-2xl text-white shadow-lg"
-                    style={{ background: "var(--z-create-grad)" }}
+                    className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--z-accent)] text-[var(--z-ink-fg)]"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -766,8 +777,9 @@ export function NewPostModal({
                   </div>
                 </Field>
 
-                <Field label="Alt text" hint="Describe the visual">
+                <Field label="Alt text" hint="Describe the visual for screen readers">
                   <Input
+                    id="post-alt-text"
                     value={altText}
                     onChange={(e) => setAltText(e.target.value)}
                     maxLength={1000}
@@ -800,14 +812,10 @@ export function NewPostModal({
                         className={[
                           "rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
                           audience === id
-                            ? "text-white"
+                            ? "bg-[var(--z-accent)] text-[var(--z-ink-fg)]"
                             : "bg-[var(--z-surface-soft)] text-[var(--z-muted)]",
                         ].join(" ")}
-                        style={
-                          audience === id
-                            ? { background: "var(--z-create-grad)" }
-                            : undefined
-                        }
+                        aria-pressed={audience === id}
                       >
                         {label}
                       </button>
@@ -849,6 +857,27 @@ export function NewPostModal({
                 )}
               </div>
             </div>
+          ) : null}
+
+          {step === 3 && preview ? (
+            <PostPreviewCard
+              username={user?.username ?? "you"}
+              avatarUrl={user?.avatarUrl ?? null}
+              previewUrl={preview}
+              isVideo={Boolean(previewIsVideo)}
+              ratio={chosenRatio}
+              caption={`${caption.trim()}${stickerChips.length ? `\n${stickerChips.join(" ")}` : ""}`}
+              location={location}
+              musicLabel={musicTrack ? trackLabel(musicTrack) : null}
+              tagged={taggedAll}
+              altText={altText}
+              isReel={asReel}
+              slideCount={mode === "upload" ? files.length : 1}
+              onEditAlt={() => {
+                setStep(2);
+                window.setTimeout(() => document.getElementById("post-alt-text")?.focus(), 60);
+              }}
+            />
           ) : null}
 
           {fieldError ? (

@@ -31,6 +31,8 @@ export type UploadJob = {
   alsoOnFeed?: boolean;
   audioTitle?: string;
   audioUrl?: string;
+  /** Crop chosen in the composer (width / height); overrides measuring. */
+  aspectRatio?: number;
   taggedUsernames?: string[];
   mode: "file" | "url";
   file?: File;
@@ -57,6 +59,7 @@ type UploadQueueContextValue = {
     alsoOnFeed?: boolean;
     audioTitle?: string;
     audioUrl?: string;
+    aspectRatio?: number;
     taggedUsernames?: string[];
     previewUrl: string;
   }) => string;
@@ -137,6 +140,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
           // First media's ratio → fixed-ratio feed frame (IG technique).
           const firstFile = next.files?.[0] ?? next.file;
           const aspectRatio =
+            next.aspectRatio ??
             (firstFile
               ? await measureFileAspect(firstFile)
               : await measureUrlAspect(
@@ -212,6 +216,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       alsoOnFeed?: boolean;
       audioTitle?: string;
       audioUrl?: string;
+      aspectRatio?: number;
       taggedUsernames?: string[];
       previewUrl: string;
     }) => {
@@ -238,6 +243,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         alsoOnFeed: input.alsoOnFeed,
         audioTitle: input.audioTitle?.trim() || undefined,
         audioUrl: input.audioUrl?.trim() || undefined,
+        aspectRatio: input.aspectRatio,
         taggedUsernames: input.taggedUsernames,
         mode: files?.length || input.file ? "file" : "url",
         file: primary,

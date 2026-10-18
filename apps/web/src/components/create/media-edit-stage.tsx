@@ -17,9 +17,9 @@ export type MediaTag = {
   y: number;
 };
 
-type Aspect = "original" | "1:1" | "4:5" | "16:9";
+export type Aspect = "original" | "1:1" | "4:5" | "16:9";
 
-const ASPECTS: { id: Aspect; label: string; ratio?: number }[] = [
+export const ASPECTS: { id: Aspect; label: string; ratio?: number }[] = [
   { id: "original", label: "Original" },
   { id: "1:1", label: "1:1", ratio: 1 },
   { id: "4:5", label: "4:5", ratio: 4 / 5 },
