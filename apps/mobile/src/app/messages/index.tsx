@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -25,6 +24,7 @@ import type { ChatMessage, InboxThread } from "@/lib/types";
 import { colors, radius, space } from "@/lib/theme";
 import { Avatar, Button, Empty, Field } from "@/components/ui";
 import { RowSkeleton } from "@/components/skeleton";
+import { toast } from "@/lib/toast";
 
 type Tab = "inbox" | "requests";
 
@@ -176,7 +176,7 @@ export default function MessagesInboxScreen() {
       .map((u) => u.replace(/^@/, "").trim())
       .filter(Boolean);
     if (!title || !usernames.length) {
-      Alert.alert("Missing info", "Add a title and at least one username.");
+      toast.error("Add a group name and at least one username.");
       return;
     }
     setGroupBusy(true);
@@ -188,7 +188,7 @@ export default function MessagesInboxScreen() {
       void loadInbox();
       router.push(`/messages/${thread.id}`);
     } catch {
-      Alert.alert("Couldn’t create group", "Check usernames and try again.");
+      toast.error("Couldn’t create the group. Check usernames and try again.");
     } finally {
       setGroupBusy(false);
     }
