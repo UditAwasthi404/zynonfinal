@@ -563,6 +563,45 @@ export default function ReelsPage() {
                       >
                         <BookmarkIcon filled={Boolean(post.savedByViewer)} />
                       </RailButton>
+                      <button
+                        type="button"
+                        aria-label={
+                          post.audioTitle
+                            ? `Audio: ${post.audioTitle}. ${muted ? "Unmute" : "Mute"}`
+                            : muted
+                              ? "Unmute"
+                              : "Mute"
+                        }
+                        title={post.audioTitle ?? "Original audio"}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMuted((m) => !m);
+                          setShowUnmuteHint(false);
+                        }}
+                        className="mt-1 h-9 w-9 overflow-hidden rounded-[10px] border-2 border-white bg-neutral-800 shadow"
+                      >
+                        <span
+                          className={[
+                            "block h-full w-full",
+                            activeId === post.id && !paused && !muted ? "z-disc-spin" : "",
+                          ].join(" ")}
+                        >
+                          {post.author?.avatarUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={cld(post.author.avatarUrl, { w: 72 })}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          ) : (
+                            <span className="flex h-full w-full items-center justify-center text-sm text-white">
+                              ♪
+                            </span>
+                          )}
+                        </span>
+                      </button>
                     </div>
 
                     {/* Caption block */}

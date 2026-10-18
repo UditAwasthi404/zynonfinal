@@ -914,3 +914,14 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .z-music-bounce { animation: none; }
 }
+
+/* Reels audio disc: slow spin while the active reel plays with sound. */
+@keyframes z-disc-spin {
+  to { transform: rotate(360deg); }
+}
+.z-disc-spin {
+  animation: z-disc-spin 4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .z-disc-spin { animation: none; }
+}
