@@ -54,6 +54,11 @@ export class ReelsController {
     return this.reels.clearHistory(user.id);
   }
 
+  @Get('audio')
+  audio(@CurrentUser() user: AuthUser, @Query('title') title?: string) {
+    return this.reels.audioPage(user.id, title ?? '');
+  }
+
   @Get('user/:username')
   byUser(
     @CurrentUser() user: AuthUser,

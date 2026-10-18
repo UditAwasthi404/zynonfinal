@@ -134,9 +134,15 @@ export class PostsService {
     if (dto.remixOfId) {
       const src = await this.prisma.post.findUnique({
         where: { id: dto.remixOfId },
-        select: { id: true },
+        select: { id: true, userId: true, user: { select: { settings: { select: { allowRemixes: true } } } } },
       });
       if (!src) throw new BadRequestException('remixOfId not found');
+      if (src.userId !== userId) {
+        await this.requireVisiblePost(userId, src.id);
+        if (src.user.settings?.allowRemixes === false) {
+          throw new ForbiddenException('This creator has turned off remixes');
+        }
+      }
       remixOfId = src.id;
     }
     const scheduledAt = dto.scheduledAt ? new Date(dto.scheduledAt) : null;

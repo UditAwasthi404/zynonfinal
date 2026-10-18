@@ -118,6 +118,82 @@ export class ReelsService {
     });
   }
 
+  /**
+   * "Use this audio" page: every reel the viewer may see that uses the same
+   * sound (matched case-insensitively on the stored `Title · Artist`).
+   */
+  async audioPage(viewerId: string, rawTitle: string) {
+    const title = rawTitle?.trim().slice(0, 200);
+    if (!title) throw new BadRequestException('Missing audio');
+    const [following, blocked] = await Promise.all([
+      this.prisma.follow.findMany({ where: { followerId: viewerId }, select: { followingId: true } }),
+      this.prisma.block.findMany({
+        where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
+        select: { blockerId: true, blockedId: true },
+      }),
+    ]);
+    const followingIds = following.map((f) => f.followingId);
+    const blockedIds = blocked.map((b) => (b.blockerId === viewerId ? b.blockedId : b.blockerId));
+    const where = {
+      audioTitle: { equals: title, mode: 'insensitive' as const },
+      archivedAt: null,
+      scheduledAt: null,
+      OR: [{ isReel: true }, { mediaType: MediaKind.VIDEO }],
+      userId: { notIn: blockedIds },
+      user: { status: UserStatus.ACTIVE },
+      AND: [
+        {
+          OR: [
+            { userId: viewerId },
+            { userId: { in: followingIds } },
+            { followersOnly: false, user: { isPrivate: false } },
+          ],
+        },
+      ],
+    };
+    const [total, rows, original] = await Promise.all([
+      this.prisma.post.count({ where }),
+      this.prisma.post.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 60,
+        select: {
+          id: true,
+          imageUrl: true,
+          mediaType: true,
+          aspectRatio: true,
+          caption: true,
+          createdAt: true,
+          userId: true,
+          archivedAt: true,
+          isReel: true,
+          audioTitle: true,
+          audioUrl: true,
+          remixOfId: true,
+          user: { select: authorSelect },
+        },
+      }),
+      this.prisma.post.findFirst({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, audioTitle: true, audioUrl: true, user: { select: authorSelect } },
+      }),
+    ]);
+    const items = await this.posts.enrichPostsPublic(viewerId, rows);
+    const display = original?.audioTitle ?? rows[0]?.audioTitle ?? title;
+    const [songTitle, ...artistParts] = display.split(' · ');
+    return {
+      audioTitle: display,
+      title: songTitle,
+      artist: artistParts.join(' · ') || null,
+      audioUrl: original?.audioUrl ?? rows.find((r) => r.audioUrl)?.audioUrl ?? null,
+      reelsCount: total,
+      originalPostId: original?.id ?? null,
+      originalAuthor: original?.user ?? null,
+      items,
+    };
+  }
+
   async recordWatch(userId: string, postId: string, durationMs?: number) {
     const post = await this.prisma.post.findUnique({ where: { id: postId } });
     if (!post) throw new NotFoundException('Reel not found');
