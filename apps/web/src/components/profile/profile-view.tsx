@@ -354,6 +354,21 @@ export function ProfileView({ username }: { username: string }) {
                           </Button>
                         </Link>
                       ) : null}
+                      {!profile.isBlockedByViewer ? (
+                        <Link
+                          href={`/${encodeURIComponent(profile.username)}/friendship`}
+                          aria-label={t("Friendship")}
+                          title={t("Friendship")}
+                        >
+                          <Button
+                            variant="secondary"
+                            className="h-9 px-3 text-sm"
+                            data-testid="friendship-btn"
+                          >
+                            🤝
+                          </Button>
+                        </Link>
+                      ) : null}
                     </>
                   )}
                 </div>

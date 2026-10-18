@@ -1052,6 +1052,10 @@ export const api = {
     return request<BlendFeed>(`/blends/${encodeURIComponent(id)}?kind=${kind}`);
   },
 
+  friendship(username: string) {
+    return request<Friendship>(`/friendship/${encodeURIComponent(username)}`);
+  },
+
   getDraft() {
     return request<PostDraft | null>("/posts/draft");
   },
@@ -2117,4 +2121,28 @@ export type BlendFeed = {
   match: number;
   sharedTags: string[];
   items: { post: PostItem; reason: BlendReason }[];
+};
+
+export type Friendship = {
+  user: BlendUser;
+  youFollow: boolean;
+  followsYou: boolean;
+  youFollowSince: string | null;
+  followsYouSince: string | null;
+  friendsSince: string | null;
+  counts: {
+    likesGiven: number;
+    likesReceived: number;
+    commentsGiven: number;
+    commentsReceived: number;
+    collabs: number;
+    tagged: number;
+    commonFollowing: number;
+  };
+  common: BlendUser[];
+  shared: PostItem[];
+  timeline: { kind: string; at: string; postId?: string; text?: string }[];
+  blend: { id: string; status: string; outgoing: boolean } | null;
+  conversationId: string | null;
+  streak: number;
 };
