@@ -27,6 +27,7 @@ import { colors, radius, space } from "@/lib/theme";
 import { Avatar, Button, Field } from "./ui";
 import { MediaFrame } from "./media-frame";
 import { MusicChip } from "./music-chip";
+import { HeartBurst } from "./heart-burst";
 import { CommentsSheet } from "./comments-sheet";
 import { PeopleSheet } from "./people-sheet";
 import { RichCaption } from "./rich-caption";
@@ -171,7 +172,7 @@ export function PostCard({
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [collections, setCollections] = useState<SaveCollection[]>([]);
   const [newCollectionName, setNewCollectionName] = useState("");
-  const [heartBurst, setHeartBurst] = useState(false);
+  const [heartBurst, setHeartBurst] = useState(0);
   const lastTap = useRef(0);
   const author = post.author;
 
@@ -501,19 +502,14 @@ export function PostCard({
             lastTap.current = 0;
             if (!post.likedByViewer) void toggleLike();
             else haptics.tap();
-            setHeartBurst(true);
-            setTimeout(() => setHeartBurst(false), 700);
+            setHeartBurst(now);
           } else {
             lastTap.current = now;
           }
         }}
       >
         <PostMedia post={post} active={active} />
-        {heartBurst ? (
-          <View style={styles.burst} pointerEvents="none">
-            <Ionicons name="heart" size={88} color="#fff" />
-          </View>
-        ) : null}
+        <HeartBurst trigger={heartBurst} />
       </Pressable>
 
       <View style={styles.actions}>
@@ -783,15 +779,6 @@ const styles = StyleSheet.create({
   },
   moreBtn: { padding: 4 },
   mediaWrap: { width: "100%", backgroundColor: colors.black },
-  burst: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   dots: {
     position: "absolute",
     bottom: 10,
