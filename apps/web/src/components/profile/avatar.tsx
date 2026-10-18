@@ -1,4 +1,4 @@
-import { mediaUrl } from "@/lib/media-url";
+import { cld } from "@/lib/media-url";
 
 type AvatarProps = {
   src: string | null | undefined;
@@ -6,6 +6,9 @@ type AvatarProps = {
   size?: "sm" | "md" | "lg" | "xl";
   className?: string;
 };
+
+/** Cloudinary width per size (2× the CSS box for retina). */
+const pixelWidth = { sm: 64, md: 96, lg: 300, xl: 300 } as const;
 
 const sizes = {
   sm: "h-8 w-8 text-xs",
@@ -16,7 +19,7 @@ const sizes = {
 
 export function Avatar({ src, name, size = "md", className = "" }: AvatarProps) {
   const initial = (name.trim()[0] || "?").toUpperCase();
-  const resolved = mediaUrl(src);
+  const resolved = cld(src, { w: pixelWidth[size] });
 
   if (resolved) {
     return (
@@ -24,6 +27,8 @@ export function Avatar({ src, name, size = "md", className = "" }: AvatarProps) 
       <img
         src={resolved}
         alt={name}
+        loading={size === "sm" || size === "md" ? "lazy" : "eager"}
+        decoding="async"
         className={[
           "shrink-0 rounded-full object-cover bg-[var(--z-surface-soft)]",
           sizes[size],
