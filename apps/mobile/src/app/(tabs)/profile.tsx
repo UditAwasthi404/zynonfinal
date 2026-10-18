@@ -18,7 +18,12 @@ import { colors, space } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar, Button, Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
-import { ProfileSkeleton } from "@/components/skeleton";
+import { GridSkeleton, ProfileSkeleton } from "@/components/skeleton";
+import {
+  ProfileTabBar,
+  profileTabEmpty,
+  useProfileTabs,
+} from "@/components/profile-tabs";
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
@@ -28,6 +33,7 @@ export default function ProfileScreen() {
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [highlights, setHighlights] = useState<StoryHighlight[]>([]);
   const [loading, setLoading] = useState(true);
+  const tabs = useProfileTabs(user?.username, posts);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -64,85 +70,96 @@ export default function ProfileScreen() {
         }}
       />
       <FlatList
-        data={posts}
+        data={tabs.data}
         keyExtractor={(item) => item.id}
         numColumns={3}
         ListHeaderComponent={
-          <View style={styles.header}>
-            <Avatar
-              uri={profile.avatarUrl}
-              name={profile.fullName || profile.username}
-              size={86}
+          <>
+            <View style={styles.header}>
+              <Avatar
+                uri={profile.avatarUrl}
+                name={profile.fullName || profile.username}
+                size={86}
+              />
+              <Text style={styles.name}>
+                {profile.fullName || profile.username}
+              </Text>
+              <Text style={styles.bio}>{profile.bio || "No bio yet."}</Text>
+              <View style={styles.stats}>
+                <Stat label="Posts" value={profile.postsCount} />
+                <Stat label="Followers" value={profile.followersCount} />
+                <Stat label="Following" value={profile.followingCount} />
+              </View>
+              {highlights.length ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.highlights}
+                >
+                  {highlights.map((h) => (
+                    <Pressable
+                      key={h.id}
+                      style={styles.highlightItem}
+                      onPress={() =>
+                        router.push(`/highlight/${h.id}` as unknown as Href)
+                      }
+                    >
+                      {h.coverUrl ? (
+                        <Image
+                          source={{ uri: mediaUrl(h.coverUrl) }}
+                          style={styles.highlightCover}
+                          contentFit="cover"
+                        />
+                      ) : (
+                        <View style={[styles.highlightCover, styles.highlightEmpty]}>
+                          <Ionicons name="sparkles" size={18} color={colors.muted} />
+                        </View>
+                      )}
+                      <Text style={styles.highlightLabel} numberOfLines={1}>
+                        {h.title}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              ) : null}
+              <View style={styles.actions}>
+                <Button
+                  label="Saved"
+                  variant="secondary"
+                  onPress={() => router.push("/saved" as unknown as Href)}
+                />
+                <Button
+                  label="Go live"
+                  variant="secondary"
+                  onPress={() => router.push("/live" as unknown as Href)}
+                />
+                <Button
+                  label="Messages"
+                  variant="secondary"
+                  onPress={() => router.push("/messages")}
+                />
+                <Button
+                  label="Log out"
+                  variant="ghost"
+                  onPress={() => {
+                    void logout().then(() => router.replace("/(auth)/login"));
+                  }}
+                />
+              </View>
+            </View>
+            <ProfileTabBar
+              tab={tabs.tab}
+              onChange={tabs.setTab}
+              showSaved
             />
-            <Text style={styles.name}>
-              {profile.fullName || profile.username}
-            </Text>
-            <Text style={styles.bio}>{profile.bio || "No bio yet."}</Text>
-            <View style={styles.stats}>
-              <Stat label="Posts" value={profile.postsCount} />
-              <Stat label="Followers" value={profile.followersCount} />
-              <Stat label="Following" value={profile.followingCount} />
-            </View>
-            {highlights.length ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.highlights}
-              >
-                {highlights.map((h) => (
-                  <Pressable
-                    key={h.id}
-                    style={styles.highlightItem}
-                    onPress={() =>
-                      router.push(`/highlight/${h.id}` as unknown as Href)
-                    }
-                  >
-                    {h.coverUrl ? (
-                      <Image
-                        source={{ uri: mediaUrl(h.coverUrl) }}
-                        style={styles.highlightCover}
-                        contentFit="cover"
-                      />
-                    ) : (
-                      <View style={[styles.highlightCover, styles.highlightEmpty]}>
-                        <Ionicons name="sparkles" size={18} color={colors.muted} />
-                      </View>
-                    )}
-                    <Text style={styles.highlightLabel} numberOfLines={1}>
-                      {h.title}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            ) : null}
-            <View style={styles.actions}>
-              <Button
-                label="Saved"
-                variant="secondary"
-                onPress={() => router.push("/saved" as unknown as Href)}
-              />
-              <Button
-                label="Go live"
-                variant="secondary"
-                onPress={() => router.push("/live" as unknown as Href)}
-              />
-              <Button
-                label="Messages"
-                variant="secondary"
-                onPress={() => router.push("/messages")}
-              />
-              <Button
-                label="Log out"
-                variant="ghost"
-                onPress={() => {
-                  void logout().then(() => router.replace("/(auth)/login"));
-                }}
-              />
-            </View>
-          </View>
+          </>
         }
         ListEmptyComponent={
-          <Empty title="No posts yet" subtitle="Share your first photo." />
+          tabs.loading ? (
+            <GridSkeleton count={9} />
+          ) : (
+            <Empty {...profileTabEmpty(tabs.tab, true)} />
+          )
         }
         renderItem={({ item }) => (
           <GridTile
