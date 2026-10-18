@@ -108,10 +108,13 @@ export class MessagesService {
     private readonly storage: ObjectStorageService,
   ) {}
 
-  /** Number of conversations with unread messages (each peer/group counts as 1). */
+  /**
+   * Number of conversations with unread messages (each peer/group counts as
+   * 1). Archived chats are hidden from the inbox, so they don't count either.
+   */
   async unreadConversationCount(userId: string) {
     const memberOf = await this.prisma.conversationMember.findMany({
-      where: { userId },
+      where: { userId, archivedAt: null },
       select: { conversationId: true },
     });
     const ids = memberOf.map((m) => m.conversationId);
