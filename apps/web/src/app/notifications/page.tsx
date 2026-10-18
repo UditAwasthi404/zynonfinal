@@ -10,6 +10,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyIcon } from "@/components/ui/empty-icon";
 import { NotificationRowSkeleton } from "@/components/ui/skeleton";
 import { InfiniteSentinel } from "@/components/ui/infinite-sentinel";
 import { LoadingScreen } from "@/components/ui/loading-screen";
@@ -148,10 +149,11 @@ export default function NotificationsPage() {
           <EmptyState
             title="You’re all caught up"
             description="Likes, comments, and follows show up here. Chats stay under Messages."
-            icon={
-              <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 1 1-6 0v-1m6 0H9" />
-              </svg>
+            icon={<EmptyIcon name="bell" />}
+            action={
+              <Button variant="secondary" onClick={() => router.push("/search")}>
+                Find people to follow
+              </Button>
             }
           />
         ) : (

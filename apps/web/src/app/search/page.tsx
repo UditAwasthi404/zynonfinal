@@ -13,6 +13,7 @@ import { MediaFrame } from "@/components/media/media-frame";
 import { postPath } from "@/lib/post-url";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyIcon } from "@/components/ui/empty-icon";
 import { GridSkeleton, UserRowSkeleton } from "@/components/ui/skeleton";
 
 type Tab = "top" | "accounts" | "tags" | "posts";
@@ -334,6 +335,7 @@ export default function SearchPage() {
           <EmptyState
             title={`No results for “${term}”`}
             description="Check the spelling or try a different word."
+            icon={<EmptyIcon name="search" />}
             action={
               <Button variant="secondary" onClick={() => router.push("/explore")}>
                 Explore

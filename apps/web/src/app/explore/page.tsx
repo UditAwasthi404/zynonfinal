@@ -13,6 +13,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { MediaFrame } from "@/components/media/media-frame";
 import { NewPostModal } from "@/components/profile/new-post-modal";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyIcon } from "@/components/ui/empty-icon";
 import { GridSkeleton } from "@/components/ui/skeleton";
 
 const EXPLORE_KEY = "explore:first";
@@ -184,6 +185,7 @@ export default function ExplorePage() {
           <EmptyState
             title="No posts yet"
             description="When people share photos and videos, they'll show up here."
+            icon={<EmptyIcon name="camera" />}
           />
         ) : (
           <>

@@ -20,6 +20,7 @@ import { HomeFeedModes } from "@/components/home/home-feed-modes";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EmptyIcon } from "@/components/ui/empty-icon";
 import { FeedLoadingBlock } from "@/components/ui/skeleton";
 import { ProgressBar, Spinner } from "@/components/ui/spinner";
 import { FeedPostCard } from "./feed-post-card";
@@ -221,6 +222,7 @@ export function HomeFeed() {
             <EmptyState
               title="You're all caught up"
               description="Follow people or switch feed mode to see more."
+              icon={<EmptyIcon name="feed" />}
               action={
                 <>
                   <Button onClick={() => router.push("/search")}>
