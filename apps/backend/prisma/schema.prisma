@@ -232,6 +232,9 @@ model User {
   channelsOwned        Channel[]       @relation("ChannelOwner")
   channelMembers       ChannelMember[]
   channelReactions     ChannelReaction[]
+  communityMemberships CommunityMember[]   @relation("CommunityMemberships")
+  communityPosts       CommunityPost[]     @relation("CommunityPosts")
+  communityPostLikes   CommunityPostLike[] @relation("CommunityPostLikes")
   liveSessions         LiveSession[]
   reelWatches          ReelWatch[]
   notesMuted           NoteMute[]
@@ -1239,4 +1242,62 @@ model LiveComment {
   createdAt DateTime    @default(now())
 
   @@index([liveId, createdAt])
+}
+
+/// Campus communities: groups by college with their own scoped feed.
+model Community {
+  id          String            @id @default(cuid())
+  /// URL handle, e.g. "iit-delhi"
+  slug        String            @unique
+  name        String
+  /// COLLEGE (room for other kinds later)
+  kind        String            @default("COLLEGE")
+  city        String?
+  description String?
+  createdById String?
+  createdAt   DateTime          @default(now())
+  members     CommunityMember[]
+  posts       CommunityPost[]
+
+  @@index([name])
+}
+
+model CommunityMember {
+  id          String    @id @default(cuid())
+  communityId String
+  community   Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation("CommunityMemberships", fields: [userId], references: [id], onDelete: Cascade)
+  /// MEMBER | ADMIN
+  role        String    @default("MEMBER")
+  joinedAt    DateTime  @default(now())
+
+  @@unique([communityId, userId])
+  @@index([userId])
+}
+
+/// Posts that live only inside a community (never in the main feed).
+model CommunityPost {
+  id          String              @id @default(cuid())
+  communityId String
+  community   Community           @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User                @relation("CommunityPosts", fields: [authorId], references: [id], onDelete: Cascade)
+  text        String
+  imageUrl    String?
+  createdAt   DateTime            @default(now())
+  likes       CommunityPostLike[]
+
+  @@index([communityId, createdAt])
+}
+
+model CommunityPostLike {
+  id        String        @id @default(cuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation("CommunityPostLikes", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@unique([postId, userId])
 }
