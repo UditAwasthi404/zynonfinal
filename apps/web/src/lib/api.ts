@@ -537,6 +537,7 @@ export const api = {
         artist: string;
         thumbnailUrl: string | null;
         url: string;
+        previewUrl: string | null;
       }[]
     >(`/music/search?${params}`);
   },

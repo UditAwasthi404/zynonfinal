@@ -4,91 +4,137 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { youtube, type youtube_v3 } from '@googleapis/youtube';
 
 export type MusicTrackDto = {
   id: string;
+  /** Spotify track id (also mirrored as videoId for existing clients). */
   videoId: string;
   title: string;
   artist: string;
   thumbnailUrl: string | null;
-  /** YouTube watch URL — stored as audioUrl on posts/stories/notes. */
+  /** Spotify track page */
   url: string;
+  /** Official ~30s MP3 preview (null if Spotify has none). */
+  previewUrl: string | null;
+};
+
+type SpotifyToken = {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+};
+
+type SpotifySearchTrack = {
+  id: string;
+  name: string;
+  preview_url: string | null;
+  external_urls?: { spotify?: string };
+  artists?: { name: string }[];
+  album?: { images?: { url: string }[] };
 };
 
 @Injectable()
 export class MusicService {
   private readonly log = new Logger(MusicService.name);
-  private client: youtube_v3.Youtube | null = null;
+  private cachedToken: { value: string; expiresAt: number } | null = null;
 
   constructor(private readonly config: ConfigService) {}
 
-  private getClient() {
-    const key = this.config.get<string>('YOUTUBE_API_KEY')?.trim();
-    if (!key) return null;
-    if (!this.client) {
-      this.client = youtube({ version: 'v3', auth: key });
-    }
-    return this.client;
+  private credentials() {
+    const id = this.config.get<string>('SPOTIFY_CLIENT_ID')?.trim();
+    const secret = this.config.get<string>('SPOTIFY_CLIENT_SECRET')?.trim();
+    if (!id || !secret) return null;
+    return { id, secret };
   }
 
-  /**
-   * Search YouTube Music-category videos (Data API v3), same approach as
-   * local Working_with_youtube_api helper.
-   */
+  private async getAccessToken(): Promise<string> {
+    const creds = this.credentials();
+    if (!creds) {
+      throw new ServiceUnavailableException(
+        'Music search is not configured (set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET)',
+      );
+    }
+
+    if (this.cachedToken && Date.now() < this.cachedToken.expiresAt - 30_000) {
+      return this.cachedToken.value;
+    }
+
+    const basic = Buffer.from(`${creds.id}:${creds.secret}`).toString('base64');
+    const res = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basic}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: 'grant_type=client_credentials',
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      this.log.warn(`Spotify token failed: ${res.status} ${body.slice(0, 200)}`);
+      throw new ServiceUnavailableException('Spotify auth failed');
+    }
+
+    const data = (await res.json()) as SpotifyToken;
+    this.cachedToken = {
+      value: data.access_token,
+      expiresAt: Date.now() + data.expires_in * 1000,
+    };
+    return data.access_token;
+  }
+
   async search(query: string, limit = 12): Promise<MusicTrackDto[]> {
     const q = query.trim();
     if (!q) return [];
 
-    const yt = this.getClient();
-    if (!yt) {
-      throw new ServiceUnavailableException(
-        'Music search is not configured (set YOUTUBE_API_KEY)',
-      );
-    }
-
-    const maxResults = Math.min(Math.max(limit, 1), 20);
+    const token = await this.getAccessToken();
+    const max = Math.min(Math.max(limit, 1), 20);
+    const params = new URLSearchParams({
+      q,
+      type: 'track',
+      limit: String(max),
+      market: 'US',
+    });
 
     try {
-      let res = await yt.search.list({
-        part: ['snippet'],
-        q,
-        maxResults,
-        type: ['video'],
-        videoCategoryId: '10',
-      });
-
-      if (!res.data.items?.length) {
-        res = await yt.search.list({
-          part: ['snippet'],
-          q: `${q} music`,
-          maxResults,
-          type: ['video'],
-        });
+      const res = await fetch(
+        `https://api.spotify.com/v1/search?${params}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        this.log.warn(`Spotify search failed: ${res.status} ${body.slice(0, 200)}`);
+        throw new ServiceUnavailableException('Music search failed');
       }
 
-      return (res.data.items ?? [])
-        .map((item) => {
-          const videoId = item.id?.videoId;
-          const sn = item.snippet;
-          if (!videoId || !sn?.title) return null;
-          const thumb =
-            sn.thumbnails?.medium?.url ||
-            sn.thumbnails?.default?.url ||
-            null;
+      const json = (await res.json()) as {
+        tracks?: { items?: SpotifySearchTrack[] };
+      };
+
+      return (json.tracks?.items ?? [])
+        .map((t) => {
+          if (!t?.id || !t.name) return null;
+          const artist =
+            t.artists?.map((a) => a.name).filter(Boolean).join(', ') ||
+            'Unknown artist';
+          const thumb = t.album?.images?.[0]?.url ?? null;
           return {
-            id: videoId,
-            videoId,
-            title: sn.title,
-            artist: sn.channelTitle || 'YouTube',
+            id: t.id,
+            videoId: t.id,
+            title: t.name,
+            artist,
             thumbnailUrl: thumb,
-            url: `https://www.youtube.com/watch?v=${videoId}`,
+            url: t.external_urls?.spotify ?? `https://open.spotify.com/track/${t.id}`,
+            previewUrl: t.preview_url,
           } satisfies MusicTrackDto;
         })
         .filter((t): t is MusicTrackDto => t != null);
     } catch (err) {
+      if (err instanceof ServiceUnavailableException) throw err;
       this.log.warn(
-        `YouTube search failed: ${err instanceof Error ? err.message : err}`,
+        `Spotify search error: ${err instanceof Error ? err.message : err}`,
       );
       throw new ServiceUnavailableException('Music search failed');
     }

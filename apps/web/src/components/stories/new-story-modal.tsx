@@ -207,7 +207,7 @@ export function NewStoryModal({
         ttlHours,
         stickers: stickers.length ? stickers : undefined,
         audioTitle: musicTrack ? trackLabel(musicTrack) : undefined,
-        audioUrl: musicTrack?.url,
+        audioUrl: musicTrack?.previewUrl ?? musicTrack?.url,
       })
       .then(() => {
         setUploadPct(100);

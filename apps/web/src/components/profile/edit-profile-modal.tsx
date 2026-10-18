@@ -45,11 +45,11 @@ export function EditProfileModal({
         id: profile.profileMusicVideoId,
         videoId: profile.profileMusicVideoId,
         title: profile.profileMusicTitle,
-        artist: profile.profileMusicArtist ?? "YouTube",
+        artist: profile.profileMusicArtist ?? "Spotify",
         thumbnailUrl: null,
-        url:
-          profile.profileMusicUrl ??
-          `https://www.youtube.com/watch?v=${profile.profileMusicVideoId}`,
+        url: `https://open.spotify.com/track/${profile.profileMusicVideoId}`,
+        // profileMusicUrl stores the Spotify preview MP3 when available
+        previewUrl: profile.profileMusicUrl,
       });
     } else {
       setMusicTrack(null);
@@ -68,7 +68,7 @@ export function EditProfileModal({
         profileMusicTitle: musicTrack?.title ?? null,
         profileMusicArtist: musicTrack?.artist ?? null,
         profileMusicVideoId: musicTrack?.videoId ?? null,
-        profileMusicUrl: musicTrack?.url ?? null,
+        profileMusicUrl: musicTrack?.previewUrl ?? null,
       });
       await refreshUser();
       onSaved(updated.username);

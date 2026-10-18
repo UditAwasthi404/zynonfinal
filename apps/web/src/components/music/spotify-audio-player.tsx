@@ -1,35 +1,33 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  downloadYoutubeAudioFile,
-  resolveYoutubeAudio,
-} from "@/lib/youtube-client-audio";
 import { MusicVisualizer } from "./music-visualizer";
 import { InlineAlert } from "@/components/ui/inline-alert";
 
-export type ProfileTrack = {
+export type SpotifyPlayTrack = {
   title: string;
   artist?: string | null;
+  /** Spotify track id (stored in profileMusicVideoId) */
   videoId: string;
   url?: string | null;
+  /** Official Spotify ~30s preview MP3 */
+  previewUrl?: string | null;
 };
 
 type Props = {
-  track: ProfileTrack;
-  /** Auto-load stream when mounted */
+  track: SpotifyPlayTrack;
   autoResolve?: boolean;
   compact?: boolean;
   className?: string;
 };
 
 /**
- * Browser-only player: resolves YouTube audio via Piped (no backend yt-dlp),
- * plays through HTMLAudioElement + Web Audio visualizer, optional local download.
+ * Plays Spotify preview_url from the Web API (backend search).
+ * Full tracks require Spotify Premium + Web Playback SDK — previews are what
+ * the public API allows for download/play without user OAuth.
  */
-export function YoutubeAudioPlayer({
+export function SpotifyAudioPlayer({
   track,
-  autoResolve = true,
   compact,
   className = "",
 }: Props) {
@@ -38,15 +36,14 @@ export function YoutubeAudioPlayer({
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
-  const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
 
+  const preview = track.previewUrl?.trim() || null;
+
   useEffect(() => {
-    setStreamUrl(null);
     setPlaying(false);
     setProgress(0);
     setError(null);
@@ -55,13 +52,7 @@ export function YoutubeAudioPlayer({
       audioRef.current.removeAttribute("src");
       audioRef.current.load();
     }
-  }, [track.videoId]);
-
-  useEffect(() => {
-    if (!autoResolve) return;
-    void ensureStream();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [track.videoId, autoResolve]);
+  }, [track.videoId, preview]);
 
   useEffect(() => {
     return () => {
@@ -71,22 +62,6 @@ export function YoutubeAudioPlayer({
       analyserRef.current = null;
     };
   }, []);
-
-  async function ensureStream() {
-    if (streamUrl) return streamUrl;
-    setLoading(true);
-    setError(null);
-    try {
-      const resolved = await resolveYoutubeAudio(track.videoId);
-      setStreamUrl(resolved.url);
-      return resolved.url;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load audio");
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }
 
   function wireAnalyser(audio: HTMLAudioElement) {
     if (sourceRef.current) {
@@ -112,13 +87,17 @@ export function YoutubeAudioPlayer({
   async function togglePlay() {
     const audio = audioRef.current;
     if (!audio) return;
-    const url = streamUrl ?? (await ensureStream());
-    if (!url) return;
-    if (!audio.src) {
-      audio.crossOrigin = "anonymous";
-      audio.src = url;
+    if (!preview) {
+      setError(
+        "Spotify has no preview for this track. Open it in Spotify instead.",
+      );
+      return;
     }
     try {
+      if (!audio.src) {
+        audio.crossOrigin = "anonymous";
+        audio.src = preview;
+      }
       wireAnalyser(audio);
       if (ctxRef.current?.state === "suspended") {
         await ctxRef.current.resume();
@@ -137,18 +116,31 @@ export function YoutubeAudioPlayer({
   }
 
   async function onDownload() {
+    if (!preview) {
+      setError("No Spotify preview available to save.");
+      return;
+    }
     setDownloading(true);
     setError(null);
     try {
-      await downloadYoutubeAudioFile(
-        track.videoId,
-        `${track.title}-${track.artist ?? "audio"}`,
-      );
+      const res = await fetch(preview, { mode: "cors" });
+      if (!res.ok) throw new Error("Could not fetch preview");
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = `${`${track.title}-${track.artist ?? "spotify"}`
+        .replace(/[^\w.-]+/g, "_")
+        .slice(0, 60)}.mp3`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Download failed — stream host blocked the file",
+          : "Download failed — open the track in Spotify instead",
       );
     } finally {
       setDownloading(false);
@@ -183,13 +175,10 @@ export function YoutubeAudioPlayer({
         <button
           type="button"
           onClick={() => void togglePlay()}
-          disabled={loading}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--z-text)] text-[var(--z-bg)] disabled:opacity-40"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--z-text)] text-[var(--z-bg)]"
           aria-label={playing ? "Pause" : "Play"}
         >
-          {loading ? (
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-          ) : playing ? (
+          {playing ? (
             <span className="text-[14px] font-bold">Ⅱ</span>
           ) : (
             <span className="ml-0.5 text-[14px]">▶</span>
@@ -211,14 +200,26 @@ export function YoutubeAudioPlayer({
             />
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => void onDownload()}
-          disabled={downloading || loading}
-          className="shrink-0 rounded-full border border-[var(--z-border)] px-2.5 py-1.5 text-[11px] font-semibold disabled:opacity-40"
-        >
-          {downloading ? "Saving…" : "Download"}
-        </button>
+        <div className="flex shrink-0 flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => void onDownload()}
+            disabled={downloading || !preview}
+            className="rounded-full border border-[var(--z-border)] px-2.5 py-1.5 text-[11px] font-semibold disabled:opacity-40"
+          >
+            {downloading ? "Saving…" : "Save preview"}
+          </button>
+          {track.url ? (
+            <a
+              href={track.url}
+              target="_blank"
+              rel="noreferrer"
+              className="text-center text-[10px] font-semibold text-[var(--z-muted)] underline underline-offset-2"
+            >
+              Open in Spotify
+            </a>
+          ) : null}
+        </div>
       </div>
 
       <div className="mt-3">
@@ -233,7 +234,7 @@ export function YoutubeAudioPlayer({
         </div>
       ) : (
         <p className="mt-2 text-[10px] text-[var(--z-muted)]">
-          Streams in your browser via public Piped APIs — no server yt-dlp.
+          Spotify Web API · 30s previews · full tracks open in Spotify
         </p>
       )}
     </div>
