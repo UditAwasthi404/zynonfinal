@@ -23,7 +23,8 @@ import {
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import type { ChatMessage, InboxThread } from "@/lib/types";
 import { colors, radius, space } from "@/lib/theme";
-import { Avatar, Button, Empty, Field, Loading } from "@/components/ui";
+import { Avatar, Button, Empty, Field } from "@/components/ui";
+import { RowSkeleton } from "@/components/skeleton";
 
 type Tab = "inbox" | "requests";
 
@@ -233,7 +234,7 @@ export default function MessagesInboxScreen() {
         </Pressable>
       </View>
       {loading ? (
-        <Loading />
+        <RowSkeleton />
       ) : (
         <FlatList
           data={data}

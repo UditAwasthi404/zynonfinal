@@ -11,7 +11,8 @@ import { router } from "expo-router";
 import { api } from "@/lib/api";
 import type { NotificationItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
-import { Avatar, Empty, Loading } from "@/components/ui";
+import { Avatar, Empty } from "@/components/ui";
+import { RowSkeleton } from "@/components/skeleton";
 
 function copy(n: NotificationItem) {
   const name = n.actor.fullName?.trim() || n.actor.username;
@@ -53,7 +54,7 @@ export default function NotificationsScreen() {
     void load();
   }, [load]);
 
-  if (loading) return <Loading />;
+  if (loading) return <RowSkeleton count={10} />;
 
   return (
     <FlatList
