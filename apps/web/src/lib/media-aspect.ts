@@ -98,3 +98,17 @@ export async function measureUrlAspect(
     img.src = src;
   });
 }
+
+/** Older stories baked "♪ title" into the caption; drop it when the music chip shows. */
+export function storyCaptionText(
+  caption: string | null | undefined,
+  musicTitle?: string | null,
+): string {
+  if (!caption) return "";
+  if (!musicTitle) return caption;
+  return caption
+    .split("\n")
+    .filter((line) => line.trim() !== `♪ ${musicTitle}`.trim())
+    .join("\n")
+    .trim();
+}

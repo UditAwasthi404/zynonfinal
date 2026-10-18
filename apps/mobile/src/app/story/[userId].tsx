@@ -17,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiError, api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
 import type { StoryItem, StorySticker, StoryTrayGroup } from "@/lib/types";
-import { STORY_RATIO } from "@/lib/media-aspect";
+import { STORY_RATIO, storyCaptionText } from "@/lib/media-aspect";
 import { useAutoMusic } from "@/lib/music-player";
 import { MusicChip } from "@/components/music-chip";
 import { PeopleSheet } from "@/components/people-sheet";
@@ -64,6 +64,7 @@ export default function StoryViewerScreen() {
     (s): s is Extract<StorySticker, { type: "music" }> => s.type === "music",
   );
   // Song plays while this story is shown; switches on next, stops on close.
+  const captionText = storyCaptionText(item?.caption, storyMusic?.title);
   const song = useAutoMusic(
     `story:${item?.id ?? "none"}`,
     storyMusic?.url ?? null,
@@ -343,8 +344,8 @@ export default function StoryViewerScreen() {
           onToggleSound={song.toggleSound}
         />
       ) : null}
-      {item.caption ? (
-        <Text style={styles.caption}>{item.caption}</Text>
+      {captionText ? (
+        <Text style={styles.caption}>{captionText}</Text>
       ) : null}
 
       <SafeAreaView style={styles.footer} edges={["bottom"]}>

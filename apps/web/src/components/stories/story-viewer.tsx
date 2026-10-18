@@ -9,6 +9,7 @@ import { HeartIcon } from "@/components/feed/post-icons";
 import { MediaFrame } from "@/components/media/media-frame";
 import { MusicChip } from "@/components/music/music-chip";
 import { useAutoMusic } from "@/hooks/use-auto-music";
+import { storyCaptionText } from "@/lib/media-aspect";
 import { Portal } from "@/components/ui/portal";
 import { ShareStoryModal } from "./share-story-modal";
 
@@ -50,6 +51,7 @@ export function StoryViewer({
     (s): s is Extract<StorySticker, { type: "music" }> => s.type === "music",
   );
   // Song plays while this story is shown; switches / stops on next & close.
+  const captionText = storyCaptionText(item?.caption, storyMusic?.title);
   const song = useAutoMusic(
     `story:${item?.id ?? "none"}`,
     storyMusic?.url ?? null,
@@ -387,9 +389,9 @@ export function StoryViewer({
                 goNext();
               }}
             />
-            {item.caption ? (
+            {captionText ? (
               <p className="pointer-events-none absolute inset-x-0 bottom-24 bg-gradient-to-t from-black/70 to-transparent px-4 pb-2 pt-8 text-sm text-white">
-                {item.caption}
+                {captionText}
               </p>
             ) : null}
 
