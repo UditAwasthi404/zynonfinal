@@ -13,16 +13,24 @@ const NOTE_TTL_MS = 24 * 60 * 60 * 1000;
 export class NotesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(userId: string, text: string) {
+  async create(
+    userId: string,
+    text: string,
+    music?: { audioTitle?: string; audioUrl?: string },
+  ) {
     const trimmed = text.trim();
     if (!trimmed || trimmed.length > 60) {
       throw new BadRequestException('Note must be 1–60 characters');
     }
+    const audioTitle = music?.audioTitle?.trim();
+    const stored = audioTitle
+      ? `${trimmed.slice(0, 40)}\n♪ ${audioTitle}`.slice(0, 120)
+      : trimmed;
     await this.prisma.note.deleteMany({ where: { userId } });
     return this.prisma.note.create({
       data: {
         userId,
-        text: trimmed,
+        text: stored,
         expiresAt: new Date(Date.now() + NOTE_TTL_MS),
       },
       include: {

@@ -7,13 +7,14 @@ import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { InlineAlert } from "@/components/ui/inline-alert";
 
 function safeNextPath(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/";
   return raw;
 }
 
-function LoginFormInner() {
+function LoginFormInner({ editorial }: { editorial?: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setSession } = useAuth();
@@ -67,8 +68,15 @@ function LoginFormInner() {
     }
   }
 
+  const inputClass = editorial
+    ? "!h-12 !rounded-none !border-0 !border-b !border-[var(--z-text)] !bg-transparent !px-0 !shadow-none focus:!ring-0 focus:!border-[var(--z-text)]"
+    : "";
+
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form
+      onSubmit={onSubmit}
+      className={editorial ? "z-auth-form space-y-5" : "space-y-4"}
+    >
       {!preAuthToken ? (
         <>
           <Field label="Username or email">
@@ -77,6 +85,7 @@ function LoginFormInner() {
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               required
+              className={inputClass}
             />
           </Field>
           <Field label="Password">
@@ -87,12 +96,13 @@ function LoginFormInner() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={8}
+              className={inputClass}
             />
           </Field>
           <p className="text-right text-sm">
             <Link
               href="/forgot-password"
-              className="font-semibold text-[var(--z-accent)]"
+              className="font-medium underline underline-offset-4 decoration-[var(--z-border-strong)] hover:decoration-[var(--z-text)]"
             >
               Forgot password?
             </Link>
@@ -101,7 +111,8 @@ function LoginFormInner() {
       ) : (
         <>
           <p className="text-sm text-[var(--z-muted)]">
-            Enter the 6-digit code from your authenticator app, or a backup code.
+            Enter the 6-digit code from your authenticator app, or a backup
+            code.
           </p>
           <Field label="Authentication code">
             <Input
@@ -110,11 +121,12 @@ function LoginFormInner() {
               onChange={(e) => setCode(e.target.value)}
               required
               placeholder="123456 or ABCD-EFGH"
+              className={inputClass}
             />
           </Field>
           <button
             type="button"
-            className="text-sm font-semibold text-[var(--z-accent)]"
+            className="text-sm font-medium underline underline-offset-4"
             onClick={() => {
               setPreAuthToken(null);
               setCode("");
@@ -125,9 +137,25 @@ function LoginFormInner() {
           </button>
         </>
       )}
-      {notice ? <p className="text-sm text-[var(--z-accent)]">{notice}</p> : null}
-      {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
-      <Button type="submit" className="w-full" disabled={pending}>
+      {notice ? (
+        <InlineAlert tone="info" onDismiss={() => setNotice(null)}>
+          {notice}
+        </InlineAlert>
+      ) : null}
+      {error ? (
+        <InlineAlert tone="error" title="Couldn’t sign in" onDismiss={() => setError(null)}>
+          {error}
+        </InlineAlert>
+      ) : null}
+      <Button
+        type="submit"
+        className={
+          editorial
+            ? "!mt-2 !h-12 !w-full !rounded-none !text-[13px] !font-semibold !tracking-[0.08em] !uppercase"
+            : "w-full"
+        }
+        disabled={pending}
+      >
         {pending
           ? "Please wait…"
           : preAuthToken
@@ -136,7 +164,10 @@ function LoginFormInner() {
       </Button>
       <p className="text-center text-sm text-[var(--z-muted)]">
         Don&apos;t have an account?{" "}
-        <Link href="/signup" className="font-semibold text-[var(--z-accent)]">
+        <Link
+          href="/signup"
+          className="font-medium text-[var(--z-text)] underline underline-offset-4"
+        >
           Sign up
         </Link>
       </p>
@@ -144,10 +175,10 @@ function LoginFormInner() {
   );
 }
 
-export function LoginForm() {
+export function LoginForm({ editorial }: { editorial?: boolean } = {}) {
   return (
     <Suspense fallback={null}>
-      <LoginFormInner />
+      <LoginFormInner editorial={editorial} />
     </Suspense>
   );
 }

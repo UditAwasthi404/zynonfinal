@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { JetBrains_Mono, Plus_Jakarta_Sans, Syne } from "next/font/google";
+import { DM_Sans, JetBrains_Mono, Playfair_Display } from "next/font/google";
 import { AuthProvider } from "@/providers/auth-provider";
 import { CallProvider } from "@/providers/call-provider";
 import { QueryProvider } from "@/providers/query-provider";
@@ -9,16 +9,16 @@ import { UploadQueueProvider } from "@/providers/upload-queue-provider";
 import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 
-const body = Plus_Jakarta_Sans({
+const dmSans = DM_Sans({
   variable: "--font-body",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
 
-const display = Syne({
-  variable: "--font-zynon-display",
+const playfair = Playfair_Display({
+  variable: "--font-display",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const mono = JetBrains_Mono({
@@ -37,10 +37,11 @@ const themeBootScript = `
   try {
     var key = "zynon.theme";
     var stored = localStorage.getItem(key);
-    var theme = stored === "light" || stored === "dark" ? stored
-      : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    var theme = stored === "light" || stored === "dark" ? stored : "light";
     document.documentElement.setAttribute("data-theme", theme);
-  } catch (e) {}
+  } catch (e) {
+    document.documentElement.setAttribute("data-theme", "light");
+  }
 })();
 `;
 
@@ -52,7 +53,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${body.variable} ${display.variable} ${mono.variable} h-full`}
+      className={`${dmSans.variable} ${playfair.variable} ${mono.variable} h-full`}
       suppressHydrationWarning
     >
       <head>

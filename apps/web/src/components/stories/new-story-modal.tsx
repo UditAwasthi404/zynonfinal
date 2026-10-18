@@ -1,10 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { CloseFriendList, StorySticker } from "@/lib/types";
-import { Modal } from "@/components/profile/modal";
-import { Button } from "@/components/ui/button";
+import { CaptionComposer } from "@/components/create/caption-composer";
+import { CreateWizardShell } from "@/components/create/create-wizard-shell";
+import { MediaDropzone } from "@/components/create/media-dropzone";
+import {
+  MusicSearchPicker,
+  trackLabel,
+  type MusicTrack,
+} from "@/components/create/music-search-picker";
+import {
+  formatBytes,
+  prepareMediaFile,
+} from "@/components/create/prepare-media";
+import { Field, Input } from "@/components/ui/field";
+import { InlineAlert } from "@/components/ui/inline-alert";
 
 const ACCEPT =
   "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime";
@@ -17,10 +29,11 @@ const TTL_OPTIONS = [
   { hours: 168, label: "7d" },
 ];
 
-function formatBytes(n: number) {
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
+const STEPS = [
+  { id: "media", label: "Media" },
+  { id: "details", label: "Details" },
+  { id: "share", label: "Share" },
+];
 
 export function NewStoryModal({
   open,
@@ -31,38 +44,52 @@ export function NewStoryModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [closeFriendsOnly, setCloseFriendsOnly] = useState(false);
   const [lists, setLists] = useState<CloseFriendList[]>([]);
-  const [listId, setListId] = useState<string>("");
+  const [listId, setListId] = useState("");
   const [ttlHours, setTtlHours] = useState(24);
   const [stickerText, setStickerText] = useState("");
   const [mention, setMention] = useState("");
   const [pollQ, setPollQ] = useState("");
   const [pollA, setPollA] = useState("");
   const [pollB, setPollB] = useState("");
+  const [showMusic, setShowMusic] = useState(false);
+  const [musicTrack, setMusicTrack] = useState<MusicTrack | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [prepNote, setPrepNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
+
+  const dirty =
+    Boolean(file) ||
+    Boolean(caption.trim()) ||
+    Boolean(stickerText) ||
+    Boolean(musicTrack);
 
   useEffect(() => {
-    if (!open) reset();
-    else {
-      void api
-        .listCloseFriendLists()
-        .then((rows) => {
-          setLists(rows);
-          setListId(rows[0]?.id ?? "");
-        })
-        .catch(() => undefined);
+    if (!open) {
+      reset();
+      return;
     }
+    setStep(0);
+    void api
+      .listCloseFriendLists()
+      .then((rows) => {
+        setLists(rows);
+        setListId(rows[0]?.id ?? "");
+      })
+      .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   function reset() {
+    setStep(0);
     setFile(null);
     if (preview) URL.revokeObjectURL(preview);
     setPreview(null);
@@ -74,14 +101,20 @@ export function NewStoryModal({
     setPollQ("");
     setPollA("");
     setPollB("");
-    setError(null);
-    setDragging(false);
+    setShowMusic(false);
+    setMusicTrack(null);
     setBusy(false);
-    if (inputRef.current) inputRef.current.value = "";
+    setPreparing(false);
+    setPrepNote(null);
+    setError(null);
+    setFieldError(null);
+    setUploadPct(null);
   }
 
-  function pickFile(f: File | null) {
+  async function pickFile(f: File | null) {
     setError(null);
+    setFieldError(null);
+    setPrepNote(null);
     if (preview) URL.revokeObjectURL(preview);
     if (!f) {
       setFile(null);
@@ -89,7 +122,7 @@ export function NewStoryModal({
       return;
     }
     if (!ACCEPT.split(",").includes(f.type)) {
-      setError("Use an image (JPEG/PNG/WebP/GIF) or video (MP4/WebM/MOV)");
+      setFieldError("Use an image (JPEG/PNG/WebP/GIF) or video (MP4/WebM/MOV).");
       setFile(null);
       setPreview(null);
       return;
@@ -97,17 +130,30 @@ export function NewStoryModal({
     const isVideo = f.type.startsWith("video/");
     const max = isVideo ? MAX_VIDEO : MAX_IMAGE;
     if (f.size > max) {
-      setError(
+      setFieldError(
         isVideo
-          ? "Video must be 50MB or smaller"
-          : "Image must be 8MB or smaller",
+          ? "Video must be 50MB or smaller."
+          : "Image must be 8MB or smaller.",
       );
       setFile(null);
       setPreview(null);
       return;
     }
-    setFile(f);
-    setPreview(URL.createObjectURL(f));
+
+    setPreparing(true);
+    try {
+      const result = await prepareMediaFile(f);
+      setFile(result.file);
+      setPreview(URL.createObjectURL(result.file));
+      if (result.compressed) {
+        setPrepNote(
+          `Optimized — ${formatBytes(result.originalBytes)} → ${formatBytes(result.resultBytes)}`,
+        );
+      }
+      setStep(1);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function buildStickers(): StorySticker[] {
@@ -131,262 +177,342 @@ export function NewStoryModal({
     return stickers;
   }
 
+  function validate(i: number) {
+    setFieldError(null);
+    if (i === 0 && !file) {
+      setFieldError("Add a photo or video to continue.");
+      return false;
+    }
+    return true;
+  }
+
+  function share() {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    setUploadPct(8);
+    const tick = window.setInterval(() => {
+      setUploadPct((p) => {
+        if (p == null || p >= 90) return p;
+        return p + 7;
+      });
+    }, 280);
+    const stickers = buildStickers();
+    void api
+      .createStory({
+        file,
+        caption: caption.trim() || undefined,
+        closeFriendsOnly,
+        closeFriendsListId: closeFriendsOnly && listId ? listId : undefined,
+        ttlHours,
+        stickers: stickers.length ? stickers : undefined,
+        audioTitle: musicTrack ? trackLabel(musicTrack) : undefined,
+        audioUrl: musicTrack?.url,
+      })
+      .then(() => {
+        setUploadPct(100);
+        reset();
+        onCreated();
+      })
+      .catch((err) => {
+        setError(
+          err instanceof ApiError ? err.message : "Could not share story",
+        );
+        setUploadPct(null);
+      })
+      .finally(() => {
+        window.clearInterval(tick);
+        setBusy(false);
+      });
+  }
+
   const isVideo = Boolean(file?.type.startsWith("video/"));
 
   return (
-    <Modal
+    <CreateWizardShell
       open={open}
-      title="New story"
+      title="Create new story"
+      steps={STEPS}
+      stepIndex={step}
+      dirty={dirty}
       onClose={() => {
         reset();
         onClose();
       }}
-      size="lg"
+      onBack={step > 0 ? () => setStep((s) => s - 1) : undefined}
+      onNext={() => {
+        if (step < STEPS.length - 1) {
+          if (!validate(step)) return;
+          setStep((s) => s + 1);
+          return;
+        }
+        if (!validate(0) || !file) return;
+        share();
+      }}
+      nextLabel={
+        step === STEPS.length - 1
+          ? busy
+            ? "Sharing…"
+            : "Share to story"
+          : "Next"
+      }
+      nextDisabled={preparing || busy || (step === 0 && !file)}
+      busy={preparing || busy}
+      footerExtra={
+        uploadPct != null ? (
+          <div className="w-full max-w-[200px]">
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--z-surface-soft)]">
+              <div
+                className="h-full rounded-full transition-[width] duration-200"
+                style={{
+                  width: `${uploadPct}%`,
+                  background: "var(--z-create-grad)",
+                }}
+              />
+            </div>
+            <p className="mt-1 text-[10px] font-semibold text-[var(--z-muted)]">
+              Uploading {uploadPct}%
+            </p>
+          </div>
+        ) : prepNote ? (
+          <p className="text-[11px] text-[var(--z-success)]">{prepNote}</p>
+        ) : null
+      }
     >
-      <div className="space-y-4 p-5">
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPT}
-          className="sr-only"
-          onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
-        />
-
-        {!preview ? (
-          <div
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                inputRef.current?.click();
-              }
-            }}
-            onClick={() => inputRef.current?.click()}
-            onDragEnter={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={(e) => {
-              e.preventDefault();
-              if (e.currentTarget.contains(e.relatedTarget as Node)) return;
-              setDragging(false);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragging(false);
-              pickFile(e.dataTransfer.files?.[0] ?? null);
-            }}
-            className={[
-              "flex h-52 cursor-pointer flex-col items-center justify-center gap-3 rounded-[var(--z-radius)] border border-dashed px-4 text-center transition-colors",
-              dragging
-                ? "border-[var(--z-accent)] bg-[var(--z-accent-soft)]"
-                : "border-[var(--z-border)] bg-[var(--z-surface-soft)] hover:bg-[var(--z-hover)]",
-            ].join(" ")}
-          >
-            <span className="font-display text-base font-semibold tracking-tight">
-              {dragging ? "Drop to add" : "Drag photo or video"}
-            </span>
-            <span className="text-xs text-[var(--z-muted)]">
-              Images 8MB · Video 50MB · tap to browse
-            </span>
-          </div>
-        ) : (
-          <div className="relative overflow-hidden rounded-[var(--z-radius)] bg-black">
-            {isVideo ? (
-              <video
-                src={preview}
-                className="mx-auto max-h-72 w-full object-contain"
-                controls
-                playsInline
-                muted
-              />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={preview}
-                alt="Story preview"
-                className="mx-auto max-h-72 w-full object-contain"
-              />
-            )}
-            {file ? (
-              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/70 to-transparent px-3 pb-3 pt-10">
-                <p className="truncate text-xs text-white/85">
-                  {isVideo ? "Video" : "Photo"} · {formatBytes(file.size)}
+      <div className="space-y-4 p-4 sm:p-5">
+        {step === 0 ? (
+          !preview ? (
+            <MediaDropzone
+              accept={ACCEPT}
+              disabled={preparing}
+              onFiles={(files) => void pickFile(files[0] ?? null)}
+              className="min-h-[280px]"
+              hint="Stories · images 8MB · video 50MB"
+            >
+              <span
+                className="flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg"
+                style={{ background: "var(--z-create-grad)" }}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-6 w-6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                >
+                  <path
+                    strokeLinecap="round"
+                    d="M12 16V4m0 0 4 4m-4-4-4 4M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"
+                  />
+                </svg>
+              </span>
+              <div>
+                <p className="text-[16px] font-bold tracking-[-0.02em]">
+                  Drag and drop photos or videos here
                 </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => inputRef.current?.click()}
-                    className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
-                  >
-                    Replace
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => pickFile(null)}
-                    className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
-                  >
-                    Remove
-                  </button>
-                </div>
+                <p className="mt-1 text-[13px] text-[var(--z-muted)]">
+                  or select from your computer
+                </p>
               </div>
-            ) : null}
-            {busy ? (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/25 border-t-white" />
+            </MediaDropzone>
+          ) : (
+            <div className="relative overflow-hidden rounded-xl bg-black">
+              {isVideo ? (
+                <video
+                  src={preview}
+                  className="mx-auto max-h-80 w-full object-contain"
+                  controls
+                  playsInline
+                  muted
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={preview}
+                  alt="Story preview"
+                  className="mx-auto max-h-80 w-full object-contain"
+                />
+              )}
+              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/70 to-transparent px-3 pb-3 pt-10">
+                <p className="text-[12px] text-white/85">
+                  {isVideo ? "Video" : "Photo"}
+                  {file ? ` · ${formatBytes(file.size)}` : ""}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void pickFile(null)}
+                  className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white"
+                >
+                  Remove
+                </button>
               </div>
-            ) : null}
-          </div>
-        )}
+            </div>
+          )
+        ) : null}
 
-        <input
-          value={caption}
-          onChange={(e) => setCaption(e.target.value)}
-          maxLength={2200}
-          placeholder="Caption (optional)"
-          disabled={busy}
-          className="h-11 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] px-3.5 text-sm outline-none focus:border-[var(--z-accent)] focus:ring-[3px] focus:ring-[var(--z-ring)]"
-        />
+        {step === 1 ? (
+          <div className="space-y-4">
+            <Field label="Caption">
+              <CaptionComposer
+                value={caption}
+                onChange={setCaption}
+                maxLength={2200}
+                placeholder="Add a caption…"
+                onMentionSelect={(u) => setMention(u)}
+              />
+            </Field>
 
-        <div>
-          <p className="mb-1.5 text-xs font-semibold text-[var(--z-muted)]">
-            Expires in
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {TTL_OPTIONS.map((o) => (
+            <div className="flex flex-wrap gap-2">
               <button
-                key={o.hours}
                 type="button"
-                disabled={busy}
-                onClick={() => setTtlHours(o.hours)}
+                onClick={() => setShowMusic((v) => !v)}
                 className={[
-                  "rounded-full px-3 py-1 text-xs font-semibold",
-                  ttlHours === o.hours
-                    ? "bg-[var(--z-text)] text-[var(--z-bg)]"
+                  "rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
+                  showMusic
+                    ? "text-white"
                     : "border border-[var(--z-border)] text-[var(--z-muted)]",
                 ].join(" ")}
+                style={
+                  showMusic ? { background: "var(--z-create-grad)" } : undefined
+                }
               >
-                {o.label}
+                ♪ Music
               </button>
-            ))}
+            </div>
+
+            {showMusic ? (
+              <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
+                <MusicSearchPicker
+                  value={musicTrack}
+                  onChange={setMusicTrack}
+                />
+              </div>
+            ) : null}
+
+            <div>
+              <p className="mb-1.5 text-[12px] font-semibold text-[var(--z-muted)]">
+                Expires in
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {TTL_OPTIONS.map((o) => (
+                  <button
+                    key={o.hours}
+                    type="button"
+                    onClick={() => setTtlHours(o.hours)}
+                    className={[
+                      "rounded-full px-3 py-1 text-[12px] font-semibold",
+                      ttlHours === o.hours
+                        ? "text-white"
+                        : "border border-[var(--z-border)] text-[var(--z-muted)]",
+                    ].join(" ")}
+                    style={
+                      ttlHours === o.hours
+                        ? { background: "var(--z-create-grad)" }
+                        : undefined
+                    }
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+                Stickers
+              </p>
+              <Input
+                value={stickerText}
+                onChange={(e) => setStickerText(e.target.value)}
+                placeholder="Text sticker"
+              />
+              <Input
+                value={mention}
+                onChange={(e) => setMention(e.target.value)}
+                placeholder="@mention"
+              />
+              <Input
+                value={pollQ}
+                onChange={(e) => setPollQ(e.target.value)}
+                placeholder="Poll question"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  value={pollA}
+                  onChange={(e) => setPollA(e.target.value)}
+                  placeholder="Option A"
+                />
+                <Input
+                  value={pollB}
+                  onChange={(e) => setPollB(e.target.value)}
+                  placeholder="Option B"
+                />
+              </div>
+            </div>
           </div>
-        </div>
+        ) : null}
 
-        <label className="flex items-center gap-2.5 text-sm">
-          <input
-            type="checkbox"
-            checked={closeFriendsOnly}
-            disabled={busy}
-            onChange={(e) => setCloseFriendsOnly(e.target.checked)}
-            className="h-4 w-4 accent-[var(--z-accent)]"
-          />
-          Close Friends only
-        </label>
+        {step === 2 ? (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4">
+              <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+                Audience
+              </p>
+              <label className="mt-3 flex items-center gap-2.5 text-[14px]">
+                <input
+                  type="checkbox"
+                  checked={closeFriendsOnly}
+                  onChange={(e) => setCloseFriendsOnly(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--z-accent)]"
+                />
+                Close Friends only
+              </label>
+              {closeFriendsOnly && lists.length > 0 ? (
+                <select
+                  value={listId}
+                  onChange={(e) => setListId(e.target.value)}
+                  className="mt-3 h-10 w-full rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-[13px]"
+                >
+                  {lists.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name} ({l.membersCount})
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+            </div>
 
-        {closeFriendsOnly && lists.length > 0 ? (
-          <select
-            value={listId}
-            disabled={busy}
-            onChange={(e) => setListId(e.target.value)}
-            className="h-10 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
+            <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4 text-[13px] text-[var(--z-muted)]">
+              <p className="font-semibold text-[var(--z-text)]">Ready to share</p>
+              <p className="mt-1">
+                Expires in {ttlHours}h ·{" "}
+                {closeFriendsOnly ? "Close Friends" : "Followers who can view"}
+                {caption.trim() ? " · caption on" : ""}
+                {musicTrack ? ` · ♪ ${trackLabel(musicTrack)}` : ""}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {fieldError ? (
+          <InlineAlert
+            tone="warning"
+            title="Check this"
+            onDismiss={() => setFieldError(null)}
           >
-            {lists.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name} ({l.membersCount})
-              </option>
-            ))}
-          </select>
+            {fieldError}
+          </InlineAlert>
         ) : null}
-
-        <div className="space-y-2 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface-soft)] p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
-            Stickers
-          </p>
-          <input
-            value={stickerText}
-            onChange={(e) => setStickerText(e.target.value)}
-            disabled={busy}
-            placeholder="Text sticker"
-            className="h-9 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
-          />
-          <input
-            value={mention}
-            onChange={(e) => setMention(e.target.value)}
-            disabled={busy}
-            placeholder="@mention"
-            className="h-9 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
-          />
-          <input
-            value={pollQ}
-            onChange={(e) => setPollQ(e.target.value)}
-            disabled={busy}
-            placeholder="Poll question"
-            className="h-9 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              value={pollA}
-              onChange={(e) => setPollA(e.target.value)}
-              disabled={busy}
-              placeholder="Option A"
-              className="h-9 rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
-            />
-            <input
-              value={pollB}
-              onChange={(e) => setPollB(e.target.value)}
-              disabled={busy}
-              placeholder="Option B"
-              className="h-9 rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-sm"
-            />
-          </div>
-        </div>
-
         {error ? (
-          <p className="rounded-[var(--z-radius-sm)] border border-[var(--z-danger)]/30 bg-[var(--z-danger-soft)] px-3 py-2 text-sm text-[var(--z-danger)]">
+          <InlineAlert
+            tone="error"
+            title="Couldn’t share"
+            onDismiss={() => setError(null)}
+          >
             {error}
-          </p>
+          </InlineAlert>
         ) : null}
-
-        <Button
-          className="w-full"
-          disabled={!file || busy}
-          onClick={() => {
-            if (!file) return;
-            setBusy(true);
-            setError(null);
-            const stickers = buildStickers();
-            void api
-              .createStory({
-                file,
-                caption,
-                closeFriendsOnly,
-                closeFriendsListId:
-                  closeFriendsOnly && listId ? listId : undefined,
-                ttlHours,
-                stickers: stickers.length ? stickers : undefined,
-              })
-              .then(() => {
-                reset();
-                onCreated();
-              })
-              .catch((err) => {
-                setError(
-                  err instanceof ApiError
-                    ? err.message
-                    : "Could not share story",
-                );
-              })
-              .finally(() => setBusy(false));
-          }}
-        >
-          {busy ? "Sharing…" : "Share to story"}
-        </Button>
       </div>
-    </Modal>
+    </CreateWizardShell>
   );
 }

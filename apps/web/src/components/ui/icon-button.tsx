@@ -1,7 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** Required for accessibility — every control must have a name. */
   "aria-label": string;
   children: ReactNode;
   size?: "md" | "lg";
@@ -9,16 +8,12 @@ type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variants = {
-  ghost:
-    "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
-  soft: "bg-[var(--z-surface-soft)] text-[var(--z-text)] hover:bg-[var(--z-accent-soft)] hover:text-[var(--z-accent)]",
+  ghost: "text-[var(--z-text)] hover:bg-[var(--z-hover)]",
+  soft: "bg-[var(--z-surface-soft)] text-[var(--z-text)] hover:bg-[var(--z-accent)] hover:text-[var(--z-accent-ink)]",
   solid:
-    "bg-[var(--z-accent)] text-[var(--z-ink-fg)] hover:bg-[var(--z-accent-hover)]",
+    "bg-[var(--z-accent)] text-[var(--z-accent-ink)] border-[1.5px] border-[var(--z-border-strong)] shadow-[var(--z-shadow-soft)] hover:brightness-95",
 };
 
-/**
- * 44×44 minimum tap target with pressed feedback.
- */
 export function IconButton({
   children,
   className = "",
@@ -27,12 +22,12 @@ export function IconButton({
   type = "button",
   ...props
 }: IconButtonProps) {
-  const dim = size === "lg" ? "h-12 w-12" : "h-11 w-11";
+  const dim = size === "lg" ? "h-11 w-11" : "h-10 w-10";
   return (
     <button
       type={type}
       className={[
-        "inline-flex shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform,opacity] duration-[var(--z-dur-press)] ease-[var(--z-ease-standard)] active:scale-[0.97] active:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
+        "inline-flex shrink-0 items-center justify-center rounded-[var(--z-radius)] border-[1.5px] border-transparent transition-[background-color,color,transform,box-shadow] duration-[var(--z-dur-press)] ease-[var(--z-ease)] active:translate-x-[1px] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-40",
         dim,
         variants[variant],
         className,

@@ -6,7 +6,9 @@ export function Toaster() {
   return (
     <SonnerToaster
       position="bottom-center"
-      mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom, 0px) + 16px)" }}
+      mobileOffset={{
+        bottom: "calc(72px + env(safe-area-inset-bottom, 0px))",
+      }}
       offset={16}
       gap={8}
       toastOptions={{
@@ -15,9 +17,11 @@ export function Toaster() {
           background: "var(--z-surface)",
           color: "var(--z-text)",
           border: "1px solid var(--z-border)",
-          borderRadius: "var(--z-radius)",
+          borderRadius: "12px",
           boxShadow: "var(--z-shadow)",
-          fontSize: "0.875rem",
+          fontSize: "0.8125rem",
+          fontWeight: 500,
+          padding: "12px 14px",
         },
       }}
       closeButton
@@ -25,9 +29,11 @@ export function Toaster() {
   );
 }
 
-/** Short feedback when the result isn’t already visible on screen. */
 export const toast = {
-  success(message: string, opts?: { action?: { label: string; onClick: () => void }; duration?: number }) {
+  success(
+    message: string,
+    opts?: { action?: { label: string; onClick: () => void }; duration?: number },
+  ) {
     return sonnerToast.success(message, {
       duration: opts?.duration ?? 4000,
       action: opts?.action
@@ -35,7 +41,10 @@ export const toast = {
         : undefined,
     });
   },
-  error(message: string, opts?: { action?: { label: string; onClick: () => void } }) {
+  error(
+    message: string,
+    opts?: { action?: { label: string; onClick: () => void } },
+  ) {
     return sonnerToast.error(message, {
       duration: Infinity,
       action: opts?.action

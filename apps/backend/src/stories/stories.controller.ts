@@ -111,6 +111,8 @@ export class StoriesController {
       closeFriendsListId: body.closeFriendsListId,
       ttlHours: body.ttlHours,
       stickers,
+      audioTitle: body.audioTitle,
+      audioUrl: body.audioUrl,
     });
   }
 

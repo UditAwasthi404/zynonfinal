@@ -14,10 +14,11 @@ import { NewPostModal } from "@/components/profile/new-post-modal";
 
 type NavKey =
   | "home"
+  | "search"
   | "explore"
   | "reels"
-  | "notifications"
   | "messages"
+  | "notifications"
   | "create"
   | "profile"
   | "more";
@@ -25,10 +26,10 @@ type NavKey =
 function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
   const common = {
     viewBox: "0 0 24 24",
-    className: "h-5 w-5",
+    className: "h-[22px] w-[22px]",
     fill: "none" as const,
     stroke: "currentColor",
-    strokeWidth: active ? 1.9 : 1.6,
+    strokeWidth: active ? 2.1 : 1.7,
   };
 
   switch (name) {
@@ -38,9 +39,16 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
-            d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z"
+            d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-5.5H10V21H5a1 1 0 0 1-1-1v-9.5z"
             fill={active ? "currentColor" : "none"}
           />
+        </svg>
+      );
+    case "search":
+      return (
+        <svg {...common}>
+          <circle cx="11" cy="11" r="6.5" />
+          <path strokeLinecap="round" d="m16 16 4 4" />
         </svg>
       );
     case "explore":
@@ -50,7 +58,7 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
-            d="m9.2 14.8 5.2-1.6 1.6-5.2-5.2 1.6L9.2 14.8z"
+            d="m9 15 5-1.5L15.5 8 10.5 9.5 9 15z"
             fill={active ? "currentColor" : "none"}
           />
         </svg>
@@ -58,18 +66,8 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
     case "reels":
       return (
         <svg {...common}>
-          <rect x="4" y="3.5" width="16" height="17" rx="3" />
-          <path strokeLinecap="round" d="M8 3.5v17M16 3.5v17M4 9h16M4 15h16" />
-        </svg>
-      );
-    case "notifications":
-      return (
-        <svg {...common}>
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 1 1-6 0v-1m6 0H9"
-          />
+          <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+          <path strokeLinecap="round" d="M9.5 3.5v17M14.5 3.5v17M3.5 9h17M3.5 15h17" />
         </svg>
       );
     case "messages":
@@ -78,26 +76,33 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
-            d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4 3v-3H6.5A2.5 2.5 0 0 1 4 13.5v-7z"
+            d="M4 7.5A3.5 3.5 0 0 1 7.5 4h9A3.5 3.5 0 0 1 20 7.5v6a3.5 3.5 0 0 1-3.5 3.5H11l-4.5 3v-3H7.5A3.5 3.5 0 0 1 4 13.5v-6z"
+            fill={active ? "currentColor" : "none"}
+          />
+        </svg>
+      );
+    case "notifications":
+      return (
+        <svg {...common}>
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 21s-6.8-4.4-9.5-8C.8 10.4 1.4 6.8 4.3 5.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 7.7-1.3c2.9 1.5 3.5 5.1 1.8 7.7C18.8 16.6 12 21 12 21z"
             fill={active ? "currentColor" : "none"}
           />
         </svg>
       );
     case "create":
       return (
-        <svg {...common}>
-          <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
-          <path strokeLinecap="round" d="M12 8.5v7M8.5 12h7" />
+        <svg {...common} strokeWidth={2.2}>
+          <path strokeLinecap="round" d="M12 7v10M7 12h10" />
         </svg>
       );
     case "profile":
       return (
         <svg {...common}>
           <circle cx="12" cy="9" r="3.2" fill={active ? "currentColor" : "none"} />
-          <path
-            strokeLinecap="round"
-            d="M6.2 18.8c1.5-2.5 3.5-3.6 5.8-3.6s4.3 1.1 5.8 3.6"
-          />
+          <path strokeLinecap="round" d="M6.2 18.5c1.4-2.4 3.4-3.5 5.8-3.5s4.4 1.1 5.8 3.5" />
         </svg>
       );
     case "more":
@@ -119,23 +124,21 @@ export function AppShell({
   children,
   onCreate,
   wide = false,
-  hideMobileNav = false,
 }: {
   children: ReactNode;
   onCreate?: () => void;
   wide?: boolean;
-  /** Full-bleed surfaces (Reels) keep a translucent bar but may opt out. */
-  hideMobileNav?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
-  const { resolved, toggleTheme } = useTheme();
+  const { toggleTheme } = useTheme();
   const [createOpen, setCreateOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [notifUnread, setNotifUnread] = useState(0);
   const [msgUnread, setMsgUnread] = useState(0);
-  const moreRef = useRef<HTMLLIElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -150,11 +153,10 @@ export function AppShell({
         .catch(() => undefined);
     };
     const refreshMessages = () => {
-      void cachedQuery(
-        MsgKeys.unread,
-        () => api.messagesUnreadCount(),
-        { ttlMs: CacheTTL.msgUnread, staleWhileRevalidate: true },
-      )
+      void cachedQuery(MsgKeys.unread, () => api.messagesUnreadCount(), {
+        ttlMs: CacheTTL.msgUnread,
+        staleWhileRevalidate: true,
+      })
         .then((r) => {
           if (!cancelled) {
             setMsgUnread(r.count);
@@ -166,7 +168,6 @@ export function AppShell({
 
     const warmUnread = cachePeek<{ count: number }>(MsgKeys.unread);
     if (warmUnread) setMsgUnread(warmUnread.count);
-
     refreshNotifs();
     refreshMessages();
 
@@ -191,7 +192,6 @@ export function AppShell({
     });
 
     getRealtimeSocket()?.connect();
-
     return () => {
       cancelled = true;
       offNotif();
@@ -217,7 +217,6 @@ export function AppShell({
     };
   }, [moreOpen]);
 
-  // ⌘K / Ctrl+K or "/" opens search (when not typing in a field)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
@@ -229,9 +228,8 @@ export function AppShell({
       if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         router.push("/search");
-        return;
       }
-      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.key === "/" && !typing) {
         e.preventDefault();
         router.push("/search");
       }
@@ -256,48 +254,26 @@ export function AppShell({
     badge?: number;
   };
 
-  const desktopItems: NavItem[] = [
+  const items: NavItem[] = [
     { key: "home", href: "/", label: "Home", exact: true },
+    { key: "search", href: "/search", label: "Search" },
     { key: "explore", href: "/explore", label: "Explore" },
     { key: "reels", href: "/reels", label: "Reels" },
-    {
-      key: "messages",
-      href: "/messages",
-      label: "Messages",
-      badge: msgUnread,
-    },
+    { key: "messages", href: "/messages", label: "Messages", badge: msgUnread },
     {
       key: "notifications",
       href: "/notifications",
       label: "Notifications",
       badge: notifUnread,
     },
-    { key: "create", label: "Create", action: openCreate },
-    {
-      key: "profile",
-      href: `/${user.username}`,
-      label: "Profile",
-      exact: true,
-    },
   ];
 
-  /** Five labeled destinations on phones. */
   const mobileItems: NavItem[] = [
     { key: "home", href: "/", label: "Home", exact: true },
-    { key: "reels", href: "/reels", label: "Reels" },
+    { key: "search", href: "/search", label: "Search" },
     { key: "create", label: "Create", action: openCreate },
-    {
-      key: "messages",
-      href: "/messages",
-      label: "Chats",
-      badge: msgUnread,
-    },
-    {
-      key: "profile",
-      href: `/${user.username}`,
-      label: "Me",
-      exact: true,
-    },
+    { key: "reels", href: "/reels", label: "Reels" },
+    { key: "profile", href: `/${user.username}`, label: "You", exact: true },
   ];
 
   function isActive(item: NavItem) {
@@ -307,267 +283,289 @@ export function AppShell({
       : pathname.startsWith(item.href);
   }
 
-  function onNavActivate(item: NavItem) {
-    if (item.action) {
-      item.action();
-      return;
-    }
-    if (!item.href) return;
-    if (isActive(item)) {
+  function onActiveTap(item: NavItem) {
+    if (item.href === "/") {
       window.scrollTo({ top: 0, behavior: "smooth" });
-      if (item.href === "/") router.refresh();
-      return;
+      router.refresh();
     }
-    router.push(item.href);
   }
 
-  function renderDesktopItem(item: NavItem) {
-    const active = isActive(item);
-    const className = [
-      "relative flex h-11 w-full items-center justify-center gap-3 rounded-full px-0 text-sm font-semibold transition-colors xl:justify-start xl:px-3.5",
-      active
-        ? "bg-[var(--z-accent-soft)] text-[var(--z-accent)]"
-        : "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
-    ].join(" ");
-
-    const content = (
-      <>
-        <span className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center">
-          <NavIcon name={item.key} active={active} />
-          {item.badge && item.badge > 0 ? (
-            <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--z-accent)] px-1 text-[10px] font-semibold text-[var(--z-ink-fg)] xl:hidden">
-              {formatBadge(item.badge)}
-            </span>
-          ) : null}
-        </span>
-        <span className="hidden truncate xl:inline">{item.label}</span>
-        {item.badge && item.badge > 0 ? (
-          <span className="ml-auto hidden rounded-full bg-[var(--z-accent)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--z-ink-fg)] xl:inline">
-            {formatBadge(item.badge)}
-          </span>
-        ) : null}
-      </>
-    );
-
-    if (item.action) {
-      return (
-        <button
-          type="button"
-          onClick={item.action}
-          className={className}
-          aria-label={item.label}
-        >
-          {content}
-        </button>
-      );
-    }
-
-    return (
-      <Link
-        href={item.href!}
-        className={className}
-        aria-current={active ? "page" : undefined}
-        onClick={(e) => {
-          if (isActive(item)) {
-            e.preventDefault();
-            onNavActivate(item);
-          }
-        }}
-      >
-        {content}
-      </Link>
-    );
+  function submitSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const q = query.trim();
+    router.push(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
   }
 
   return (
-    <div className="flex min-h-dvh w-full min-w-0 overflow-x-hidden text-[var(--z-text)]">
-      <aside className="sticky top-0 z-20 hidden h-dvh w-[var(--z-sidebar-collapsed)] shrink-0 border-r border-[var(--z-border)] bg-[var(--z-surface)]/90 backdrop-blur-md md:flex xl:w-[var(--z-sidebar)]">
-        <nav
-          className="flex h-full w-full flex-col px-2 py-5 xl:px-3"
-          aria-label="Main"
-        >
-          <Link
-            href="/"
-            className="mb-6 flex h-12 items-center justify-center gap-2.5 xl:justify-start xl:px-3"
-          >
+    <div className="min-h-dvh w-full text-[var(--z-text)]">
+      <aside className="z-rail" aria-label="Main">
+        <div className="flex flex-col gap-6">
+          <Link href="/" className="flex items-center gap-2.5 px-2 one-press">
             <span className="z-mark" aria-hidden>
               Z
             </span>
-            <span className="hidden font-display text-[1.35rem] font-bold tracking-[-0.035em] text-[var(--z-text)] xl:inline">
-              Zynon
-            </span>
+            <span className="z-logo text-[22px]">Zynon</span>
           </Link>
 
-          <ul className="flex flex-1 flex-col gap-0.5">
-            {desktopItems.map((item) => (
-              <li key={item.key}>{renderDesktopItem(item)}</li>
-            ))}
+          <nav className="flex flex-col gap-1">
+            {items.map((item) => {
+              const active = isActive(item);
+              return (
+                <Link
+                  key={item.key}
+                  href={item.href!}
+                  className="z-rail-item"
+                  data-active={active || undefined}
+                  aria-current={active ? "page" : undefined}
+                  onClick={(e) => {
+                    if (active) {
+                      e.preventDefault();
+                      onActiveTap(item);
+                    }
+                  }}
+                >
+                  <span className="relative">
+                    <NavIcon name={item.key} active={active} />
+                    {item.badge && item.badge > 0 ? (
+                      <span className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[var(--z-like)] px-1 text-[9px] font-bold text-white">
+                        {formatBadge(item.badge)}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
 
-            <li className="relative" ref={moreRef}>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="z-rail-create"
+            >
+              <NavIcon name="create" />
+              <span>Create</span>
+            </button>
+
+            <Link
+              href={`/${user.username}`}
+              className="z-rail-item"
+              data-active={
+                pathname === `/${user.username}` ? true : undefined
+              }
+            >
+              <Avatar
+                src={user.avatarUrl}
+                name={user.username}
+                size="sm"
+                className="!h-8 !w-8 ring-2 ring-[var(--z-like)]"
+              />
+              <span>Profile</span>
+            </Link>
+          </nav>
+        </div>
+
+        <div className="relative flex flex-col gap-1 pt-4" ref={moreRef}>
+          <Link
+            href="/settings"
+            className="z-rail-item justify-between"
+          >
+            <div className="min-w-0 text-left">
+              <p className="truncate text-[12px] font-semibold text-[var(--z-text)]">
+                {user.fullName || user.username}
+              </p>
+              <p className="truncate text-[11px] text-[var(--z-muted)]">
+                @{user.username}
+              </p>
+            </div>
+            <NavIcon name="more" />
+          </Link>
+          <button
+            type="button"
+            className="z-rail-item"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+          >
+            <NavIcon name="more" active={moreOpen} />
+            <span>More</span>
+          </button>
+          {moreOpen ? (
+            <div
+              role="menu"
+              className="absolute bottom-14 left-0 z-50 w-56 overflow-hidden rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] py-1.5 shadow-[var(--z-shadow)] z-scale-in"
+            >
+              {[
+                { href: "/settings", label: "Settings" },
+                { href: "/settings/saved", label: "Saved" },
+                { href: "/notes", label: "Notes" },
+                { href: "/drafts", label: "Drafts" },
+              ].map((row) => (
+                <Link
+                  key={row.href}
+                  href={row.href}
+                  role="menuitem"
+                  className="block px-4 py-2.5 text-[13px] font-medium hover:bg-[var(--z-hover)]"
+                  onClick={() => setMoreOpen(false)}
+                >
+                  {row.label}
+                </Link>
+              ))}
               <button
                 type="button"
-                onClick={() => setMoreOpen((v) => !v)}
-                className={[
-                  "relative flex h-11 w-full items-center justify-center gap-3 rounded-full px-0 text-sm font-semibold transition-colors xl:justify-start xl:px-3.5",
-                  moreOpen
-                    ? "bg-[var(--z-accent-soft)] text-[var(--z-accent)]"
-                    : "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
-                ].join(" ")}
-                aria-expanded={moreOpen}
-                aria-haspopup="menu"
-                aria-label="More"
+                role="menuitem"
+                className="block w-full px-4 py-2.5 text-left text-[13px] font-medium hover:bg-[var(--z-hover)]"
+                onClick={() => {
+                  toggleTheme();
+                  setMoreOpen(false);
+                }}
               >
-                <NavIcon name="more" active={moreOpen} />
-                <span className="hidden truncate xl:inline">More</span>
+                Appearance
               </button>
-              {moreOpen ? (
-                <div
-                  role="menu"
-                  className="absolute bottom-12 left-0 z-40 w-56 overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] py-1 shadow-[var(--z-shadow)] xl:left-2"
-                >
-                  {[
-                    { href: "/settings/saved", label: "Saved" },
-                    { href: "/settings/insights", label: "Insights" },
-                    { href: "/settings/archive", label: "Archive" },
-                    { href: "/settings", label: "Settings" },
-                    { href: "/channels", label: "Channels" },
-                    { href: "/notes", label: "Notes" },
-                    { href: "/drafts", label: "Drafts" },
-                  ].map((row) => (
-                    <Link
-                      key={row.href}
-                      href={row.href}
-                      role="menuitem"
-                      className="block px-4 py-2.5 text-sm font-medium hover:bg-[var(--z-hover)]"
-                      onClick={() => setMoreOpen(false)}
-                    >
-                      {row.label}
-                    </Link>
-                  ))}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="block w-full px-4 py-2.5 text-left text-sm font-medium hover:bg-[var(--z-hover)]"
-                    onClick={() => {
-                      toggleTheme();
-                      setMoreOpen(false);
-                    }}
-                  >
-                    {resolved === "dark" ? "Switch to light" : "Switch to dark"}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="block w-full border-t border-[var(--z-border)] px-4 py-2.5 text-left text-sm font-semibold text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      if (!window.confirm("Log out of Zynon?")) return;
-                      void logout().then(() => {
-                        window.location.href = "/login";
-                      });
-                    }}
-                  >
-                    Log out
-                  </button>
-                </div>
-              ) : null}
-            </li>
-          </ul>
-        </nav>
+              <div className="my-1 border-t border-[var(--z-border)]" />
+              <button
+                type="button"
+                role="menuitem"
+                className="block w-full px-4 py-2.5 text-left text-[13px] font-semibold text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
+                onClick={() => {
+                  setMoreOpen(false);
+                  void logout().then(() => {
+                    window.location.href = "/login";
+                  });
+                }}
+              >
+                Log out
+              </button>
+            </div>
+          ) : null}
+        </div>
       </aside>
+
+      <header className="z-topbar">
+        <form
+          onSubmit={submitSearch}
+          className="flex max-w-sm flex-1 items-center gap-2 rounded-full bg-[var(--z-surface)] px-4 py-2"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4 shrink-0 text-[var(--z-muted)]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden
+          >
+            <circle cx="11" cy="11" r="6.5" />
+            <path strokeLinecap="round" d="m16 16 4 4" />
+          </svg>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search creators, audio, tags…"
+            className="w-full bg-transparent text-[13px] text-[var(--z-text)] placeholder:text-[var(--z-muted)] focus:outline-none"
+          />
+        </form>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href="/messages"
+            className="z-icon-btn relative"
+            aria-label="Messages"
+          >
+            <NavIcon name="messages" />
+            {msgUnread > 0 ? (
+              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--z-like)]" />
+            ) : null}
+          </Link>
+          <button
+            type="button"
+            className="z-icon-btn"
+            aria-label="Appearance"
+            onClick={() => toggleTheme()}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-[20px] w-[20px]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path
+                strokeLinecap="round"
+                d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+              />
+            </svg>
+          </button>
+          <Link href={`/${user.username}`} className="ml-1 one-press">
+            <Avatar
+              src={user.avatarUrl}
+              name={user.username}
+              size="sm"
+              className="!h-8 !w-8"
+            />
+          </Link>
+        </div>
+      </header>
 
       <div
         className={[
-          "flex min-h-dvh min-w-0 flex-1 flex-col",
-          hideMobileNav
-            ? ""
-            : "pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] md:pb-0",
-          wide ? "overflow-hidden md:h-dvh" : "",
+          "min-h-dvh pt-[var(--z-nav-h)] pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:pl-[var(--z-sidebar)] md:pb-0",
+          wide ? "overflow-hidden" : "",
         ].join(" ")}
       >
         {children}
       </div>
 
-      {!hideMobileNav ? (
-        <nav
-          className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(4.25rem+env(safe-area-inset-bottom,0px))] items-stretch justify-around border-t border-[var(--z-border)] bg-[var(--z-surface)]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md md:hidden"
-          aria-label="Mobile"
-        >
-          {mobileItems.map((item) => {
-            const active = isActive(item);
-            const isCreate = item.key === "create";
-            const className = [
-              "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 pt-1.5 transition-colors",
-              isCreate
-                ? "text-[var(--z-accent)]"
-                : active
-                  ? "text-[var(--z-accent)]"
-                  : "text-[var(--z-muted)]",
-            ].join(" ");
-
-            const iconWrap = isCreate ? (
-              <span className="mb-0.5 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--z-accent)] text-[var(--z-ink-fg)] shadow-[var(--z-shadow-soft)]">
-                <NavIcon name={item.key} active />
-              </span>
-            ) : (
-              <span className="relative inline-flex h-6 w-6 items-center justify-center">
-                <NavIcon name={item.key} active={active} />
-                {item.badge && item.badge > 0 ? (
-                  <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-[var(--z-accent)] ring-2 ring-[var(--z-surface)]" />
-                ) : null}
-              </span>
-            );
-
-            if (item.action) {
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-label={item.label}
-                  onClick={item.action}
-                  className={className}
-                >
-                  {iconWrap}
-                  <span
-                    className={[
-                      "max-w-full truncate text-[11px] leading-none",
-                      active || isCreate ? "font-bold" : "font-medium",
-                    ].join(" ")}
-                  >
-                    {item.label}
-                  </span>
-                </button>
-              );
-            }
-
+      <nav className="z-mobile-nav" aria-label="Primary">
+        {mobileItems.map((item) => {
+          const active = isActive(item);
+          if (item.action) {
             return (
-              <Link
+              <button
                 key={item.key}
-                href={item.href!}
+                type="button"
                 aria-label={item.label}
-                aria-current={active ? "page" : undefined}
-                className={className}
-                onClick={(e) => {
-                  if (isActive(item)) {
-                    e.preventDefault();
-                    onNavActivate(item);
-                  }
-                }}
+                onClick={item.action}
+                className="flex flex-1 items-center justify-center"
               >
-                {iconWrap}
-                <span
-                  className={[
-                    "max-w-full truncate text-[11px] leading-none",
-                    active ? "font-bold" : "font-medium",
-                  ].join(" ")}
-                >
-                  {item.label}
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--z-create-grad)] text-white shadow-lg">
+                  <NavIcon name="create" />
                 </span>
-              </Link>
+              </button>
             );
-          })}
-        </nav>
-      ) : null}
+          }
+          return (
+            <Link
+              key={item.key}
+              href={item.href!}
+              aria-label={item.label}
+              aria-current={active ? "page" : undefined}
+              className={[
+                "flex flex-1 items-center justify-center",
+                active ? "text-[var(--z-text)]" : "text-[var(--z-muted)]",
+              ].join(" ")}
+              onClick={(e) => {
+                if (active) {
+                  e.preventDefault();
+                  onActiveTap(item);
+                }
+              }}
+            >
+              {item.key === "profile" ? (
+                <Avatar
+                  src={user.avatarUrl}
+                  name={user.username}
+                  size="sm"
+                  className={[
+                    "!h-6 !w-6",
+                    active ? "ring-2 ring-[var(--z-like)]" : "",
+                  ].join(" ")}
+                />
+              ) : (
+                <NavIcon name={item.key} active={active} />
+              )}
+            </Link>
+          );
+        })}
+      </nav>
 
       {!onCreate ? (
         <NewPostModal

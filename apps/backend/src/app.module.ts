@@ -15,6 +15,7 @@ import { InsightsModule } from './insights/insights.module';
 import { LiveModule } from './live/live.module';
 import { MessagesModule } from './messages/messages.module';
 import { ModerationModule } from './moderation/moderation.module';
+import { MusicModule } from './music/music.module';
 import { NotesModule } from './notes/notes.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PostsModule } from './posts/posts.module';
@@ -47,6 +48,7 @@ import { WaveExtrasModule } from './wave-extras/wave-extras.module';
     PostsModule,
     ReelsModule,
     NotesModule,
+    MusicModule,
     InsightsModule,
     LiveModule,
     ChannelsModule,

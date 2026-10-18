@@ -506,11 +506,35 @@ export const api = {
     >("/notes/tray");
   },
 
-  createNote(text: string) {
+  createNote(
+    text: string,
+    music?: { audioTitle?: string; audioUrl?: string },
+  ) {
     return request<{ id: string; text: string }>("/notes", {
       method: "POST",
-      body: { text },
+      body: {
+        text,
+        ...(music?.audioTitle ? { audioTitle: music.audioTitle } : {}),
+        ...(music?.audioUrl ? { audioUrl: music.audioUrl } : {}),
+      },
     });
+  },
+
+  searchMusic(q: string, limit = 12) {
+    const params = new URLSearchParams({
+      q,
+      limit: String(limit),
+    });
+    return request<
+      {
+        id: string;
+        videoId: string;
+        title: string;
+        artist: string;
+        thumbnailUrl: string | null;
+        url: string;
+      }[]
+    >(`/music/search?${params}`);
   },
 
   deleteNote(id: string) {
@@ -1464,6 +1488,8 @@ export const api = {
     closeFriendsListId?: string;
     ttlHours?: number;
     stickers?: StorySticker[];
+    audioTitle?: string;
+    audioUrl?: string;
   }) {
     const sign = await signCloudinaryUpload("stories");
     if (sign.provider === "cloudinary") {
@@ -1478,6 +1504,8 @@ export const api = {
           closeFriendsListId: input.closeFriendsListId,
           ttlHours: input.ttlHours,
           stickers: input.stickers,
+          audioTitle: input.audioTitle,
+          audioUrl: input.audioUrl,
         },
       });
     }
@@ -1490,6 +1518,8 @@ export const api = {
     if (input.ttlHours) form.append("ttlHours", String(input.ttlHours));
     if (input.stickers?.length)
       form.append("stickers", JSON.stringify(input.stickers));
+    if (input.audioTitle) form.append("audioTitle", input.audioTitle);
+    if (input.audioUrl) form.append("audioUrl", input.audioUrl);
     return requestMultipart<StoryItem>("/stories", form);
   },
 

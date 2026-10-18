@@ -19,6 +19,8 @@ import type { MediaKind, PostItem } from "@/lib/types";
 export type UploadJob = {
   id: string;
   status: "queued" | "uploading" | "publishing" | "done" | "error";
+  /** Approximate 0–100 for determinate UI (stage-based until XHR progress lands). */
+  progress: number;
   previewUrl: string;
   caption: string;
   altText?: string;
@@ -26,6 +28,7 @@ export type UploadJob = {
   isReel?: boolean;
   alsoOnFeed?: boolean;
   audioTitle?: string;
+  audioUrl?: string;
   taggedUsernames?: string[];
   mode: "file" | "url";
   file?: File;
@@ -51,6 +54,7 @@ type UploadQueueContextValue = {
     isReel?: boolean;
     alsoOnFeed?: boolean;
     audioTitle?: string;
+    audioUrl?: string;
     taggedUsernames?: string[];
     previewUrl: string;
   }) => string;
@@ -93,7 +97,11 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         const next = jobsRef.current.find((j) => j.status === "queued");
         if (!next) break;
 
-        updateJob(next.id, { status: "uploading", error: undefined });
+        updateJob(next.id, {
+          status: "uploading",
+          progress: 12,
+          error: undefined,
+        });
         try {
           let imageUrl = next.imageUrl?.trim() ?? "";
           let mediaType: MediaKind = next.mediaType ?? "IMAGE";
@@ -104,17 +112,26 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
               next.files?.length ? next.files : next.file ? [next.file] : [];
             if (!batch.length) throw new ApiError("Missing file", 400);
             const uploaded = [];
-            for (const file of batch) {
+            for (let i = 0; i < batch.length; i++) {
+              const file = batch[i]!;
               uploaded.push(await api.uploadPostImage(file));
+              const pct = 12 + Math.round(((i + 1) / batch.length) * 58);
+              updateJob(next.id, { progress: Math.min(70, pct) });
             }
             mediaUrls = uploaded.map((u) => u.imageUrl);
             imageUrl = mediaUrls[0]!;
             mediaType = uploaded[0]!.mediaType;
           } else {
             mediaType = inferMediaKind(imageUrl, next.mediaType);
+            updateJob(next.id, { progress: 55 });
           }
 
-          updateJob(next.id, { status: "publishing", imageUrl, mediaType });
+          updateJob(next.id, {
+            status: "publishing",
+            progress: 82,
+            imageUrl,
+            mediaType,
+          });
           const post = await api.createPost({
             imageUrl,
             mediaUrls,
@@ -128,6 +145,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             isReel: next.isReel,
             alsoOnFeed: next.alsoOnFeed,
             audioTitle: next.audioTitle,
+            audioUrl: next.audioUrl,
           });
 
           void api.clearDraft().catch(() => undefined);
@@ -136,7 +154,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
           cacheInvalidate("profile-posts:");
           prependCachedPost(post);
           notifyUploaded(post);
-          updateJob(next.id, { status: "done", post });
+          updateJob(next.id, { status: "done", progress: 100, post });
 
           // Auto-dismiss success after a beat
           window.setTimeout(() => {
@@ -151,6 +169,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         } catch (err) {
           updateJob(next.id, {
             status: "error",
+            progress: 0,
             error:
               err instanceof ApiError
                 ? err.message
@@ -180,6 +199,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       isReel?: boolean;
       alsoOnFeed?: boolean;
       audioTitle?: string;
+      audioUrl?: string;
       taggedUsernames?: string[];
       previewUrl: string;
     }) => {
@@ -197,6 +217,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       const job: UploadJob = {
         id,
         status: "queued",
+        progress: 0,
         previewUrl: input.previewUrl,
         caption: input.caption?.trim() ?? "",
         altText: input.altText?.trim() || undefined,
@@ -204,6 +225,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         isReel: input.isReel,
         alsoOnFeed: input.alsoOnFeed,
         audioTitle: input.audioTitle?.trim() || undefined,
+        audioUrl: input.audioUrl?.trim() || undefined,
         taggedUsernames: input.taggedUsernames,
         mode: files?.length || input.file ? "file" : "url",
         file: primary,
@@ -235,7 +257,9 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   const retryJob = useCallback((id: string) => {
     setJobs((prev) =>
       prev.map((j) =>
-        j.id === id ? { ...j, status: "queued", error: undefined } : j,
+        j.id === id
+          ? { ...j, status: "queued", progress: 0, error: undefined }
+          : j,
       ),
     );
   }, []);
@@ -275,7 +299,7 @@ function UploadStatusBar() {
   if (visible.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-[70] flex flex-col items-end gap-2 px-3 md:bottom-4 md:right-4 md:left-auto md:w-[360px] md:px-0">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-[70] flex flex-col items-end gap-2 px-3 md:bottom-4 md:right-4 md:left-auto md:w-[360px] md:px-0">
       {visible.map((job) => (
         <div
           key={job.id}
@@ -313,12 +337,27 @@ function UploadStatusBar() {
                   ? "Publishing…"
                   : "Uploading in background…"}
             </p>
-            <p className="truncate text-xs text-[var(--z-muted)]">
-              {job.error ??
-                (job.caption
-                  ? job.caption
-                  : "You can keep using Zynon")}
-            </p>
+            {job.status === "error" ? (
+              <p className="truncate text-xs text-[var(--z-muted)]">
+                {job.error ?? "Something went wrong"}
+              </p>
+            ) : (
+              <>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--z-surface-soft)]">
+                  <div
+                    className="h-full rounded-full transition-[width] duration-300"
+                    style={{
+                      width: `${job.progress}%`,
+                      background: "var(--z-create-grad)",
+                    }}
+                  />
+                </div>
+                <p className="mt-1 truncate text-[10px] font-semibold text-[var(--z-muted)]">
+                  {job.progress}%
+                  {job.caption ? ` · ${job.caption}` : " · Keep browsing"}
+                </p>
+              </>
+            )}
           </div>
           {job.status === "error" ? (
             <div className="flex shrink-0 flex-col gap-1">
@@ -337,9 +376,7 @@ function UploadStatusBar() {
                 Dismiss
               </button>
             </div>
-          ) : (
-            <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-[var(--z-border)] border-t-[var(--z-accent)]" />
-          )}
+          ) : null}
         </div>
       ))}
     </div>

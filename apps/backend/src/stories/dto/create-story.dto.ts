@@ -45,8 +45,18 @@ export class CreateStoryDto {
   @IsInt()
   ttlHours?: number;
 
-  /** Stickers payload (text / mention / poll) */
+  /** Stickers payload (text / mention / poll / music) */
   @IsOptional()
   @IsArray()
   stickers?: unknown[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  audioTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  audioUrl?: string;
 }

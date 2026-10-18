@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MediaKind, UserStatus } from '@prisma/client';
+import { MediaKind, Prisma, UserStatus } from '@prisma/client';
 import { MessagesService } from '../messages/messages.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MediaUploadService } from '../storage/media-upload.service';
@@ -39,6 +39,8 @@ export class StoriesService {
       closeFriendsListId?: string;
       stickers?: unknown;
       ttlHours?: number;
+      audioTitle?: string;
+      audioUrl?: string;
     },
   ) {
     let imageUrl: string;
@@ -88,15 +90,33 @@ export class StoriesService {
       }
     }
 
-    const stickers = Array.isArray(opts.stickers) ? opts.stickers : [];
+    const audioTitle = opts.audioTitle?.trim();
+    const audioUrl = opts.audioUrl?.trim();
+    const baseStickers = Array.isArray(opts.stickers) ? opts.stickers : [];
+    const stickerPayload = [
+      ...baseStickers,
+      ...(audioTitle
+        ? [
+            {
+              type: 'music',
+              title: audioTitle,
+              ...(audioUrl ? { url: audioUrl } : {}),
+            },
+          ]
+        : []),
+    ];
+    const captionBase = opts.caption?.trim() || '';
+    const caption = audioTitle
+      ? [captionBase, `♪ ${audioTitle}`].filter(Boolean).join('\n')
+      : captionBase || null;
 
     const story = await this.prisma.story.create({
       data: {
         userId,
         imageUrl,
         mediaType,
-        caption: opts.caption?.trim() || null,
-        stickers,
+        caption,
+        stickers: stickerPayload as Prisma.InputJsonValue,
         closeFriendsOnly: Boolean(opts.closeFriendsOnly),
         closeFriendsListId,
         ttlHours,

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ApiError, api } from "@/lib/api";
 import { postAbsoluteUrl } from "@/lib/post-url";
 import type { PostItem } from "@/lib/types";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
 import { MoreIcon } from "./post-icons";
 
@@ -28,6 +29,7 @@ export function PostMenu({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const isOwn = Boolean(post.isOwn);
 
   useEffect(() => setMounted(true), []);
@@ -79,11 +81,11 @@ export function PostMenu({
 
   async function remove() {
     if (busy) return;
-    if (!window.confirm("Delete this post? This can’t be undone.")) return;
     setBusy(true);
     setError(null);
     try {
       await api.deletePost(post.id);
+      setConfirmDelete(false);
       setOpen(false);
       onDeleted?.();
       toast.message("Post deleted");
@@ -215,7 +217,7 @@ export function PostMenu({
           <div className="fixed inset-0 z-[240] flex items-end justify-center sm:items-center sm:p-4">
             <button
               type="button"
-              className="absolute inset-0 bg-black/50 backdrop-blur-[1px]"
+              className="absolute inset-0 bg-black/50"
               aria-label="Close menu"
               onClick={() => setOpen(false)}
             />
@@ -284,7 +286,11 @@ export function PostMenu({
               ) : (
                 <>
                   <div className="mx-4 my-1 border-t border-[var(--z-border)]" />
-                  <SheetItem danger onClick={() => void remove()} disabled={busy}>
+                  <SheetItem
+                    danger
+                    onClick={() => setConfirmDelete(true)}
+                    disabled={busy}
+                  >
                     Delete
                   </SheetItem>
                 </>
@@ -321,6 +327,17 @@ export function PostMenu({
         <MoreIcon />
       </button>
       {sheet}
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this post?"
+        description="This can’t be undone. The post will be removed from your profile and the feed."
+        confirmLabel="Delete"
+        cancelLabel="Keep post"
+        tone="danger"
+        busy={busy}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => void remove()}
+      />
     </>
   );
 }

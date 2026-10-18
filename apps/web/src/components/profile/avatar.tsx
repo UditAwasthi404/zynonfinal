@@ -25,7 +25,7 @@ export function Avatar({ src, name, size = "md", className = "" }: AvatarProps) 
         src={resolved}
         alt={name}
         className={[
-          "shrink-0 rounded-full object-cover bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]",
+          "shrink-0 rounded-full object-cover bg-[var(--z-surface-soft)]",
           sizes[size],
           className,
         ].join(" ")}
@@ -36,7 +36,7 @@ export function Avatar({ src, name, size = "md", className = "" }: AvatarProps) 
   return (
     <div
       className={[
-        "flex shrink-0 items-center justify-center rounded-full bg-[var(--z-accent-soft)] font-semibold text-[var(--z-accent)] ring-1 ring-[var(--z-border)]",
+        "flex shrink-0 items-center justify-center rounded-full bg-[var(--z-surface-soft)] font-semibold text-[var(--z-muted)]",
         sizes[size],
         className,
       ].join(" ")}

@@ -1,42 +1,60 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { isVideoMedia } from "@/lib/media-kind";
 import type { MediaKind } from "@/lib/types";
 import { useUploadQueue } from "@/providers/upload-queue-provider";
-import { Button } from "@/components/ui/button";
-import { Field, Input, Textarea } from "@/components/ui/field";
-import { Modal } from "./modal";
+import { CaptionComposer } from "@/components/create/caption-composer";
+import { CreateWizardShell } from "@/components/create/create-wizard-shell";
+import {
+  MediaEditStage,
+  type MediaTag,
+} from "@/components/create/media-edit-stage";
+import { MediaDropzone } from "@/components/create/media-dropzone";
+import {
+  MusicSearchPicker,
+  trackLabel,
+  type MusicTrack,
+} from "@/components/create/music-search-picker";
+import {
+  formatBytes,
+  prepareMediaFile,
+} from "@/components/create/prepare-media";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field, Input } from "@/components/ui/field";
+import { InlineAlert } from "@/components/ui/inline-alert";
 
 const ACCEPT =
   "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime";
 const MAX_IMAGE = 8 * 1024 * 1024;
 const MAX_VIDEO = 50 * 1024 * 1024;
 
+const STEPS = [
+  { id: "media", label: "Media" },
+  { id: "edit", label: "Edit & tag" },
+  { id: "share", label: "Caption" },
+];
+
+const STICKER_PRESETS = ["✨", "🔥", "💛", "🎬", "🎨", "📌"];
+
 function kindOf(file: File): MediaKind {
   return file.type.startsWith("video/") ? "VIDEO" : "IMAGE";
-}
-
-function formatBytes(n: number) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function NewPostModal({
   open,
   onClose,
   onQueued,
+  defaultAsReel = false,
 }: {
   open: boolean;
   onClose: () => void;
-  /** Fired when the post is handed to the background upload queue */
   onQueued?: () => void;
+  defaultAsReel?: boolean;
 }) {
-  const inputId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
   const transferredBlobs = useRef(new Set<string>());
+  const [step, setStep] = useState(0);
   const [mode, setMode] = useState<"upload" | "url">("upload");
   const [files, setFiles] = useState<File[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -46,21 +64,48 @@ export function NewPostModal({
   const [location, setLocation] = useState("");
   const [asReel, setAsReel] = useState(false);
   const [alsoOnFeed, setAlsoOnFeed] = useState(false);
-  const [audioTitle, setAudioTitle] = useState("");
-  const [tagsInput, setTagsInput] = useState("");
-  const [tagChips, setTagChips] = useState<string[]>([]);
-  const [tagSuggestions, setTagSuggestions] = useState<
+  const [musicTrack, setMusicTrack] = useState<MusicTrack | null>(null);
+  const [showMusic, setShowMusic] = useState(false);
+  const [showCollab, setShowCollab] = useState(false);
+  const [showStickers, setShowStickers] = useState(false);
+  const [collabQuery, setCollabQuery] = useState("");
+  const [collabHits, setCollabHits] = useState<
     { username: string; fullName: string | null }[]
   >([]);
+  const [collabChips, setCollabChips] = useState<string[]>([]);
+  const [stickerChips, setStickerChips] = useState<string[]>([]);
+  const [customSticker, setCustomSticker] = useState("");
+  const [photoTags, setPhotoTags] = useState<MediaTag[]>([]);
+  const [aspect, setAspect] = useState<"original" | "1:1" | "4:5" | "16:9">(
+    "original",
+  );
+  const [audience, setAudience] = useState<"public" | "followers">("public");
   const [draftBanner, setDraftBanner] = useState<string | null>(null);
+  const [draftPrompt, setDraftPrompt] = useState<{
+    caption: string | null;
+    altText: string | null;
+    mediaUrls: string[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [showUrl, setShowUrl] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [prepNote, setPrepNote] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const { enqueuePost } = useUploadQueue();
   const draftTimer = useRef<number | null>(null);
+  const collabGen = useRef(0);
+
+  const dirty =
+    files.length > 0 ||
+    Boolean(imageUrl.trim()) ||
+    Boolean(caption.trim()) ||
+    Boolean(altText.trim()) ||
+    photoTags.length > 0 ||
+    collabChips.length > 0 ||
+    stickerChips.length > 0;
 
   useEffect(() => {
     if (!open) return;
+    setStep(0);
     setMode("upload");
     setFiles([]);
     setPreviewUrl(null);
@@ -68,16 +113,26 @@ export function NewPostModal({
     setCaption("");
     setAltText("");
     setLocation("");
-    setAsReel(false);
+    setAsReel(defaultAsReel);
     setAlsoOnFeed(false);
-    setAudioTitle("");
-    setTagsInput("");
-    setTagChips([]);
-    setTagSuggestions([]);
+    setMusicTrack(null);
+    setShowMusic(false);
+    setShowCollab(false);
+    setShowStickers(false);
+    setCollabQuery("");
+    setCollabHits([]);
+    setCollabChips([]);
+    setStickerChips([]);
+    setCustomSticker("");
+    setPhotoTags([]);
+    setAspect("original");
+    setAudience("public");
     setDraftBanner(null);
+    setDraftPrompt(null);
     setError(null);
-    setDragging(false);
-    setShowUrl(false);
+    setFieldError(null);
+    setPrepNote(null);
+    setPreparing(false);
 
     void api
       .getDraft()
@@ -88,25 +143,18 @@ export function NewPostModal({
           (draft.altText && draft.altText.length) ||
           draft.mediaUrls.length;
         if (!has) return;
-        if (!window.confirm("You have a saved draft. Resume it?")) return;
-        setCaption(draft.caption ?? "");
-        setAltText(draft.altText ?? "");
-        if (draft.mediaUrls[0]) {
-          setMode("url");
-          setShowUrl(true);
-          setImageUrl(draft.mediaUrls[0]);
-          setPreviewUrl(draft.mediaUrls[0]);
-        }
-        setDraftBanner("Draft restored — edits autosave.");
+        setDraftPrompt({
+          caption: draft.caption,
+          altText: draft.altText,
+          mediaUrls: draft.mediaUrls,
+        });
       })
       .catch(() => undefined);
-  }, [open]);
+  }, [open, defaultAsReel]);
 
   useEffect(() => {
     const primary = files[0];
-    if (!primary) {
-      return;
-    }
+    if (!primary) return;
     const url = URL.createObjectURL(primary);
     setPreviewUrl(url);
     return () => {
@@ -145,37 +193,83 @@ export function NewPostModal({
     };
   }, [open, caption, altText, imageUrl, mode, files.length]);
 
-  function pickFiles(list: FileList | File[] | null) {
+  useEffect(() => {
+    if (!showCollab || collabQuery.trim().length < 1) {
+      setCollabHits([]);
+      return;
+    }
+    const gen = ++collabGen.current;
+    const t = window.setTimeout(() => {
+      void api
+        .searchProfiles(collabQuery.trim())
+        .then((rows) => {
+          if (gen !== collabGen.current) return;
+          setCollabHits(
+            rows.slice(0, 6).map((r) => ({
+              username: r.username,
+              fullName: r.fullName,
+            })),
+          );
+        })
+        .catch(() => {
+          if (gen === collabGen.current) setCollabHits([]);
+        });
+    }, 280);
+    return () => window.clearTimeout(t);
+  }, [showCollab, collabQuery]);
+
+  async function pickFiles(list: File[]) {
     setError(null);
-    setShowUrl(false);
+    setFieldError(null);
+    setPrepNote(null);
     setMode("upload");
     setImageUrl("");
-    if (!list || list.length === 0) {
+    if (!list.length) {
       setFiles([]);
       setPreviewUrl(null);
       return;
     }
     const allowed = ACCEPT.split(",");
     const next: File[] = [];
-    for (const raw of Array.from(list).slice(0, 10)) {
+    for (const raw of list.slice(0, 10)) {
       if (!allowed.includes(raw.type)) {
-        setError("Use images (JPEG/PNG/WebP/GIF) or videos (MP4/WebM/MOV)");
-        setFiles([]);
+        setFieldError(
+          "Use images (JPEG/PNG/WebP/GIF) or videos (MP4/WebM/MOV).",
+        );
         return;
       }
       const max = kindOf(raw) === "VIDEO" ? MAX_VIDEO : MAX_IMAGE;
       if (raw.size > max) {
-        setError(
+        setFieldError(
           kindOf(raw) === "VIDEO"
-            ? "Each video must be 50MB or smaller"
-            : "Each image must be 8MB or smaller",
+            ? "Each video must be 50MB or smaller."
+            : "Each image must be 8MB or smaller.",
         );
-        setFiles([]);
         return;
       }
       next.push(raw);
     }
-    setFiles(next);
+
+    setPreparing(true);
+    try {
+      const prepared: File[] = [];
+      let saved = 0;
+      for (const f of next) {
+        const result = await prepareMediaFile(f);
+        prepared.push(result.file);
+        if (result.compressed) {
+          saved += result.originalBytes - result.resultBytes;
+        }
+      }
+      setFiles(prepared);
+      setPhotoTags([]);
+      if (saved > 0) {
+        setPrepNote(`Optimized locally — saved ${formatBytes(saved)}`);
+      }
+      setStep(1);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function clearMedia() {
@@ -183,84 +277,80 @@ export function NewPostModal({
     setFiles([]);
     setImageUrl("");
     setPreviewUrl(null);
+    setPrepNote(null);
+    setPhotoTags([]);
     setError(null);
-    if (inputRef.current) inputRef.current.value = "";
+    setFieldError(null);
+    setStep(0);
   }
 
-  useEffect(() => {
-    const term = tagsInput.trim().replace(/^@/, "");
-    if (term.length < 1) {
-      setTagSuggestions([]);
-      return;
+  function validateStep(i: number): boolean {
+    setFieldError(null);
+    if (i === 0) {
+      const has =
+        mode === "upload" ? files.length > 0 : Boolean(imageUrl.trim());
+      if (!has) {
+        setFieldError("Add a photo or video to continue.");
+        return false;
+      }
     }
-    const t = window.setTimeout(() => {
-      void api
-        .searchProfiles(term)
-        .then((rows) =>
-          setTagSuggestions(
-            rows
-              .filter((r) => !tagChips.includes(r.username))
-              .slice(0, 6)
-              .map((r) => ({ username: r.username, fullName: r.fullName })),
-          ),
-        )
-        .catch(() => setTagSuggestions([]));
-    }, 200);
-    return () => window.clearTimeout(t);
-  }, [tagsInput, tagChips]);
-
-  function addTagChip(username: string) {
-    const u = username.replace(/^@/, "").trim().toLowerCase();
-    if (!u || tagChips.includes(u)) return;
-    setTagChips((prev) => [...prev, u].slice(0, 20));
-    setTagsInput("");
-    setTagSuggestions([]);
+    if (i === 2 && caption.length > 2200) {
+      setFieldError("Caption is too long.");
+      return false;
+    }
+    return true;
   }
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function share() {
     setError(null);
     try {
-      const fromInput = tagsInput
-        .split(/[\s,]+/)
-        .map((t) => t.replace(/^@/, "").trim().toLowerCase())
-        .filter(Boolean);
-      const taggedUsernames = [...new Set([...tagChips, ...fromInput])];
+      const taggedUsernames = [
+        ...new Set([
+          ...photoTags.map((t) => t.username),
+          ...collabChips,
+        ]),
+      ];
+      const stickerSuffix = stickerChips.length
+        ? `\n${stickerChips.join(" ")}`
+        : "";
+      const finalCaption = `${caption.trim()}${stickerSuffix}`.trim();
       const locationValue = location.trim() || undefined;
+      const music = musicTrack ? trackLabel(musicTrack) : undefined;
+
       if (mode === "upload") {
         if (!files.length || !previewUrl) {
           throw new ApiError("Choose a photo or video to upload", 400);
         }
-        // Hand blob to the upload queue; effect cleanup must not revoke it
         transferredBlobs.current.add(previewUrl);
         enqueuePost({
           file: files[0],
           files,
           previewUrl,
-          caption,
+          caption: finalCaption,
           altText,
           location: locationValue,
           taggedUsernames,
           isReel: asReel,
           alsoOnFeed: asReel ? alsoOnFeed : true,
-          audioTitle: asReel ? audioTitle.trim() || undefined : undefined,
+          audioTitle: music,
+          audioUrl: musicTrack?.url,
         });
         setFiles([]);
         setPreviewUrl(null);
-        if (inputRef.current) inputRef.current.value = "";
       } else {
         const finalUrl = imageUrl.trim();
         if (!finalUrl) throw new ApiError("Enter a media URL", 400);
         enqueuePost({
           imageUrl: finalUrl,
           previewUrl: finalUrl,
-          caption,
+          caption: finalCaption,
           altText,
           location: locationValue,
           taggedUsernames,
           isReel: asReel,
           alsoOnFeed: asReel ? alsoOnFeed : true,
-          audioTitle: asReel ? audioTitle.trim() || undefined : undefined,
+          audioTitle: music,
+          audioUrl: musicTrack?.url,
         });
       }
       onQueued?.();
@@ -270,376 +360,541 @@ export function NewPostModal({
     }
   }
 
-  const canSubmit =
-    mode === "upload" ? files.length > 0 : Boolean(imageUrl.trim());
   const preview =
     mode === "upload" ? previewUrl : imageUrl.trim() || null;
   const previewIsVideo =
     (files[0] && kindOf(files[0]) === "VIDEO") ||
     isVideoMedia(undefined, preview);
-  const hasMedia = Boolean(preview);
-  const pending = false;
+  const canShare =
+    mode === "upload" ? files.length > 0 : Boolean(imageUrl.trim());
 
   return (
-    <Modal open={open} title="New post" onClose={onClose} size="xl">
-      <form onSubmit={onSubmit} className="flex flex-col">
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[1.15fr_0.85fr]">
-          {/* Media stage */}
-          <div className="relative border-b border-[var(--z-border)] bg-[var(--z-surface-soft)] lg:border-b-0 lg:border-r">
-            <input
-              ref={inputRef}
-              id={inputId}
-              type="file"
-              accept={ACCEPT}
-              multiple
-              className="sr-only"
-              onChange={(e) => pickFiles(e.target.files)}
-            />
+    <>
+      <CreateWizardShell
+        open={open}
+        title="Create new post"
+        steps={STEPS}
+        stepIndex={step}
+        dirty={dirty}
+        wide={step === 2}
+        onClose={onClose}
+        onBack={step > 0 ? () => setStep((s) => s - 1) : undefined}
+        onNext={() => {
+          if (step < STEPS.length - 1) {
+            if (!validateStep(step)) return;
+            setStep((s) => s + 1);
+            return;
+          }
+          if (!validateStep(0) || !canShare) return;
+          share();
+        }}
+        nextLabel={step === STEPS.length - 1 ? "Share" : "Next"}
+        nextDisabled={
+          preparing || (step === 0 && !canShare && mode === "upload")
+        }
+        busy={preparing}
+        footerExtra={
+          prepNote ? (
+            <p className="text-[11px] font-medium text-[var(--z-success)]">
+              {prepNote}
+            </p>
+          ) : audience === "followers" ? (
+            <p className="text-[11px] text-[var(--z-muted)]">Followers only</p>
+          ) : null
+        }
+      >
+        <div className="space-y-4 p-4 sm:p-5">
+          {draftBanner ? (
+            <InlineAlert
+              tone="info"
+              onDismiss={() => setDraftBanner(null)}
+            >
+              {draftBanner}
+            </InlineAlert>
+          ) : null}
 
-            {!hasMedia ? (
-              <div
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    inputRef.current?.click();
-                  }
-                }}
-                onClick={() => inputRef.current?.click()}
-                onDragEnter={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={(e) => {
-                  e.preventDefault();
-                  if (e.currentTarget.contains(e.relatedTarget as Node)) return;
-                  setDragging(false);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragging(false);
-                  pickFiles(e.dataTransfer.files);
-                }}
-                className={[
-                  "flex min-h-[280px] cursor-pointer flex-col items-center justify-center gap-4 px-6 py-12 text-center transition-colors sm:min-h-[360px] lg:min-h-[440px]",
-                  dragging
-                    ? "bg-[var(--z-accent-soft)]"
-                    : "hover:bg-[color-mix(in_srgb,var(--z-surface-soft)_70%,var(--z-hover))]",
-                ].join(" ")}
-              >
-                <span
-                  className={[
-                    "flex h-14 w-14 items-center justify-center rounded-2xl border transition-colors",
-                    dragging
-                      ? "border-[var(--z-accent)] bg-[var(--z-surface)] text-[var(--z-accent)]"
-                      : "border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-muted)]",
-                  ].join(" ")}
-                  aria-hidden
+          {step === 0 ? (
+            <div className="space-y-4">
+              {!preview ? (
+                <MediaDropzone
+                  accept={ACCEPT}
+                  multiple
+                  disabled={preparing}
+                  onFiles={(f) => void pickFiles(f)}
+                  hint="Drag photos or videos · up to 10 · 8MB images · 50MB video"
+                  className="min-h-[320px]"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-6 w-6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
+                  <span
+                    className="flex h-16 w-16 items-center justify-center rounded-2xl text-white shadow-lg"
+                    style={{ background: "var(--z-create-grad)" }}
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 16V4m0 0 4 4m-4-4-4 4M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"
-                    />
-                  </svg>
-                </span>
-                <div>
-                  <p className="font-display text-lg font-semibold tracking-[-0.03em] text-[var(--z-text)]">
-                    {dragging ? "Drop to add" : "Drag media here"}
-                  </p>
-                  <p className="mt-1.5 text-sm text-[var(--z-muted)]">
-                    or click to browse your library
-                  </p>
-                </div>
-                <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                  <span className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--z-muted)]">
-                    Photo · 8MB
-                  </span>
-                  <span className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--z-muted)]">
-                    Video · 50MB
-                  </span>
-                  <span className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--z-muted)]">
-                    MP4 · WebM · MOV
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="relative flex min-h-[280px] items-center justify-center bg-[#171923] sm:min-h-[360px] lg:min-h-[440px]">
-                {previewIsVideo ? (
-                  <video
-                    src={preview!}
-                    className="max-h-[min(58dvh,440px)] w-full object-contain"
-                    controls
-                    playsInline
-                    muted
-                  />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={preview!}
-                    alt="Preview"
-                    className="max-h-[min(58dvh,440px)] w-full object-contain"
-                    onError={() =>
-                      setError(
-                        "Couldn’t load that image. Check the URL or try another file.",
-                      )
-                    }
-                  />
-                )}
-
-                {pending ? (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/55 backdrop-blur-[1px]">
-                    <span className="h-9 w-9 animate-spin rounded-full border-2 border-white/25 border-t-white" />
-                    <p className="text-sm font-medium text-white">Uploading…</p>
-                  </div>
-                ) : null}
-
-                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-4 pt-12">
-                  <div className="min-w-0 text-left">
-                    {files.length ? (
-                      <>
-                        <p className="truncate text-sm font-medium text-white">
-                          {files.length === 1
-                            ? files[0]!.name
-                            : `${files.length} items`}
-                        </p>
-                        <p className="mt-0.5 text-xs text-white/65">
-                          {files.length === 1
-                            ? `${kindOf(files[0]!) === "VIDEO" ? "Video" : "Photo"} · ${formatBytes(files[0]!.size)}`
-                            : "Carousel · up to 10"}
-                        </p>
-                      </>
-                    ) : (
-                      <p className="text-sm font-medium text-white">
-                        Linked media
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => inputRef.current?.click()}
-                      className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/25 disabled:opacity-40"
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-7 w-7"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
                     >
-                      Replace
-                    </button>
+                      <path
+                        strokeLinecap="round"
+                        d="M12 16V4m0 0 4 4m-4-4-4 4M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"
+                      />
+                    </svg>
+                  </span>
+                  <div>
+                    <p className="text-[17px] font-bold tracking-[-0.03em]">
+                      Drag and drop photos or videos here
+                    </p>
+                    <p className="mt-1 text-[13px] text-[var(--z-muted)]">
+                      or select from your computer
+                    </p>
+                  </div>
+                  <span
+                    className="mt-1 inline-flex h-10 items-center rounded-full px-5 text-[13px] font-bold text-white shadow-md"
+                    style={{ background: "var(--z-create-grad)" }}
+                  >
+                    Select from computer
+                  </span>
+                </MediaDropzone>
+              ) : (
+                <div className="relative overflow-hidden rounded-xl bg-[#0d0d0d]">
+                  {previewIsVideo ? (
+                    <video
+                      src={preview}
+                      className="mx-auto max-h-[48dvh] w-full object-contain"
+                      controls
+                      playsInline
+                      muted
+                    />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={preview}
+                      alt="Preview"
+                      className="mx-auto max-h-[48dvh] w-full object-contain"
+                    />
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pb-3 pt-10">
+                    <p className="truncate text-[12px] text-white/90">
+                      {files.length
+                        ? files.length === 1
+                          ? `${kindOf(files[0]!) === "VIDEO" ? "Video" : "Photo"} · ${formatBytes(files[0]!.size)}`
+                          : `${files.length} items · carousel`
+                        : "Linked media"}
+                    </p>
                     <button
                       type="button"
-                      disabled={pending}
                       onClick={clearMedia}
-                      className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/25 disabled:opacity-40"
+                      className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white"
                     >
                       Remove
                     </button>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
 
-          {/* Details */}
-          <div className="flex flex-col px-5 py-5 sm:px-6">
-            <p className="z-glyph mb-1">Compose</p>
-            <h3 className="font-display text-xl font-semibold tracking-[-0.03em]">
-              {hasMedia ? "Add a caption" : "Add your media"}
-            </h3>
-            <p className="mt-1.5 text-sm text-[var(--z-muted)]">
-              Share up to 10 photos or clips in one post.
-            </p>
+              <details className="text-[12px]">
+                <summary className="cursor-pointer font-semibold text-[var(--z-muted)] hover:text-[var(--z-accent)]">
+                  Or use a media URL
+                </summary>
+                <div className="mt-2">
+                  <Input
+                    value={imageUrl}
+                    onChange={(e) => {
+                      setImageUrl(e.target.value);
+                      setMode("url");
+                      setFiles([]);
+                      setPreviewUrl(e.target.value.trim() || null);
+                    }}
+                    type="url"
+                    placeholder="https://…"
+                    aria-describedby={
+                      fieldError ? "post-field-error" : undefined
+                    }
+                  />
+                </div>
+              </details>
+            </div>
+          ) : null}
 
-            <div className="mt-6 flex-1 space-y-5">
-              {draftBanner ? (
-                <p className="text-xs font-medium text-[var(--z-accent)]">
-                  {draftBanner}
-                </p>
-              ) : null}
-              <Field label="Caption" hint={`${caption.length}/2200 · use #tags`}>
-                <Textarea
-                  value={caption}
-                  onChange={(e) => setCaption(e.target.value)}
-                  maxLength={2200}
-                  placeholder="What’s this about?"
-                  className="min-h-[100px] resize-none"
-                  disabled={pending}
-                />
-              </Field>
-              <Field
-                label="Alt text"
-                hint="Describe the image for accessibility"
-              >
-                <Input
-                  value={altText}
-                  onChange={(e) => setAltText(e.target.value)}
-                  maxLength={1000}
-                  placeholder="Optional but recommended"
-                  disabled={pending}
-                />
-              </Field>
-              <Field label="Location" hint="Optional place name">
-                <Input
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  maxLength={120}
-                  placeholder="Where was this?"
-                  disabled={pending}
-                />
-              </Field>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={asReel}
-                  disabled={pending}
-                  onChange={(e) => setAsReel(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--z-accent)]"
-                />
-                Share as Reel
-              </label>
-              {asReel ? (
-                <>
-                  <label className="flex items-center gap-2 text-sm">
+          {step === 1 && preview ? (
+            <MediaEditStage
+              previewUrl={preview}
+              isVideo={previewIsVideo}
+              aspect={aspect}
+              onAspectChange={setAspect}
+              tags={photoTags}
+              onTagsChange={setPhotoTags}
+            />
+          ) : null}
+
+          {step === 2 ? (
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+              {preview ? (
+                <div className="overflow-hidden rounded-xl bg-[#0d0d0d]">
+                  {previewIsVideo ? (
+                    <video
+                      src={preview}
+                      className="mx-auto max-h-[56dvh] w-full object-contain"
+                      muted
+                      playsInline
+                      controls
+                    />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={preview}
+                      alt=""
+                      className="mx-auto max-h-[56dvh] w-full object-cover"
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="flex min-h-[200px] items-center justify-center rounded-xl bg-[var(--z-surface-soft)] text-[13px] text-[var(--z-muted)]">
+                  No preview
+                </div>
+              )}
+
+              <div className="space-y-4">
+                <Field label="Caption" hint="Use #tags · @ to mention">
+                  <CaptionComposer
+                    value={caption}
+                    onChange={setCaption}
+                    placeholder="Write a caption…"
+                    onMentionSelect={(u) => {
+                      setCollabChips((prev) =>
+                        prev.includes(u) ? prev : [...prev, u].slice(0, 20),
+                      );
+                    }}
+                  />
+                </Field>
+
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["music", showMusic, setShowMusic, "♪ Music"],
+                      ["collab", showCollab, setShowCollab, "👥 Collaborate"],
+                      [
+                        "stickers",
+                        showStickers,
+                        setShowStickers,
+                        "✦ Stickers",
+                      ],
+                    ] as const
+                  ).map(([id, on, setOn, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setOn(!on)}
+                      className={[
+                        "rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
+                        on
+                          ? "text-white shadow-sm"
+                          : "border border-[var(--z-border)] text-[var(--z-muted)] hover:bg-[var(--z-hover)]",
+                      ].join(" ")}
+                      style={
+                        on ? { background: "var(--z-create-grad)" } : undefined
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {showMusic ? (
+                  <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
+                    <MusicSearchPicker
+                      value={musicTrack}
+                      onChange={setMusicTrack}
+                    />
+                  </div>
+                ) : null}
+
+                {showCollab ? (
+                  <div className="space-y-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+                      Invite collaborators
+                    </p>
+                    <Input
+                      value={collabQuery}
+                      onChange={(e) => setCollabQuery(e.target.value)}
+                      placeholder="Search people…"
+                    />
+                    {collabHits.length ? (
+                      <ul className="max-h-36 overflow-auto rounded-lg border border-[var(--z-border)] bg-[var(--z-surface)] py-1">
+                        {collabHits.map((h) => (
+                          <li key={h.username}>
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] hover:bg-[var(--z-hover)]"
+                              onClick={() => {
+                                setCollabChips((prev) =>
+                                  prev.includes(h.username)
+                                    ? prev
+                                    : [...prev, h.username].slice(0, 10),
+                                );
+                                setCollabQuery("");
+                                setCollabHits([]);
+                              }}
+                            >
+                              <span
+                                className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                                style={{ background: "var(--z-create-grad)" }}
+                              >
+                                {h.username.slice(0, 1).toUpperCase()}
+                              </span>
+                              <span>
+                                <span className="font-semibold">
+                                  @{h.username}
+                                </span>
+                                {h.fullName ? (
+                                  <span className="ml-2 text-[var(--z-muted)]">
+                                    {h.fullName}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {collabChips.length ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {collabChips.map((u) => (
+                          <button
+                            key={u}
+                            type="button"
+                            onClick={() =>
+                              setCollabChips((prev) =>
+                                prev.filter((x) => x !== u),
+                              )
+                            }
+                            className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2.5 py-1 text-[11px] font-semibold"
+                          >
+                            @{u} ×
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {showStickers ? (
+                  <div className="space-y-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+                      Stickers
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {STICKER_PRESETS.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() =>
+                            setStickerChips((prev) =>
+                              prev.includes(s)
+                                ? prev
+                                : [...prev, s].slice(0, 12),
+                            )
+                          }
+                          className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] text-[16px] hover:bg-[var(--z-hover)]"
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <Input
+                        value={customSticker}
+                        onChange={(e) => setCustomSticker(e.target.value)}
+                        maxLength={40}
+                        placeholder="Custom sticker text"
+                      />
+                      <button
+                        type="button"
+                        className="shrink-0 rounded-full px-3 text-[12px] font-bold text-white"
+                        style={{ background: "var(--z-create-grad)" }}
+                        onClick={() => {
+                          const t = customSticker.trim();
+                          if (!t) return;
+                          setStickerChips((prev) =>
+                            prev.includes(t)
+                              ? prev
+                              : [...prev, t].slice(0, 12),
+                          );
+                          setCustomSticker("");
+                        }}
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {stickerChips.length ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {stickerChips.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() =>
+                              setStickerChips((prev) =>
+                                prev.filter((x) => x !== s),
+                              )
+                            }
+                            className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2.5 py-1 text-[12px]"
+                          >
+                            {s} ×
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <Field label="Add location">
+                  <div className="relative">
+                    <span
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--z-muted)]"
+                      aria-hidden
+                    >
+                      📍
+                    </span>
+                    <Input
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      maxLength={120}
+                      placeholder="Where was this?"
+                      className="!pl-9"
+                    />
+                  </div>
+                </Field>
+
+                <Field label="Alt text" hint="Describe the visual">
+                  <Input
+                    value={altText}
+                    onChange={(e) => setAltText(e.target.value)}
+                    maxLength={1000}
+                    placeholder="Recommended for photos"
+                    onBlur={() => {
+                      if (preview && !previewIsVideo && !altText.trim()) {
+                        setFieldError(
+                          "Consider adding alt text so more people can understand this photo.",
+                        );
+                      }
+                    }}
+                  />
+                </Field>
+
+                <div>
+                  <p className="mb-1.5 text-[12px] font-semibold text-[var(--z-muted)]">
+                    Audience
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["public", "Public"],
+                        ["followers", "Followers only"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setAudience(id)}
+                        className={[
+                          "rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
+                          audience === id
+                            ? "text-white"
+                            : "bg-[var(--z-surface-soft)] text-[var(--z-muted)]",
+                        ].join(" ")}
+                        style={
+                          audience === id
+                            ? { background: "var(--z-create-grad)" }
+                            : undefined
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2.5 text-[14px]">
+                  <input
+                    type="checkbox"
+                    checked={asReel}
+                    onChange={(e) => setAsReel(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--z-accent)]"
+                  />
+                  Share as Reel
+                </label>
+                {asReel ? (
+                  <label className="flex items-center gap-2.5 text-[14px]">
                     <input
                       type="checkbox"
                       checked={alsoOnFeed}
-                      disabled={pending}
                       onChange={(e) => setAlsoOnFeed(e.target.checked)}
                       className="h-4 w-4 accent-[var(--z-accent)]"
                     />
                     Also post to Feed
                   </label>
-                  <Field label="Audio title" hint="Optional original audio label">
-                    <Input
-                      value={audioTitle}
-                      onChange={(e) => setAudioTitle(e.target.value)}
-                      maxLength={200}
-                      placeholder="Original audio"
-                      disabled={pending}
-                    />
-                  </Field>
-                </>
-              ) : null}
-              <Field label="Tag people" hint="Search and add chips">
-                {tagChips.length ? (
-                  <div className="mb-2 flex flex-wrap gap-1.5">
-                    {tagChips.map((u) => (
-                      <button
-                        key={u}
-                        type="button"
-                        disabled={pending}
-                        onClick={() =>
-                          setTagChips((prev) => prev.filter((x) => x !== u))
-                        }
-                        className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface-soft)] px-2.5 py-1 text-xs font-semibold"
-                      >
-                        @{u} ×
-                      </button>
-                    ))}
-                  </div>
                 ) : null}
-                <Input
-                  value={tagsInput}
-                  onChange={(e) => setTagsInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === ",") {
-                      e.preventDefault();
-                      if (tagsInput.trim()) addTagChip(tagsInput);
-                    }
-                  }}
-                  placeholder="Search username"
-                  disabled={pending}
-                />
-                {tagSuggestions.length ? (
-                  <ul className="mt-1.5 overflow-hidden rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)]">
-                    {tagSuggestions.map((s) => (
-                      <li key={s.username}>
-                        <button
-                          type="button"
-                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[var(--z-hover)]"
-                          onClick={() => addTagChip(s.username)}
-                        >
-                          <span className="font-semibold">@{s.username}</span>
-                          {s.fullName ? (
-                            <span className="text-[var(--z-muted)]">
-                              {s.fullName}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </Field>
 
-              <div>
-                <button
-                  type="button"
-                  disabled={pending || files.length > 0}
-                  onClick={() => {
-                    setShowUrl((v) => !v);
-                    if (!showUrl) {
-                      setMode("url");
-                      setFiles([]);
-                    } else {
-                      setMode("upload");
-                      setImageUrl("");
-                    }
-                  }}
-                  className="text-xs font-semibold text-[var(--z-muted)] transition hover:text-[var(--z-accent)] disabled:opacity-40"
-                >
-                  {showUrl ? "Hide media URL" : "Use a media URL instead"}
-                </button>
-                {showUrl ? (
-                  <div className="mt-3">
-                    <Field
-                      label="Media URL"
-                      hint="Public https image or video link"
-                    >
-                      <Input
-                        value={imageUrl}
-                        onChange={(e) => {
-                          setImageUrl(e.target.value);
-                          setMode("url");
-                          setFiles([]);
-                        }}
-                        type="url"
-                        placeholder="https://…"
-                        disabled={pending}
-                      />
-                    </Field>
-                  </div>
-                ) : null}
+                {(photoTags.length > 0 || collabChips.length > 0) && (
+                  <p className="text-[11px] text-[var(--z-muted)]">
+                    Tags:{" "}
+                    {[
+                      ...photoTags.map((t) => `@${t.username}`),
+                      ...collabChips.map((u) => `@${u}`),
+                    ]
+                      .filter((v, i, a) => a.indexOf(v) === i)
+                      .join(", ")}
+                  </p>
+                )}
               </div>
-
-              {error ? (
-                <p className="rounded-[var(--z-radius-sm)] border border-[var(--z-danger)]/30 bg-[var(--z-danger-soft)] px-3 py-2 text-sm text-[var(--z-danger)]">
-                  {error}
-                </p>
-              ) : null}
             </div>
+          ) : null}
 
-            <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[var(--z-border)] pt-4 sm:flex-row sm:justify-end">
-              <Button type="button" variant="secondary" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={!canSubmit}>
-                Share post
-              </Button>
-            </div>
-          </div>
+          {fieldError ? (
+            <InlineAlert
+              id="post-field-error"
+              tone="warning"
+              title="Check this"
+              onDismiss={() => setFieldError(null)}
+            >
+              {fieldError}
+            </InlineAlert>
+          ) : null}
+          {error ? (
+            <InlineAlert
+              tone="error"
+              title="Couldn’t share"
+              onDismiss={() => setError(null)}
+            >
+              {error}
+            </InlineAlert>
+          ) : null}
         </div>
-      </form>
-    </Modal>
+      </CreateWizardShell>
+
+      <ConfirmDialog
+        open={Boolean(draftPrompt)}
+        title="Resume saved draft?"
+        description="You have a draft with unsaved caption or media. Continue where you left off?"
+        confirmLabel="Resume"
+        cancelLabel="Start fresh"
+        tone="default"
+        onCancel={() => setDraftPrompt(null)}
+        onConfirm={() => {
+          if (!draftPrompt) return;
+          setCaption(draftPrompt.caption ?? "");
+          setAltText(draftPrompt.altText ?? "");
+          if (draftPrompt.mediaUrls[0]) {
+            setMode("url");
+            setImageUrl(draftPrompt.mediaUrls[0]);
+            setPreviewUrl(draftPrompt.mediaUrls[0]);
+            setStep(2);
+          }
+          setDraftBanner("Draft restored — edits autosave.");
+          setDraftPrompt(null);
+        }}
+      />
+    </>
   );
 }

@@ -1,0 +1,76 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+type Tone = "error" | "warning" | "info" | "success";
+
+const toneClass: Record<Tone, string> = {
+  error:
+    "border-[var(--z-danger)]/35 bg-[var(--z-danger-soft)] text-[var(--z-danger)]",
+  warning:
+    "border-[color-mix(in_srgb,var(--z-warning)_45%,transparent)] bg-[color-mix(in_srgb,var(--z-warning)_12%,transparent)] text-[var(--z-text)]",
+  info: "border-[var(--z-border)] bg-[var(--z-surface-soft)] text-[var(--z-text)]",
+  success:
+    "border-[color-mix(in_srgb,var(--z-success)_35%,transparent)] bg-[color-mix(in_srgb,var(--z-success)_10%,transparent)] text-[var(--z-success)]",
+};
+
+const icons: Record<Tone, string> = {
+  error: "✕",
+  warning: "!",
+  info: "i",
+  success: "✓",
+};
+
+type Props = {
+  tone?: Tone;
+  title?: string;
+  children: ReactNode;
+  id?: string;
+  onDismiss?: () => void;
+  className?: string;
+};
+
+/** Inline error / warning / info banner — never use native prompts for these. */
+export function InlineAlert({
+  tone = "error",
+  title,
+  children,
+  id,
+  onDismiss,
+  className = "",
+}: Props) {
+  return (
+    <div
+      id={id}
+      role={tone === "error" || tone === "warning" ? "alert" : "status"}
+      className={[
+        "flex gap-3 rounded-xl border px-3.5 py-3 text-[13px] leading-snug",
+        toneClass[tone],
+        className,
+      ].join(" ")}
+    >
+      <span
+        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-black/8 text-[11px] font-bold"
+        aria-hidden
+      >
+        {icons[tone]}
+      </span>
+      <div className="min-w-0 flex-1">
+        {title ? (
+          <p className="font-bold tracking-[-0.01em]">{title}</p>
+        ) : null}
+        <div className={title ? "mt-0.5 opacity-90" : ""}>{children}</div>
+      </div>
+      {onDismiss ? (
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="shrink-0 rounded-md px-1.5 text-[16px] leading-none opacity-70 hover:opacity-100"
+          aria-label="Dismiss"
+        >
+          ×
+        </button>
+      ) : null}
+    </div>
+  );
+}

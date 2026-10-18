@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
 import { postPath } from "@/lib/post-url";
@@ -12,28 +12,23 @@ import { onPostUploaded } from "@/providers/upload-queue-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { MediaFrame } from "@/components/media/media-frame";
 import { NewPostModal } from "@/components/profile/new-post-modal";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { LoadingScreen } from "@/components/ui/loading-screen";
+import { GridSkeleton } from "@/components/ui/skeleton";
 
 const EXPLORE_KEY = "explore:first";
 
 type ExploreCache = { items: PostItem[]; nextCursor: string | null };
 
-/** Pseudo-random masonry height class from post id (stable across renders). */
-function pinHeightClass(id: string): string {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h + id.charCodeAt(i) * (i + 3)) % 5;
-  return (
-    [
-      "aspect-[4/5]",
-      "aspect-square",
-      "aspect-[3/4]",
-      "aspect-[2/3]",
-      "aspect-[5/6]",
-    ][h] ?? "aspect-[4/5]"
-  );
-}
+const FILTERS = [
+  "All",
+  "Architecture",
+  "Design",
+  "3D Art",
+  "Photography",
+  "Nature",
+  "Minimal",
+  "Abstract",
+] as const;
 
 export default function ExplorePage() {
   const router = useRouter();
@@ -45,19 +40,18 @@ export default function ExplorePage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [newPostOpen, setNewPostOpen] = useState(false);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const booted = useRef(false);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async (reset = false) => {
-    if (reset) {
-      setError(null);
-    } else {
-      setLoadingMore(true);
-    }
+    if (reset) setError(null);
+    else setLoadingMore(true);
     try {
       if (reset) {
         const page = await cachedQuery(
           EXPLORE_KEY,
-          () => api.getExplore({ limit: 24 }),
+          () => api.getExplore({ limit: 30 }),
           { ttlMs: CacheTTL.explore, staleWhileRevalidate: true },
         );
         setItems(page.items);
@@ -66,7 +60,7 @@ export default function ExplorePage() {
       } else {
         const page = await api.getExplore({
           cursor: cursorRef.current ?? undefined,
-          limit: 24,
+          limit: 30,
         });
         setItems((prev) => [...prev, ...page.items]);
         cursorRef.current = page.nextCursor;
@@ -107,96 +101,135 @@ export default function ExplorePage() {
     });
   }, []);
 
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !cursor) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting) && !loadingMore) {
+          void load(false);
+        }
+      },
+      { rootMargin: "400px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [cursor, loadingMore, load]);
+
+  const visible = useMemo(() => {
+    if (filter === "All") return items;
+    const needle = filter.toLowerCase().replace(/\s+/g, "");
+    return items.filter((p) => {
+      const hay = `${p.caption ?? ""} ${(p as { tags?: string[] }).tags?.join(" ") ?? ""}`.toLowerCase();
+      return hay.includes(needle) || hay.includes(filter.toLowerCase());
+    });
+  }, [items, filter]);
+
   if (authLoading || !user) {
-    return <LoadingScreen label="Opening Explore…" />;
+    return (
+      <div className="mx-auto max-w-[1100px] px-4 py-6">
+        <GridSkeleton count={12} />
+      </div>
+    );
   }
 
   return (
     <AppShell onCreate={() => setNewPostOpen(true)}>
-      <main className="z-main z-enter">
-        <header className="z-page-header">
-          <div>
-            <h1 className="z-page-title">Explore</h1>
-            <p className="z-page-sub">Discover posts from the community</p>
-          </div>
-        </header>
+      <main className="mx-auto w-full max-w-[1100px] px-4 py-6 md:px-6 z-enter">
+        <div className="mb-5 md:hidden">
+          <button
+            type="button"
+            onClick={() => router.push("/search")}
+            className="flex h-10 w-full items-center gap-2 rounded-full bg-[var(--z-surface)] px-4 text-[13px] text-[var(--z-muted)] shadow-[var(--z-shadow-soft)]"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m16.5 16.5 4 4" />
+            </svg>
+            Search creators, audio, tags…
+          </button>
+        </div>
+
+        <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {FILTERS.map((f) => {
+            const active = filter === f;
+            return (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={[
+                  "shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
+                  active
+                    ? "bg-[var(--z-like)] text-white shadow-[0_0_16px_rgba(255,79,115,0.35)]"
+                    : "bg-[var(--z-surface)] text-[var(--z-muted)] hover:text-[var(--z-text)]",
+                ].join(" ")}
+              >
+                {f}
+              </button>
+            );
+          })}
+          <span className="ml-auto hidden shrink-0 text-[11px] font-semibold text-[var(--z-muted)] sm:inline">
+            Curated grid
+          </span>
+        </div>
 
         {error ? (
-          <p className="mb-4 text-sm text-[var(--z-accent)]">{error}</p>
+          <p className="mb-4 text-sm text-[var(--z-danger)]">{error}</p>
         ) : null}
 
         {loading ? (
-          <p className="py-16 text-center text-sm text-[var(--z-muted)]">
-            Loading…
-          </p>
-        ) : items.length === 0 ? (
+          <GridSkeleton count={12} />
+        ) : visible.length === 0 ? (
           <EmptyState
-            title="Nothing here yet"
-            description="Public posts from the community will show up here."
-            icon={
-              <svg
-                viewBox="0 0 24 24"
-                className="h-7 w-7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="m9.2 14.8 5.2-1.6 1.6-5.2-5.2 1.6L9.2 14.8z"
-                />
-              </svg>
-            }
+            title="No posts yet"
+            description="When people share photos and videos, they'll show up here."
           />
         ) : (
           <>
-            <div className="columns-2 gap-3 sm:columns-3 lg:columns-4 xl:columns-5">
-              {items.map((post) => (
-                <Link
-                  key={post.id}
-                  href={postPath(post.id)}
-                  className="group mb-3 block w-full break-inside-avoid overflow-hidden rounded-2xl bg-[var(--z-surface-soft)] text-left ring-1 ring-[var(--z-border)] transition hover:ring-[var(--z-text)]/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--z-accent)]"
-                >
-                  <div
-                    className={[
-                      "relative w-full overflow-hidden",
-                      pinHeightClass(post.id),
-                    ].join(" ")}
+            <div className="columns-2 gap-3 sm:columns-3 lg:columns-4">
+              {visible.map((post, i) => {
+                const tall = i % 7 === 0 || i % 5 === 2;
+                return (
+                  <Link
+                    key={post.id}
+                    href={postPath(post.id)}
+                    className="group relative mb-3 block break-inside-avoid overflow-hidden rounded-xl bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)]"
                   >
-                    <MediaFrame
-                      src={post.imageUrl}
-                      mediaType={post.mediaType}
-                      alt={post.caption ?? "Post"}
-                      mode="grid"
-                      muted
-                      className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-2.5 text-xs text-white opacity-0 transition group-hover:opacity-100">
-                      <span className="truncate font-medium">
-                        {post.author ? `@${post.author.username}` : ""}
-                      </span>
-                      {typeof post.likesCount === "number" ? (
-                        <span className="shrink-0 tabular-nums">
-                          {post.likesCount.toLocaleString()} ♥
-                        </span>
-                      ) : null}
+                    <div className={tall ? "aspect-[3/4]" : "aspect-square"}>
+                      <MediaFrame
+                        src={post.imageUrl}
+                        mediaType={post.mediaType}
+                        alt={post.caption ?? "Post"}
+                        mode="grid"
+                        muted
+                        className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                      />
                     </div>
-                  </div>
-                </Link>
-              ))}
+                    {(post.mediaType === "VIDEO" || post.isReel) ? (
+                      <span className="absolute right-2 top-2 rounded-full bg-[var(--z-text)] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[var(--z-bg)]">
+                        REEL
+                      </span>
+                    ) : null}
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent px-3 pb-2.5 pt-10 opacity-0 transition group-hover:opacity-100">
+                      <div className="flex items-center gap-3 text-[12px] font-bold text-white">
+                        {typeof post.likesCount === "number" ? (
+                          <span>♥ {post.likesCount.toLocaleString()}</span>
+                        ) : null}
+                        {typeof post.commentsCount === "number" ? (
+                          <span>💬 {post.commentsCount.toLocaleString()}</span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
             {cursor ? (
-              <div className="flex justify-center pt-6">
-                <Button
-                  variant="secondary"
-                  disabled={loadingMore}
-                  onClick={() => void load(false)}
-                >
-                  {loadingMore ? "Loading…" : "Load more"}
-                </Button>
+              <div ref={sentinelRef} className="flex justify-center py-8">
+                {loadingMore ? (
+                  <span className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--z-border)] border-t-[var(--z-like)]" />
+                ) : null}
               </div>
             ) : null}
           </>

@@ -25,8 +25,15 @@ export class NotesController {
   }
 
   @Post()
-  create(@CurrentUser() user: AuthUser, @Body() body: { text: string }) {
-    return this.notes.create(user.id, body.text ?? '');
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body()
+    body: { text: string; audioTitle?: string; audioUrl?: string },
+  ) {
+    return this.notes.create(user.id, body.text ?? '', {
+      audioTitle: body.audioTitle,
+      audioUrl: body.audioUrl,
+    });
   }
 
   @Delete(':id')

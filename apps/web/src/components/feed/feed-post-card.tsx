@@ -7,7 +7,6 @@ import { ApiError, api } from "@/lib/api";
 import { patchPostInFeeds } from "@/lib/feed-cache";
 import { patchCachedPost } from "@/lib/optimistic-cache";
 import { enqueueMutation } from "@/lib/offline-mutation-queue";
-import { postPath } from "@/lib/post-url";
 import { createIdempotencyKey } from "@zynon/shared";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
@@ -26,17 +25,6 @@ import {
 import { PostMenu } from "./post-menu";
 import { SharePostModal } from "./share-post-modal";
 
-function feedReasonLabel(post: PostItem, viewerId?: string): string | null {
-  if (post.isOwn || (viewerId && post.author?.id === viewerId)) return null;
-  if (post.fromFavorite) return "Prioritized from Favorites";
-  if (!post.rankReason) return null;
-  if (post.rankReason === "From following") return null;
-  if (post.rankReason.toLowerCase().includes("suggested")) {
-    return "Suggested for you";
-  }
-  return post.rankReason;
-}
-
 function renderCaptionWithTags(text: string) {
   const parts = text.split(/(#[A-Za-z0-9_]{1,50})/g);
   return parts.map((part, i) => {
@@ -46,7 +34,7 @@ function renderCaptionWithTags(text: string) {
         <Link
           key={`${name}-${i}`}
           href={`/tag/${encodeURIComponent(name)}`}
-          className="font-medium text-[var(--z-accent)] hover:underline"
+          className="text-[var(--z-secondary)] hover:opacity-80"
           onClick={(e) => e.stopPropagation()}
         >
           {part}
@@ -57,6 +45,10 @@ function renderCaptionWithTags(text: string) {
   });
 }
 
+/**
+ * Instagram post widget:
+ * header → media (double-tap like) → actions → likes → caption → comments → timestamp → comment field
+ */
 export function FeedPostCard({
   post: initial,
   onUpdated,
@@ -75,7 +67,6 @@ export function FeedPostCard({
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [heartBurst, setHeartBurst] = useState(false);
   const [slide, setSlide] = useState(0);
-  const [error, setError] = useState<string | null>(null);
   const lastTap = useRef(0);
   const likeLock = useRef(false);
   const queryClient = useQueryClient();
@@ -118,7 +109,6 @@ export function FeedPostCard({
     likeLock.current = true;
 
     setLikeBusy(true);
-    setError(null);
     const prev = post;
     const optimistic: PostItem = {
       ...post,
@@ -177,7 +167,6 @@ export function FeedPostCard({
     if (post.savedByViewer === undefined) return;
     if (saveBusy) return;
     setSaveBusy(true);
-    setError(null);
     const prev = post;
     const nextSaved = !post.savedByViewer;
     sync({ ...post, savedByViewer: nextSaved });
@@ -186,7 +175,9 @@ export function FeedPostCard({
       else await api.unsavePost(post.id);
     } catch (err) {
       sync(prev);
-      setError(err instanceof ApiError ? err.message : "Could not update save");
+      toast.error(
+        err instanceof ApiError ? err.message : "Couldn't save. Try again.",
+      );
     } finally {
       setSaveBusy(false);
     }
@@ -209,43 +200,64 @@ export function FeedPostCard({
     lastTap.current = now;
   }
 
-  const reason = feedReasonLabel(post, me?.id);
+  const showSuggested =
+    !post.isOwn &&
+    post.rankReason &&
+    post.rankReason.toLowerCase().includes("suggested");
 
   return (
-    <article className="z-moment overflow-visible">
-      <header className="relative z-10 flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
+    <article className="z-moment">
+      <header className="flex items-center justify-between gap-3 bg-[color-mix(in_srgb,var(--z-surface)_40%,transparent)] px-4 py-3">
         {author ? (
           <Link
             href={`/${author.username}`}
-            className="flex min-w-0 flex-1 items-center gap-2.5"
+            className="flex min-w-0 flex-1 items-center gap-3 one-press"
           >
-            <Avatar
-              src={author.avatarUrl}
-              name={author.fullName || author.username}
-              size="sm"
-              className="!h-9 !w-9 ring-1 ring-[var(--z-border)]"
-            />
+            <span className="z-aurora-ring shrink-0">
+              <span className="z-aurora-ring-inner">
+                <Avatar
+                  src={author.avatarUrl}
+                  name={author.fullName || author.username}
+                  size="sm"
+                  className="!h-10 !w-10"
+                />
+              </span>
+            </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold leading-tight">
-                {author.username}
-              </p>
-              <p className="truncate text-[12px] leading-tight text-[var(--z-muted)]">
-                {reason ? (
-                  <span className="mr-1.5" title="Why you’re seeing this">
-                    {reason} ·{" "}
-                  </span>
-                ) : null}
-                {post.location ? (
-                  <span className="mr-1.5">{post.location} · </span>
-                ) : null}
-                <time dateTime={post.createdAt}>
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-[12px] font-bold leading-tight hover:text-[var(--z-accent)]">
+                  {author.username}
+                </p>
+                <span className="text-[11px] text-[var(--z-muted)]">·</span>
+                <time
+                  dateTime={post.createdAt}
+                  className="shrink-0 text-[11px] text-[var(--z-muted)]"
+                >
                   {formatPostTime(post.createdAt)}
                 </time>
-              </p>
+                {showSuggested ? (
+                  <button
+                    type="button"
+                    className="ml-1 rounded-full bg-[var(--z-surface-soft)] px-2.5 py-0.5 text-[11px] font-bold hover:bg-[var(--z-create-grad)] hover:text-white"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void api.follow(author.username).catch(() => undefined);
+                    }}
+                  >
+                    Follow
+                  </button>
+                ) : null}
+              </div>
+              {post.location ? (
+                <p className="mt-0.5 truncate text-[11px] leading-tight text-[var(--z-muted)]">
+                  {post.location}
+                </p>
+              ) : null}
             </div>
           </Link>
         ) : (
-          <p className="flex-1 text-sm font-semibold">Post</p>
+          <p className="flex-1 text-[12px] font-bold">Post</p>
         )}
         <PostMenu
           post={post}
@@ -257,7 +269,7 @@ export function FeedPostCard({
       </header>
 
       <div
-        className="z-moment-media relative overflow-hidden select-none"
+        className="z-moment-media group relative aspect-[4/5] select-none overflow-hidden"
         onDoubleClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -275,14 +287,22 @@ export function FeedPostCard({
           autoPlay={active.mediaType === "VIDEO"}
           muted
           loop
-          controls={active.mediaType === "VIDEO"}
+          controls={false}
+          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
         />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/60 via-black/20 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#0c0e12]/90 via-[#0c0e12]/30 to-transparent" />
         {slides.length > 1 ? (
           <>
+            <div className="absolute right-3 top-3 z-[5] rounded-full bg-[var(--z-text)] px-2.5 py-1 text-[10px] font-bold tracking-widest text-[var(--z-bg)]">
+              <span className="text-[var(--z-like)]">{slide + 1}</span>
+              <span className="text-[var(--z-muted)]"> / </span>
+              <span>{slides.length}</span>
+            </div>
             <button
               type="button"
               aria-label="Previous"
-              className="absolute left-2 top-1/2 z-[5] -translate-y-1/2 rounded-full bg-black/45 px-2 py-1 text-sm text-white disabled:opacity-30"
+              className="absolute left-3 top-1/2 z-[5] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--z-text)] text-[var(--z-bg)] opacity-0 transition-opacity group-hover:opacity-100 disabled:opacity-0"
               disabled={slide <= 0}
               onClick={(e) => {
                 e.stopPropagation();
@@ -294,7 +314,7 @@ export function FeedPostCard({
             <button
               type="button"
               aria-label="Next"
-              className="absolute right-2 top-1/2 z-[5] -translate-y-1/2 rounded-full bg-black/45 px-2 py-1 text-sm text-white disabled:opacity-30"
+              className="absolute right-3 top-1/2 z-[5] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--z-text)] text-[var(--z-bg)] opacity-0 transition-opacity group-hover:opacity-100 disabled:opacity-0"
               disabled={slide >= slides.length - 1}
               onClick={(e) => {
                 e.stopPropagation();
@@ -303,104 +323,133 @@ export function FeedPostCard({
             >
               ›
             </button>
-            <div className="absolute bottom-3 left-0 right-0 z-[5] flex justify-center gap-1">
+            <div className="absolute bottom-3 right-3 z-[5] flex items-center gap-1.5">
               {slides.map((_, i) => (
                 <span
                   key={i}
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    i === slide ? "bg-white" : "bg-white/45"
-                  }`}
+                  className={
+                    i === slide
+                      ? "h-2 w-2 rounded-full bg-[var(--z-like)] shadow-[0_0_8px_#ff4f73]"
+                      : "h-1.5 w-1.5 rounded-full bg-white/40"
+                  }
                 />
               ))}
             </div>
           </>
         ) : null}
+        {post.isReel ? (
+          <div className="absolute left-3 top-3 z-[5] flex items-center gap-1.5 rounded-full bg-[var(--z-text)] px-2.5 py-1 text-[10px] font-bold tracking-wider text-[var(--z-bg)]">
+            REELS
+          </div>
+        ) : null}
         {heartBurst ? (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-            <span className="z-heart-burst text-white drop-shadow-lg">
+            <span className="z-heart-burst text-[var(--z-like)] drop-shadow-lg">
               <HeartIcon filled size={80} />
             </span>
           </div>
         ) : null}
       </div>
 
-      <div className="px-3 pb-3 pt-2 sm:px-4">
-        <div className="flex items-center gap-1">
-          <ActionButton
-            label={post.likedByViewer ? "Unlike" : "Like"}
-            disabled={post.likedByViewer === undefined}
-            liked={Boolean(post.likedByViewer)}
-            onClick={() => likeFromGesture()}
-          >
-            <HeartIcon filled={Boolean(post.likedByViewer)} />
-          </ActionButton>
-          <ActionButton
-            label="Comment"
-            onClick={() => setCommentsOpen(true)}
-          >
-            <CommentIcon />
-          </ActionButton>
-          <ActionButton label="Share" onClick={() => setShareOpen(true)}>
-            <ShareIcon />
-          </ActionButton>
-          <ActionButton
-            label={post.savedByViewer ? "Unsave" : "Save"}
-            className="ml-auto"
-            disabled={post.savedByViewer === undefined}
-            active={Boolean(post.savedByViewer)}
-            onClick={() => void toggleSave()}
-          >
-            <BookmarkIcon filled={Boolean(post.savedByViewer)} />
-          </ActionButton>
-        </div>
-
-        {typeof post.likesCount === "number" ? (
+      <div className="px-4 pb-4 pt-3">
+        <div className="mb-2 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              aria-label={post.likedByViewer ? "Unlike" : "Like"}
+              disabled={post.likedByViewer === undefined}
+              onClick={() => likeFromGesture()}
+              className={[
+                "flex items-center gap-1.5 transition-transform active:scale-125 disabled:opacity-40",
+                post.likedByViewer
+                  ? "text-[var(--z-like)] like-pop"
+                  : "text-[var(--z-muted)] hover:text-[var(--z-text)]",
+              ].join(" ")}
+            >
+              <HeartIcon filled={Boolean(post.likedByViewer)} />
+              {typeof post.likesCount === "number" && post.likesCount > 0 ? (
+                <span className="text-[12px] font-bold tabular-nums">
+                  {post.likesCount.toLocaleString()}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              aria-label="Comment"
+              onClick={() => setCommentsOpen(true)}
+              className="flex items-center gap-1.5 text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)]"
+            >
+              <CommentIcon />
+              {typeof post.commentsCount === "number" &&
+              post.commentsCount > 0 ? (
+                <span className="text-[12px] font-medium tabular-nums">
+                  {post.commentsCount.toLocaleString()}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              aria-label="Share"
+              onClick={() => setShareOpen(true)}
+              className="text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)]"
+            >
+              <ShareIcon />
+            </button>
+          </div>
           <button
             type="button"
-            className="mt-1 px-1 text-sm font-semibold tabular-nums hover:underline"
-            onClick={() => {
-              if (post.likesCount && post.likesCount > 0) setLikersOpen(true);
-            }}
+            aria-label={post.savedByViewer ? "Unsave" : "Save"}
+            disabled={post.savedByViewer === undefined}
+            onClick={() => void toggleSave()}
+            className={[
+              "transition-colors disabled:opacity-40",
+              post.savedByViewer
+                ? "text-[var(--z-tertiary)]"
+                : "text-[var(--z-muted)] hover:text-[var(--z-tertiary)]",
+            ].join(" ")}
           >
-            {post.likesCount.toLocaleString()}{" "}
-            {post.likesCount === 1 ? "like" : "likes"}
+            <BookmarkIcon filled={Boolean(post.savedByViewer)} />
           </button>
-        ) : null}
+        </div>
 
-        {post.taggedUsers && post.taggedUsers.length > 0 ? (
-          <p className="mt-1.5 px-1 text-xs text-[var(--z-muted)]">
-            with{" "}
-            {post.taggedUsers.map((u, i) => (
-              <span key={u.id}>
-                {i > 0 ? ", " : null}
-                <Link
-                  href={`/${u.username}`}
-                  className="font-semibold text-[var(--z-text)] hover:underline"
-                >
-                  {u.username}
-                </Link>
-              </span>
-            ))}
-          </p>
-        ) : null}
+        {typeof post.likesCount === "number" && post.likesCount > 0 ? (
+          <button
+            type="button"
+            className="mb-1.5 block text-[13px]"
+            onClick={() => setLikersOpen(true)}
+          >
+            Liked by{" "}
+            <span className="font-bold hover:underline">
+              {post.likesCount.toLocaleString()} others
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="mb-1.5 block text-[13px]"
+            onClick={() => likeFromGesture(true)}
+          >
+            Be the first to <span className="font-semibold">like this</span>
+          </button>
+        )}
 
         {post.caption ? (
-          <p className="mt-1.5 px-1 text-sm leading-relaxed">
+          <p className="text-[13px] leading-[18px]">
             {author ? (
               <Link
                 href={`/${author.username}`}
-                className="mr-1.5 font-semibold hover:underline"
+                className="mr-1.5 font-bold hover:underline"
               >
                 {author.username}
               </Link>
             ) : null}
-            <span className="whitespace-pre-wrap break-words">
+            <span className="whitespace-pre-wrap break-words text-[var(--z-text)]">
               {renderCaptionWithTags(captionText ?? "")}
             </span>
             {captionLong ? (
               <button
                 type="button"
-                className="ml-1 font-semibold text-[var(--z-muted)] hover:text-[var(--z-text)]"
+                className="ml-1 text-[var(--z-muted)]"
                 onClick={() => setCaptionExpanded((v) => !v)}
               >
                 {captionExpanded ? "less" : "more"}
@@ -413,7 +462,7 @@ export function FeedPostCard({
           <button
             type="button"
             onClick={() => setCommentsOpen(true)}
-            className="mt-1.5 px-1 text-sm text-[var(--z-muted)] hover:text-[var(--z-text)]"
+            className="mt-2 block text-[12px] font-semibold text-[var(--z-muted)] hover:text-[var(--z-text)]"
           >
             View all {post.commentsCount} comments
           </button>
@@ -422,34 +471,23 @@ export function FeedPostCard({
         <button
           type="button"
           onClick={() => setCommentsOpen(true)}
-          className="mt-2 flex w-full items-center gap-2 rounded-full border border-[var(--z-border)] bg-[var(--z-bg)] px-2.5 py-1.5 text-left transition-colors hover:border-[var(--z-accent)]/40"
+          className="mt-3 flex w-full items-center gap-2.5 rounded-full bg-[color-mix(in_srgb,var(--z-surface-soft)_60%,transparent)] px-3 py-1.5 text-left"
         >
           {me ? (
             <Avatar
               src={me.avatarUrl}
-              name={me.fullName || me.username}
+              name={me.username}
               size="sm"
               className="!h-7 !w-7"
             />
           ) : null}
-          <span className="min-w-0 flex-1 truncate text-sm text-[var(--z-muted)]">
-            Add a comment as @{me?.username ?? "you"}…
+          <span className="flex-1 text-[13px] text-[var(--z-muted)]">
+            Add a comment…
           </span>
-          <span className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--z-muted)]" aria-hidden>
-            ›
+          <span className="text-[12px] font-bold text-[var(--z-accent)]">
+            Post
           </span>
         </button>
-
-        <Link
-          href={postPath(post.id)}
-          className="mt-1.5 block px-1 text-[12px] text-[var(--z-muted)] hover:underline"
-        >
-          <time dateTime={post.createdAt}>{formatPostTime(post.createdAt)}</time>
-        </Link>
-
-        {error ? (
-          <p className="mt-2 px-1 text-sm text-[var(--z-danger)]">{error}</p>
-        ) : null}
       </div>
 
       <CommentsModal
@@ -475,43 +513,5 @@ export function FeedPostCard({
         onClose={() => setShareOpen(false)}
       />
     </article>
-  );
-}
-
-function ActionButton({
-  children,
-  label,
-  onClick,
-  disabled,
-  active,
-  liked,
-  className,
-}: {
-  children: React.ReactNode;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  active?: boolean;
-  liked?: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={[
-        "inline-flex h-11 w-11 items-center justify-center rounded-full transition-[transform,opacity] duration-[var(--z-dur-press)] active:scale-[0.97] active:opacity-90 disabled:opacity-40",
-        liked
-          ? "text-[var(--z-like)]"
-          : active
-            ? "text-[var(--z-accent)]"
-            : "text-[var(--z-text)] hover:opacity-70",
-        className ?? "",
-      ].join(" ")}
-    >
-      {children}
-    </button>
   );
 }

@@ -6,7 +6,6 @@ import { api } from "@/lib/api";
 import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { ProfileListUser } from "@/lib/types";
 import { Avatar } from "@/components/profile/avatar";
-import { Button } from "@/components/ui/button";
 
 const SUGGESTIONS_KEY = "suggestions:home";
 
@@ -28,42 +27,48 @@ export function FollowSuggestions() {
   if (items.length === 0) return null;
 
   return (
-    <section className="rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-3.5 z-enter">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold">People you may know</p>
-        </div>
+    <section className="z-enter">
+      <div className="mb-3 flex items-center justify-between">
+        <p className="text-[12px] font-semibold text-[var(--z-muted)]">
+          Suggested for you
+        </p>
         <Link
           href="/search"
-          className="text-xs font-semibold text-[var(--z-accent)] hover:underline"
+          className="text-[11px] font-semibold text-[var(--z-text)] hover:text-[var(--z-accent)]"
         >
-          See all
+          See All
         </Link>
       </div>
-      <ul className="flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {items.map((u) => (
-          <li
-            key={u.id}
-            className="flex w-[132px] shrink-0 flex-col items-stretch gap-3 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] px-3.5 py-3.5 shadow-[var(--z-shadow-soft)]"
-          >
-            <Link href={`/${u.username}`} className="flex flex-col items-center gap-2 text-center">
-              <Avatar
-                src={u.avatarUrl}
-                name={u.fullName || u.username}
-                size="md"
-                className="!h-12 !w-12"
-              />
-              <span className="w-full truncate text-xs font-semibold">
-                {u.username}
-              </span>
-            </Link>
-            <Button
-              size="sm"
-              className="w-full"
+      <ul className="flex flex-col gap-3">
+        {items.slice(0, 5).map((u) => (
+          <li key={u.id} className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Link href={`/${u.username}`} className="shrink-0 one-press">
+                <Avatar
+                  src={u.avatarUrl}
+                  name={u.fullName || u.username}
+                  size="sm"
+                  className="!h-9 !w-9"
+                />
+              </Link>
+              <div className="min-w-0">
+                <Link
+                  href={`/${u.username}`}
+                  className="block truncate text-[12px] font-semibold"
+                >
+                  {u.username}
+                </Link>
+                <p className="truncate text-[11px] text-[var(--z-muted)]">
+                  {u.fullName || "Suggested for you"}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
               disabled={busy === u.username || u.isFollowing}
+              className="shrink-0 text-[11px] font-bold text-[var(--z-accent)] hover:opacity-80 disabled:opacity-50"
               onClick={() => {
                 if (u.isFollowing) return;
-                const prev = items;
                 setItems((list) =>
                   list.map((x) =>
                     x.id === u.id ? { ...x, isFollowing: true } : x,
@@ -72,12 +77,18 @@ export function FollowSuggestions() {
                 setBusy(u.username);
                 void api
                   .follow(u.username)
-                  .catch(() => setItems(prev))
+                  .catch(() => {
+                    setItems((list) =>
+                      list.map((x) =>
+                        x.id === u.id ? { ...x, isFollowing: false } : x,
+                      ),
+                    );
+                  })
                   .finally(() => setBusy(null));
               }}
             >
               {u.isFollowing ? "Following" : "Follow"}
-            </Button>
+            </button>
           </li>
         ))}
       </ul>

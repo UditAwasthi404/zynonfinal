@@ -7,8 +7,9 @@ import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { InlineAlert } from "@/components/ui/inline-alert";
 
-export function SignupForm() {
+export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   const router = useRouter();
   const { setSession } = useAuth();
   const [fullName, setFullName] = useState("");
@@ -38,13 +39,21 @@ export function SignupForm() {
     }
   }
 
+  const inputClass = editorial
+    ? "!h-12 !rounded-none !border-0 !border-b !border-[var(--z-text)] !bg-transparent !px-0 !shadow-none focus:!ring-0 focus:!border-[var(--z-text)]"
+    : "";
+
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form
+      onSubmit={onSubmit}
+      className={editorial ? "z-auth-form space-y-5" : "space-y-4"}
+    >
       <Field label="Full name">
         <Input
           autoComplete="name"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
+          className={inputClass}
         />
       </Field>
       <Field label="Email">
@@ -54,6 +63,7 @@ export function SignupForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
+          className={inputClass}
         />
       </Field>
       <Field label="Username">
@@ -63,6 +73,7 @@ export function SignupForm() {
           onChange={(e) => setUsername(e.target.value)}
           required
           minLength={3}
+          className={inputClass}
         />
       </Field>
       <Field label="Password" hint="At least 8 characters">
@@ -73,15 +84,35 @@ export function SignupForm() {
           onChange={(e) => setPassword(e.target.value)}
           required
           minLength={8}
+          className={inputClass}
         />
       </Field>
-      {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
-      <Button type="submit" className="w-full" disabled={pending}>
+      {error ? (
+        <InlineAlert
+          tone="error"
+          title="Couldn’t create account"
+          onDismiss={() => setError(null)}
+        >
+          {error}
+        </InlineAlert>
+      ) : null}
+      <Button
+        type="submit"
+        className={
+          editorial
+            ? "!mt-2 !h-12 !w-full !rounded-none !text-[13px] !font-semibold !tracking-[0.08em] !uppercase"
+            : "w-full"
+        }
+        disabled={pending}
+      >
         {pending ? "Creating…" : "Sign up"}
       </Button>
       <p className="text-center text-sm text-[var(--z-muted)]">
-        Have an account?{" "}
-        <Link href="/login" className="font-semibold text-[var(--z-accent)]">
+        Already have an account?{" "}
+        <Link
+          href="/login"
+          className="font-medium text-[var(--z-text)] underline underline-offset-4"
+        >
           Log in
         </Link>
       </p>

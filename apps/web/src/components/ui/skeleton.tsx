@@ -1,3 +1,5 @@
+import { Spinner } from "./spinner";
+
 type SkeletonProps = {
   className?: string;
 };
@@ -13,18 +15,19 @@ export function Skeleton({ className = "" }: SkeletonProps) {
 
 export function PostSkeleton() {
   return (
-    <div className="z-moment !pl-0" aria-hidden>
-      <div className="flex items-center gap-3 px-4 py-3">
-        <Skeleton className="h-10 w-10 !rounded-full" />
+    <div className="z-moment !animate-none" aria-hidden>
+      <div className="flex items-center gap-3 px-4 py-3.5">
+        <Skeleton className="h-11 w-11 !rounded-full" />
         <div className="flex-1 space-y-2">
-          <Skeleton className="h-3 w-28" />
-          <Skeleton className="h-2.5 w-16" />
+          <Skeleton className="h-3.5 w-32" />
+          <Skeleton className="h-2.5 w-20" />
         </div>
       </div>
-      <Skeleton className="mx-0 h-64 !rounded-none" />
-      <div className="space-y-2 px-4 py-4">
-        <Skeleton className="h-3 w-3/4" />
-        <Skeleton className="h-3 w-24" />
+      <Skeleton className="aspect-[4/5] w-full !rounded-none" />
+      <div className="space-y-2.5 px-4 py-4">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-3.5 w-4/5" />
+        <Skeleton className="h-3 w-1/2" />
       </div>
     </div>
   );
@@ -33,12 +36,15 @@ export function PostSkeleton() {
 export function GridSkeleton({ count = 9 }: { count?: number }) {
   return (
     <div
-      className="grid grid-cols-3 gap-1 sm:gap-2"
+      className="grid grid-cols-3 gap-1.5 p-3 z-stagger"
       aria-busy="true"
       aria-label="Loading"
     >
       {Array.from({ length: count }, (_, i) => (
-        <Skeleton key={i} className="aspect-square !rounded-[var(--z-radius-sm)]" />
+        <Skeleton
+          key={i}
+          className="aspect-square !rounded-[var(--z-radius-sm)]"
+        />
       ))}
     </div>
   );
@@ -46,15 +52,15 @@ export function GridSkeleton({ count = 9 }: { count?: number }) {
 
 export function UserRowSkeleton({ count = 5 }: { count?: number }) {
   return (
-    <div className="space-y-1" aria-busy="true" aria-label="Loading">
+    <div className="space-y-1 px-2" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex items-center gap-3 px-2 py-2.5">
-          <Skeleton className="h-10 w-10 !rounded-full" />
+        <div key={i} className="flex items-center gap-3 rounded-[16px] px-3 py-3">
+          <Skeleton className="h-12 w-12 !rounded-full" />
           <div className="flex-1 space-y-2">
-            <Skeleton className="h-3 w-32" />
+            <Skeleton className="h-3.5 w-28" />
             <Skeleton className="h-2.5 w-20" />
           </div>
-          <Skeleton className="h-8 w-20 !rounded-full" />
+          <Skeleton className="h-9 w-20 !rounded-[14px]" />
         </div>
       ))}
     </div>
@@ -64,15 +70,12 @@ export function UserRowSkeleton({ count = 5 }: { count?: number }) {
 export function ReelSkeleton() {
   return (
     <div
-      className="relative h-full min-h-[70dvh] w-full overflow-hidden bg-black"
+      className="relative flex h-full min-h-[70dvh] w-full items-center justify-center overflow-hidden rounded-[var(--z-radius-lg)] bg-black"
       aria-busy="true"
       aria-label="Loading reel"
     >
-      <Skeleton className="absolute inset-0 !rounded-none opacity-40" />
-      <div className="absolute bottom-24 left-4 space-y-2">
-        <Skeleton className="h-3 w-28 bg-white/20" />
-        <Skeleton className="h-3 w-48 bg-white/20" />
-      </div>
+      <Skeleton className="absolute inset-0 !rounded-none opacity-25" />
+      <Spinner size="lg" className="relative z-10 border-white/20 !border-t-white" />
     </div>
   );
 }
@@ -82,13 +85,23 @@ export function MessageRowSkeleton({ count = 6 }: { count?: number }) {
     <div className="space-y-1" aria-busy="true" aria-label="Loading messages">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="flex items-center gap-3 px-4 py-3">
-          <Skeleton className="h-12 w-12 !rounded-full" />
+          <Skeleton className="h-14 w-14 !rounded-full" />
           <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-3 w-36" />
+            <Skeleton className="h-3.5 w-36" />
             <Skeleton className="h-2.5 w-48 max-w-full" />
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+export function FeedLoadingBlock() {
+  return (
+    <div className="space-y-3 z-stagger" aria-busy="true" aria-label="Loading feed">
+      <PostSkeleton />
+      <PostSkeleton />
+      <PostSkeleton />
     </div>
   );
 }

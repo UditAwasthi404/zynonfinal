@@ -3,6 +3,7 @@ type IconProps = {
   filled?: boolean;
 };
 
+/** Instagram-style outline / filled heart */
 export function HeartIcon({
   className,
   filled,
@@ -16,12 +17,12 @@ export function HeartIcon({
       className={className}
       fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth={filled ? 0 : 1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M12 21s-6.5-4.35-9.33-8.1C.8 10.2 1.24 6.7 4.05 5.05A4.6 4.6 0 0 1 12 6.2a4.6 4.6 0 0 1 7.95-1.15c2.81 1.65 3.25 5.15 1.38 7.85C18.5 16.65 12 21 12 21z" />
+      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
     </svg>
   );
 }
@@ -35,16 +36,17 @@ export function CommentIcon({ className }: IconProps) {
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.9"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M20.5 12.5a7.5 7.5 0 0 1-7.5 7.5H7.2L3.5 23v-5.8A7.5 7.5 0 1 1 20.5 12.5Z" />
+      <path d="M20.656 17.008a9.993 9.993 0 1 0-3.59 3.615L22 22Z" />
     </svg>
   );
 }
 
+/** Instagram paper-plane share */
 export function ShareIcon({ className }: IconProps) {
   return (
     <svg
@@ -54,13 +56,13 @@ export function ShareIcon({ className }: IconProps) {
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.9"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M22 2 11 13" />
-      <path d="M22 2 15 22l-4-9-9-4 20-7z" />
+      <line x1="22" y1="2" x2="11" y2="13" />
+      <polygon points="22 2 15 22 11 13 2 9 22 2" />
     </svg>
   );
 }
@@ -74,12 +76,12 @@ export function BookmarkIcon({ className, filled }: IconProps) {
       className={className}
       fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.9"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" />
+      <polygon points="20 21 12 13.44 4 21 4 3 20 3 20 21" />
     </svg>
   );
 }
@@ -94,9 +96,9 @@ export function MoreIcon({ className }: IconProps) {
       fill="currentColor"
       aria-hidden
     >
-      <circle cx="6" cy="12" r="2" />
-      <circle cx="12" cy="12" r="2" />
-      <circle cx="18" cy="12" r="2" />
+      <circle cx="12" cy="12" r="1.5" />
+      <circle cx="6" cy="12" r="1.5" />
+      <circle cx="18" cy="12" r="1.5" />
     </svg>
   );
 }

@@ -150,19 +150,33 @@ export default function SearchPage() {
   return (
     <AppShell>
       <main className="z-main z-enter">
-        <header className="mb-4">
-          <h1 className="z-page-title">Search</h1>
-          <p className="z-page-sub">People, tags, and posts</p>
-        </header>
-
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search people or #tags"
-          autoFocus
-          className="z-search-field mb-4"
-          aria-label="Search"
-        />
+        {term.length > 0 ? (
+          <div className="sticky top-0 z-10 mb-2 border-b border-[var(--z-border)] bg-[var(--z-bg)] px-4 py-2 md:static md:mb-4 md:border-0 md:px-0 md:pt-4">
+            <div className="relative">
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--z-muted)]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m16.5 16.5 4 4" />
+              </svg>
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search"
+                autoFocus
+                className="h-10 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] pl-9 pr-3 text-sm outline-none placeholder:text-[var(--z-muted)]"
+                aria-label="Search"
+              />
+            </div>
+          </div>
+        ) : null}
 
         {term.length > 0 ? (
           <div className="mb-4 flex gap-1 overflow-x-auto pb-1">
@@ -196,52 +210,119 @@ export default function SearchPage() {
         ) : null}
 
         {term.length === 0 ? (
-          <div className="space-y-6">
+          <div className="space-y-8">
+            <header className="pt-2 md:pt-4">
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--z-like)]">
+                Discovery & exploration
+              </p>
+              <h1 className="text-[28px] font-bold tracking-[-0.02em] text-[var(--z-text)] md:text-[36px]">
+                Explore visual culture
+              </h1>
+              <p className="mt-2 max-w-xl text-[13px] text-[var(--z-muted)] md:text-[15px]">
+                Search creators, immersive soundscapes, and curated topics crafted in
+                obsidian and aurora tones.
+              </p>
+            </header>
+
+            <div className="relative">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--z-muted)]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m16.5 16.5 4 4" />
+              </svg>
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search #brutalism, creators, exhibitions…"
+                className="h-12 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] pl-11 pr-4 text-[14px] outline-none placeholder:text-[var(--z-muted)] focus:shadow-[0_0_0_2px_var(--z-ring)]"
+                aria-label="Search"
+              />
+            </div>
+
             {recent.length > 0 ? (
               <section>
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-sm font-semibold">Recent</p>
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-[12px] font-semibold text-[var(--z-muted)]">
+                    Recent
+                  </p>
                   <button
                     type="button"
-                    className="text-[12px] font-semibold text-[var(--z-muted)] hover:text-[var(--z-danger)]"
+                    className="text-[11px] font-bold text-[var(--z-muted)] hover:text-[var(--z-danger)]"
                     onClick={() => {
                       localStorage.removeItem(RECENT_KEY);
                       setRecent([]);
                     }}
                   >
-                    Clear
+                    Clear all
                   </button>
                 </div>
-                <ul className="space-y-1">
+                <div className="flex flex-wrap gap-2">
                   {recent.map((r) => (
-                    <li key={r}>
-                      <button
-                        type="button"
-                        className="w-full rounded-[var(--z-radius)] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
-                        onClick={() => setQ(r)}
+                    <button
+                      key={r}
+                      type="button"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-3 py-1.5 text-[12px] font-semibold hover:border-[var(--z-like)]"
+                      onClick={() => setQ(r)}
+                    >
+                      {r}
+                      <span
+                        className="text-[var(--z-muted)]"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const next = recent.filter((x) => x !== r);
+                          setRecent(next);
+                          try {
+                            localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+                          } catch {
+                            /* ignore */
+                          }
+                        }}
                       >
-                        {r}
-                      </button>
-                    </li>
+                        ×
+                      </span>
+                    </button>
                   ))}
-                </ul>
+                </div>
               </section>
             ) : null}
-            <EmptyState
-              title="Find people and tags"
-              description="Try a name, or search #zynon to open a tag."
-              icon={
-                <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6">
-                  <circle cx="11" cy="11" r="6.5" />
-                  <path strokeLinecap="round" d="m16 16 4 4" />
-                </svg>
-              }
-              action={
-                <Button variant="secondary" onClick={() => router.push("/explore")}>
-                  Browse Explore
-                </Button>
-              }
-            />
+
+            <section className="grid gap-3 sm:grid-cols-2">
+              {[
+                { label: "Trending", title: "#architecture", meta: "Explore tags" },
+                { label: "Popular", title: "#design", meta: "Curated topics" },
+                { label: "Featured", title: "#photography", meta: "Visual culture" },
+                { label: "New wave", title: "#reels", meta: "Motion first" },
+              ].map((card) => (
+                <button
+                  key={card.title}
+                  type="button"
+                  onClick={() => setQ(card.title)}
+                  className="rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] p-4 text-left shadow-[var(--z-shadow-soft)] transition hover:border-[var(--z-like)]"
+                >
+                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--z-muted)]">
+                    {card.label}
+                  </p>
+                  <p className="mt-1 text-[16px] font-bold text-[var(--z-accent)]">
+                    {card.title}
+                  </p>
+                  <p className="mt-1 text-[12px] text-[var(--z-muted)]">{card.meta}</p>
+                </button>
+              ))}
+            </section>
+
+            <div className="flex justify-center">
+              <Button variant="secondary" onClick={() => router.push("/explore")}>
+                Browse Explore
+              </Button>
+            </div>
           </div>
         ) : loading && people.length === 0 && tagPosts.length === 0 ? (
           tab === "posts" || tab === "tags" ? (

@@ -16,6 +16,9 @@ out
 .env.*
 !.env.example
 
+# Stitch design exports (local downloads)
+.stitch/
+
 # logs / debug
 npm-debug.log*
 pnpm-debug.log*

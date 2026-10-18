@@ -461,7 +461,7 @@ export default function ReelsPage() {
                     ) : null}
 
                     {/* Action rail */}
-                    <div className="absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-2 z-10 flex flex-col items-center gap-3 md:bottom-24">
+                    <div className="absolute bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-2 z-10 flex flex-col items-center gap-3 md:bottom-24">
                       {post.author ? (
                         <Link
                           href={`/${post.author.username}`}
@@ -522,8 +522,8 @@ export default function ReelsPage() {
                       </RailButton>
                     </div>
 
-                    {/* Caption block — padded above bottom nav */}
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-4 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] pt-24 text-white md:pb-8">
+                    {/* Caption block */}
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-24 text-white md:pb-8">
                       <div className="pointer-events-auto max-w-[78%]">
                         {post.author ? (
                           <Link
