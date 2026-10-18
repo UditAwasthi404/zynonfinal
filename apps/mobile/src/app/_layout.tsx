@@ -6,6 +6,7 @@ import { AuthProvider } from "@/providers/auth-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { attachDeepLinkHandlers } from "@/lib/deep-links";
 import { colors } from "@/lib/theme";
+import { ToastHost } from "@/components/toast-host";
 
 export default function RootLayout() {
   useEffect(() => attachDeepLinkHandlers(), []);
@@ -120,6 +121,7 @@ export default function RootLayout() {
               options={{ headerShown: true, title: "Verified" }}
             />
           </Stack>
+          <ToastHost />
         </AuthProvider>
       </QueryProvider>
     </GestureHandlerRootView>
