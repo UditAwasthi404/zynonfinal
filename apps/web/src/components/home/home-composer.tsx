@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/lib/i18n";
+import Link from "next/link";
 import { Avatar } from "@/components/profile/avatar";
 
 export function HomeComposer({
@@ -14,11 +15,11 @@ export function HomeComposer({
 }) {
   const t = useT();
   return (
-    <section className="z-scale-in">
+    <section className="z-scale-in flex items-stretch gap-2">
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-3 rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-3 text-left transition-transform active:scale-[0.99]"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-3 text-left transition-transform active:scale-[0.99]"
       >
         <Avatar
           src={avatarUrl}
@@ -33,6 +34,15 @@ export function HomeComposer({
           {t("Create")}
         </span>
       </button>
+      <Link
+        href="/real"
+        aria-label={t("Post a Real")}
+        title={t("Post a Real")}
+        className="flex shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-[11px] font-bold transition-transform active:scale-[0.97]"
+      >
+        <span className="text-lg leading-none">⚡</span>
+        <span className="mt-0.5">{t("Real")}</span>
+      </Link>
     </section>
   );
 }
