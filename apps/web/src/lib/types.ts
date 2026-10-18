@@ -135,10 +135,18 @@ export type PostAuthor = {
 
 export type MediaKind = "IMAGE" | "VIDEO";
 
+export type PostMediaItem = {
+  url: string;
+  mediaType: MediaKind;
+  sortOrder: number;
+};
+
 export type PostItem = {
   id: string;
   imageUrl: string;
   mediaType?: MediaKind;
+  /** Carousel slides (Z1). Falls back to [{ url: imageUrl }] on older clients. */
+  media?: PostMediaItem[];
   caption: string | null;
   createdAt: string;
   author?: PostAuthor;

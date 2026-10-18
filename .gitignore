@@ -3,6 +3,7 @@ node_modules
 .pnpm-store
 
 # build
+docs/
 dist
 build
 .next

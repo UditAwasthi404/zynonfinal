@@ -38,7 +38,7 @@ export function NewPostModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const transferredBlobs = useRef(new Set<string>());
   const [mode, setMode] = useState<"upload" | "url">("upload");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
@@ -50,7 +50,7 @@ export function NewPostModal({
   useEffect(() => {
     if (!open) return;
     setMode("upload");
-    setFile(null);
+    setFiles([]);
     setPreviewUrl(null);
     setImageUrl("");
     setCaption("");
@@ -60,8 +60,12 @@ export function NewPostModal({
   }, [open]);
 
   useEffect(() => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
+    const primary = files[0];
+    if (!primary) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(primary);
     setPreviewUrl(url);
     return () => {
       if (transferredBlobs.current.has(url)) {
@@ -70,40 +74,44 @@ export function NewPostModal({
       }
       URL.revokeObjectURL(url);
     };
-  }, [file]);
+  }, [files]);
 
-  function pickFile(next: File | null) {
+  function pickFiles(list: FileList | File[] | null) {
     setError(null);
     setShowUrl(false);
     setMode("upload");
     setImageUrl("");
-    if (!next) {
-      setFile(null);
+    if (!list || list.length === 0) {
+      setFiles([]);
       setPreviewUrl(null);
       return;
     }
     const allowed = ACCEPT.split(",");
-    if (!allowed.includes(next.type)) {
-      setError("Use an image (JPEG/PNG/WebP/GIF) or video (MP4/WebM/MOV)");
-      setFile(null);
-      return;
+    const next: File[] = [];
+    for (const raw of Array.from(list).slice(0, 10)) {
+      if (!allowed.includes(raw.type)) {
+        setError("Use images (JPEG/PNG/WebP/GIF) or videos (MP4/WebM/MOV)");
+        setFiles([]);
+        return;
+      }
+      const max = kindOf(raw) === "VIDEO" ? MAX_VIDEO : MAX_IMAGE;
+      if (raw.size > max) {
+        setError(
+          kindOf(raw) === "VIDEO"
+            ? "Each video must be 50MB or smaller"
+            : "Each image must be 8MB or smaller",
+        );
+        setFiles([]);
+        return;
+      }
+      next.push(raw);
     }
-    const max = kindOf(next) === "VIDEO" ? MAX_VIDEO : MAX_IMAGE;
-    if (next.size > max) {
-      setError(
-        kindOf(next) === "VIDEO"
-          ? "Video must be 50MB or smaller"
-          : "Image must be 8MB or smaller",
-      );
-      setFile(null);
-      return;
-    }
-    setFile(next);
+    setFiles(next);
   }
 
   function clearMedia() {
     if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
-    setFile(null);
+    setFiles([]);
     setImageUrl("");
     setPreviewUrl(null);
     setError(null);
@@ -115,17 +123,18 @@ export function NewPostModal({
     setError(null);
     try {
       if (mode === "upload") {
-        if (!file || !previewUrl) {
+        if (!files.length || !previewUrl) {
           throw new ApiError("Choose a photo or video to upload", 400);
         }
         // Hand blob to the upload queue; effect cleanup must not revoke it
         transferredBlobs.current.add(previewUrl);
         enqueuePost({
-          file,
+          file: files[0],
+          files,
           previewUrl,
           caption,
         });
-        setFile(null);
+        setFiles([]);
         setPreviewUrl(null);
         if (inputRef.current) inputRef.current.value = "";
       } else {
@@ -145,11 +154,11 @@ export function NewPostModal({
   }
 
   const canSubmit =
-    mode === "upload" ? Boolean(file) : Boolean(imageUrl.trim());
+    mode === "upload" ? files.length > 0 : Boolean(imageUrl.trim());
   const preview =
     mode === "upload" ? previewUrl : imageUrl.trim() || null;
   const previewIsVideo =
-    (file && kindOf(file) === "VIDEO") ||
+    (files[0] && kindOf(files[0]) === "VIDEO") ||
     isVideoMedia(undefined, preview);
   const hasMedia = Boolean(preview);
   const pending = false;
@@ -165,8 +174,9 @@ export function NewPostModal({
               id={inputId}
               type="file"
               accept={ACCEPT}
+              multiple
               className="sr-only"
-              onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => pickFiles(e.target.files)}
             />
 
             {!hasMedia ? (
@@ -196,7 +206,7 @@ export function NewPostModal({
                 onDrop={(e) => {
                   e.preventDefault();
                   setDragging(false);
-                  pickFile(e.dataTransfer.files?.[0] ?? null);
+                  pickFiles(e.dataTransfer.files);
                 }}
                 className={[
                   "flex min-h-[280px] cursor-pointer flex-col items-center justify-center gap-4 px-6 py-12 text-center transition-colors sm:min-h-[360px] lg:min-h-[440px]",
@@ -281,14 +291,17 @@ export function NewPostModal({
 
                 <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-4 pt-12">
                   <div className="min-w-0 text-left">
-                    {file ? (
+                    {files.length ? (
                       <>
                         <p className="truncate text-sm font-medium text-white">
-                          {file.name}
+                          {files.length === 1
+                            ? files[0]!.name
+                            : `${files.length} items`}
                         </p>
                         <p className="mt-0.5 text-xs text-white/65">
-                          {kindOf(file) === "VIDEO" ? "Video" : "Photo"} ·{" "}
-                          {formatBytes(file.size)}
+                          {files.length === 1
+                            ? `${kindOf(files[0]!) === "VIDEO" ? "Video" : "Photo"} · ${formatBytes(files[0]!.size)}`
+                            : "Carousel · up to 10"}
                         </p>
                       </>
                     ) : (
@@ -327,7 +340,7 @@ export function NewPostModal({
               {hasMedia ? "Add a caption" : "Add your media"}
             </h3>
             <p className="mt-1.5 text-sm text-[var(--z-muted)]">
-              Share a still or a short clip with the people you follow.
+              Share up to 10 photos or clips in one post.
             </p>
 
             <div className="mt-6 flex-1 space-y-5">
@@ -345,12 +358,12 @@ export function NewPostModal({
               <div>
                 <button
                   type="button"
-                  disabled={pending || Boolean(file)}
+                  disabled={pending || files.length > 0}
                   onClick={() => {
                     setShowUrl((v) => !v);
                     if (!showUrl) {
                       setMode("url");
-                      setFile(null);
+                      setFiles([]);
                     } else {
                       setMode("upload");
                       setImageUrl("");

@@ -467,7 +467,8 @@ export const api = {
   },
 
   createPost(input: {
-    imageUrl: string;
+    imageUrl?: string;
+    mediaUrls?: string[];
     mediaType?: "IMAGE" | "VIDEO";
     caption?: string;
   }) {

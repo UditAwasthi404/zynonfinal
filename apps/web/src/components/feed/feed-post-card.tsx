@@ -41,9 +41,22 @@ export function FeedPostCard({
   const [shareOpen, setShareOpen] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [heartBurst, setHeartBurst] = useState(false);
+  const [slide, setSlide] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const lastTap = useRef(0);
   const queryClient = useQueryClient();
+
+  const slides =
+    post.media?.length && post.media.length > 0
+      ? post.media
+      : [
+          {
+            url: post.imageUrl,
+            mediaType: post.mediaType ?? "IMAGE",
+            sortOrder: 0,
+          },
+        ];
+  const active = slides[Math.min(slide, slides.length - 1)] ?? slides[0]!;
 
   const author = post.author;
   const captionLong = (post.caption?.length ?? 0) > 125;
@@ -199,15 +212,53 @@ export function FeedPostCard({
         onClick={onMediaDoubleIntent}
       >
         <MediaFrame
-          src={post.imageUrl}
-          mediaType={post.mediaType}
+          src={active.url}
+          mediaType={active.mediaType}
           alt={post.caption ?? "Post"}
           mode="feed"
-          autoPlay={post.mediaType === "VIDEO"}
+          autoPlay={active.mediaType === "VIDEO"}
           muted
           loop
-          controls={post.mediaType === "VIDEO"}
+          controls={active.mediaType === "VIDEO"}
         />
+        {slides.length > 1 ? (
+          <>
+            <button
+              type="button"
+              aria-label="Previous"
+              className="absolute left-2 top-1/2 z-[5] -translate-y-1/2 rounded-full bg-black/45 px-2 py-1 text-sm text-white disabled:opacity-30"
+              disabled={slide <= 0}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSlide((s) => Math.max(0, s - 1));
+              }}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              aria-label="Next"
+              className="absolute right-2 top-1/2 z-[5] -translate-y-1/2 rounded-full bg-black/45 px-2 py-1 text-sm text-white disabled:opacity-30"
+              disabled={slide >= slides.length - 1}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSlide((s) => Math.min(slides.length - 1, s + 1));
+              }}
+            >
+              ›
+            </button>
+            <div className="absolute bottom-3 left-0 right-0 z-[5] flex justify-center gap-1">
+              {slides.map((_, i) => (
+                <span
+                  key={i}
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    i === slide ? "bg-white" : "bg-white/45"
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
         {heartBurst ? (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <span className="z-heart-burst text-white drop-shadow-lg">

@@ -1,21 +1,46 @@
 import { MediaKind } from '@prisma/client';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsEnum,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
+const MEDIA_URL =
+  /^(https?:\/\/\S+|\/uploads\/\S+)$/i;
+
 export class CreatePostDto {
-  /** Absolute http(s) URL (object bucket) or local `/uploads/` path */
+  /**
+   * Cover / primary URL. Required unless `mediaUrls` is provided
+   * (then first mediaUrls entry is used as cover).
+   */
+  @ValidateIf((o: CreatePostDto) => !o.mediaUrls?.length)
   @IsString()
   @MaxLength(2000)
-  @Matches(/^(https?:\/\/\S+|\/uploads\/\S+)$/i, {
+  @Matches(MEDIA_URL, {
     message:
       'imageUrl must be a valid http(s) URL or an uploaded /uploads/ path',
   })
-  imageUrl!: string;
+  imageUrl?: string;
+
+  /** Carousel slides (Z1). Max 10. First slide becomes imageUrl cover. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(2000, { each: true })
+  @Matches(MEDIA_URL, {
+    each: true,
+    message:
+      'each mediaUrls entry must be a valid http(s) URL or /uploads/ path',
+  })
+  mediaUrls?: string[];
 
   @IsOptional()
   @IsEnum(MediaKind)

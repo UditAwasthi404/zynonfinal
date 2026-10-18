@@ -318,7 +318,7 @@ model Post {
   id         String      @id @default(cuid())
   userId     String
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  /// Media path/URL (image or short video)
+  /// Cover / primary media (first carousel slide; kept for backwards compat)
   imageUrl   String
   mediaType  MediaKind   @default(IMAGE)
   caption    String?
@@ -330,12 +330,27 @@ model Post {
   comments   Comment[]
   saves      SavedPost[]
   shares     Message[] @relation("SharedPost")
+  media      PostMedia[]
 
   @@index([userId, createdAt])
   /// Matches profile/list ordering: author + createdAt desc + id tie-break
   @@index([userId, createdAt, id])
   @@index([archivedAt, createdAt])
   @@index([mediaType, createdAt])
+}
+
+/// Ordered carousel slides (Z1). Single-media posts have one row mirroring imageUrl.
+model PostMedia {
+  id        String    @id @default(cuid())
+  postId    String
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  url       String
+  mediaType MediaKind @default(IMAGE)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@unique([postId, sortOrder])
+  @@index([postId])
 }
 
 model SavedPost {

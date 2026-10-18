@@ -77,16 +77,39 @@ export class PostsService {
   ) {}
 
   async create(userId: string, dto: CreatePostDto) {
-    // Bucket https URLs or local /uploads/ paths (dev fallback)
-    const imageUrl = dto.imageUrl.trim();
-    const mediaType = inferMediaType(imageUrl, dto.mediaType ?? null);
+    const urls = (
+      dto.mediaUrls?.length
+        ? dto.mediaUrls
+        : dto.imageUrl
+          ? [dto.imageUrl]
+          : []
+    )
+      .map((u) => u.trim())
+      .filter(Boolean);
+
+    if (!urls.length) {
+      throw new BadRequestException('imageUrl or mediaUrls required');
+    }
+    if (urls.length > 10) {
+      throw new BadRequestException('At most 10 media items per post');
+    }
+
+    const coverUrl = urls[0]!;
+    const coverType = inferMediaType(coverUrl, dto.mediaType ?? null);
 
     const post = await this.prisma.post.create({
       data: {
         userId,
-        imageUrl,
-        mediaType,
+        imageUrl: coverUrl,
+        mediaType: coverType,
         caption: dto.caption?.trim() || null,
+        media: {
+          create: urls.map((url, sortOrder) => ({
+            url,
+            mediaType: inferMediaType(url, sortOrder === 0 ? coverType : null),
+            sortOrder,
+          })),
+        },
       },
       select: {
         id: true,
@@ -709,13 +732,47 @@ export class PostsService {
       settings.map((s) => [s.userId, s.hideLikeAndViewCounts]),
     );
 
+    const mediaRows = await this.prisma.postMedia.findMany({
+      where: { postId: { in: postIds } },
+      orderBy: [{ postId: 'asc' }, { sortOrder: 'asc' }],
+      select: {
+        postId: true,
+        url: true,
+        mediaType: true,
+        sortOrder: true,
+      },
+    });
+    const mediaByPost = new Map<
+      string,
+      { url: string; mediaType: MediaKind; sortOrder: number }[]
+    >();
+    for (const row of mediaRows) {
+      const list = mediaByPost.get(row.postId) ?? [];
+      list.push({
+        url: row.url,
+        mediaType: inferMediaType(row.url, row.mediaType),
+        sortOrder: row.sortOrder,
+      });
+      mediaByPost.set(row.postId, list);
+    }
+
     return posts.map((p) => {
       const hideCounts =
         p.user.id !== viewerId && (hideMap.get(p.user.id) ?? false);
+      const media =
+        mediaByPost.get(p.id) ??
+        [
+          {
+            url: p.imageUrl,
+            mediaType: inferMediaType(p.imageUrl, p.mediaType),
+            sortOrder: 0,
+          },
+        ];
       return {
         id: p.id,
         imageUrl: p.imageUrl,
         mediaType: inferMediaType(p.imageUrl, p.mediaType),
+        media,
         caption: p.caption,
         createdAt: p.createdAt,
         author: p.user,

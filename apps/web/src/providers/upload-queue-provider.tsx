@@ -23,6 +23,8 @@ export type UploadJob = {
   caption: string;
   mode: "file" | "url";
   file?: File;
+  /** Carousel uploads (Z1). When set, all files are uploaded then published together. */
+  files?: File[];
   imageUrl?: string;
   mediaType?: MediaKind;
   error?: string;
@@ -35,6 +37,7 @@ type UploadQueueContextValue = {
   activeCount: number;
   enqueuePost: (input: {
     file?: File;
+    files?: File[];
     imageUrl?: string;
     caption?: string;
     previewUrl: string;
@@ -82,12 +85,19 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         try {
           let imageUrl = next.imageUrl?.trim() ?? "";
           let mediaType: MediaKind = next.mediaType ?? "IMAGE";
+          let mediaUrls: string[] | undefined;
 
           if (next.mode === "file") {
-            if (!next.file) throw new ApiError("Missing file", 400);
-            const uploaded = await api.uploadPostImage(next.file);
-            imageUrl = uploaded.imageUrl;
-            mediaType = uploaded.mediaType;
+            const batch =
+              next.files?.length ? next.files : next.file ? [next.file] : [];
+            if (!batch.length) throw new ApiError("Missing file", 400);
+            const uploaded = [];
+            for (const file of batch) {
+              uploaded.push(await api.uploadPostImage(file));
+            }
+            mediaUrls = uploaded.map((u) => u.imageUrl);
+            imageUrl = mediaUrls[0]!;
+            mediaType = uploaded[0]!.mediaType;
           } else {
             mediaType = inferMediaKind(imageUrl, next.mediaType);
           }
@@ -95,6 +105,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
           updateJob(next.id, { status: "publishing", imageUrl, mediaType });
           const post = await api.createPost({
             imageUrl,
+            mediaUrls,
             mediaType,
             caption: next.caption.trim() || undefined,
           });
@@ -140,6 +151,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   const enqueuePost = useCallback(
     (input: {
       file?: File;
+      files?: File[];
       imageUrl?: string;
       caption?: string;
       previewUrl: string;
@@ -148,18 +160,26 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID()
           : `up-${Date.now()}`;
+      const files =
+        input.files?.length
+          ? input.files.slice(0, 10)
+          : input.file
+            ? [input.file]
+            : undefined;
+      const primary = files?.[0] ?? input.file;
       const job: UploadJob = {
         id,
         status: "queued",
         previewUrl: input.previewUrl,
         caption: input.caption?.trim() ?? "",
-        mode: input.file ? "file" : "url",
-        file: input.file,
+        mode: files?.length || input.file ? "file" : "url",
+        file: primary,
+        files,
         imageUrl: input.imageUrl,
         mediaType: inferMediaKind(
           input.imageUrl ?? input.previewUrl,
           undefined,
-          input.file?.type,
+          primary?.type,
         ),
         createdAt: Date.now(),
       };
