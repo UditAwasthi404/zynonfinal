@@ -31,6 +31,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { Button, Empty, Field, Loading } from "@/components/ui";
 import { toast } from "@/lib/toast";
 import { haptics } from "@/lib/haptics";
+import { BottomSheet } from "@/components/bottom-sheet";
 
 const MAX_CACHED = 400;
 
@@ -64,6 +65,7 @@ export default function ConversationScreen() {
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reactFor, setReactFor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [gifOpen, setGifOpen] = useState(false);
   const [gifQ, setGifQ] = useState("happy");
@@ -609,15 +611,9 @@ export default function ConversationScreen() {
                 ) : null}
               </View>
               <Pressable
-                onLongPress={() => {
-                  Alert.alert("React", undefined, [
-                    { text: "❤️", onPress: () => void react(item.id, "❤️") },
-                    { text: "😂", onPress: () => void react(item.id, "😂") },
-                    { text: "🔥", onPress: () => void react(item.id, "🔥") },
-                    { text: "👍", onPress: () => void react(item.id, "👍") },
-                    { text: "Cancel", style: "cancel" },
-                  ]);
-                }}
+                onPress={() => setReactFor(item.id)}
+                onLongPress={() => setReactFor(item.id)}
+                accessibilityLabel="React to message"
                 hitSlop={8}
                 style={styles.reactHint}
               >
@@ -727,11 +723,38 @@ export default function ConversationScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      <BottomSheet visible={reactFor !== null} onClose={() => setReactFor(null)}>
+        <View style={styles.reactRow}>
+          {["❤️", "😂", "😮", "😢", "🔥", "👍"].map((emoji) => (
+            <Pressable
+              key={emoji}
+              onPress={() => {
+                const target = reactFor;
+                setReactFor(null);
+                haptics.tap();
+                if (target) void react(target, emoji);
+              }}
+              style={({ pressed }) => [styles.reactBtn, pressed && { transform: [{ scale: 1.2 }] }]}
+              accessibilityLabel={`React ${emoji}`}
+            >
+              <Text style={styles.reactEmoji}>{emoji}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </BottomSheet>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  reactRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    paddingHorizontal: 12,
+    paddingVertical: 16,
+  },
+  reactBtn: { padding: 6 },
+  reactEmoji: { fontSize: 34 },
   screen: { flex: 1, backgroundColor: colors.bg },
   list: { padding: space.lg, paddingBottom: 12 },
   bubbleWrap: { marginBottom: 8, alignItems: "flex-start" },
