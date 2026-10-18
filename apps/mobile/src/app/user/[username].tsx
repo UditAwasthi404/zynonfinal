@@ -14,6 +14,8 @@ import { colors, space } from "@/lib/theme";
 import { Avatar, Button, Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
 import { ProfileSkeleton } from "@/components/skeleton";
+import { haptics } from "@/lib/haptics";
+import { toast } from "@/lib/toast";
 
 export default function UserProfileScreen() {
   const { username } = useLocalSearchParams<{ username: string }>();
@@ -125,24 +127,42 @@ export default function UserProfileScreen() {
                   variant="secondary"
                   onPress={() => {
                     void (async () => {
-                      try {
-                        const msg = await api.sendMessage(
-                          profile.username,
-                          "👋",
-                        );
-                        if (msg.conversationId) {
-                          router.push(`/messages/${msg.conversationId}`);
-                        } else {
-                          router.push("/messages");
+                      const sayHi = async () => {
+                        try {
+                          const msg = await api.sendMessage(profile.username, "👋");
+                          haptics.tap();
+                          router.push(
+                            msg.conversationId
+                              ? `/messages/${msg.conversationId}`
+                              : "/messages",
+                          );
+                        } catch (err) {
+                          toast.error(
+                            err instanceof ApiError ? err.message : "Couldn't message. Try again.",
+                          );
                         }
-                      } catch (err) {
-                        Alert.alert(
-                          "Could not message",
-                          err instanceof ApiError
-                            ? err.message
-                            : "Try again",
-                        );
+                      };
+                      // Open the existing chat if there is one — never send
+                      // a message the user didn't write.
+                      const inbox = await api.listInbox().catch(() => []);
+                      const existing = inbox.find(
+                        (t) =>
+                          t.kind !== "GROUP" &&
+                          t.otherUser?.username.toLowerCase() ===
+                            profile.username.toLowerCase(),
+                      );
+                      if (existing) {
+                        router.push(`/messages/${existing.id}`);
+                        return;
                       }
+                      Alert.alert(
+                        `Message @${profile.username}`,
+                        "Start the chat with a wave?",
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Send 👋", onPress: () => void sayHi() },
+                        ],
+                      );
                     })();
                   }}
                 />
