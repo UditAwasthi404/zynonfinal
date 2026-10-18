@@ -1605,6 +1605,7 @@ export class PostsService {
       tagLinks,
       userTagRows,
       collabRows,
+      shownNotes,
     ] = await Promise.all([
       this.prisma.like.groupBy({
         by: ['postId'],
@@ -1649,9 +1650,27 @@ export class PostsService {
           postId: true,
           user: { select: authorSelect },
         },
+      }),      this.prisma.communityNote.findMany({
+        where: { postId: { in: postIds }, status: 'SHOWN' },
+        orderBy: { helpfulCount: 'desc' },
+        select: { id: true, postId: true, text: true, sourceUrl: true, helpfulCount: true },
       }),
     ]);
 
+    const noteByPost = new Map<
+      string,
+      { id: string; text: string; sourceUrl: string | null; helpfulCount: number }
+    >();
+    for (const n of shownNotes) {
+      if (!noteByPost.has(n.postId)) {
+        noteByPost.set(n.postId, {
+          id: n.id,
+          text: n.text,
+          sourceUrl: n.sourceUrl,
+          helpfulCount: n.helpfulCount,
+        });
+      }
+    }
     const likesMap = new Map(
       likeCounts.map((r) => [r.postId, r._count._all]),
     );
@@ -1753,6 +1772,7 @@ export class PostsService {
         isCollaborator: (collabsByPost.get(p.id) ?? []).some(
           (u) => u.id === viewerId,
         ),
+        communityNote: noteByPost.get(p.id) ?? null,
       };
     });
   }
@@ -1946,6 +1966,11 @@ export class PostsService {
       where: { userId_hashtagId: { userId, hashtagId: tag.id } },
     });
     return { name, following: Boolean(row) };
+  }
+
+  /** Throws unless the viewer may see this post (blocks, private, followers-only). */
+  async assertVisiblePost(viewerId: string, postId: string): Promise<void> {
+    await this.requireVisiblePost(viewerId, postId);
   }
 
   private async requireVisiblePost(viewerId: string, postId: string) {

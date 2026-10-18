@@ -243,6 +243,8 @@ model User {
   communityPostLikes   CommunityPostLike[] @relation("CommunityPostLikes")
   liveSessions         LiveSession[]
   postViews            PostView[]
+  communityNotes       CommunityNote[]
+  communityNoteRatings CommunityNoteRating[]
   reelWatches          ReelWatch[]
   notesMuted           NoteMute[]
   hashtagFollows       HashtagFollow[]
@@ -475,6 +477,7 @@ model Post {
   userTags   PostUserTag[]
   collabs    PostCollab[]
   postViews   PostView[]
+  communityNotes CommunityNote[]
   reelWatches ReelWatch[]
   reports    Report[]
 
@@ -1092,6 +1095,41 @@ model PostView {
   @@unique([postId, viewerId, dayKey])
   @@index([postId, createdAt])
   @@index([viewerId])
+}
+
+/// Crowd-sourced context on a post; shown once rated helpful by a mix of people.
+model CommunityNote {
+  id              String                @id @default(cuid())
+  postId          String
+  post            Post                  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId        String
+  author          User                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  text            String
+  sourceUrl       String?
+  /// NEEDS_RATINGS | SHOWN | NOT_HELPFUL
+  status          String                @default("NEEDS_RATINGS")
+  helpfulCount    Int                   @default(0)
+  notHelpfulCount Int                   @default(0)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  ratings         CommunityNoteRating[]
+
+  @@unique([postId, authorId])
+  @@index([postId, status])
+  @@index([authorId, createdAt])
+}
+
+model CommunityNoteRating {
+  id        String        @id @default(cuid())
+  noteId    String
+  note      CommunityNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  helpful   Boolean
+  createdAt DateTime      @default(now())
+
+  @@unique([noteId, userId])
+  @@index([userId])
 }
 
 // ─── Z6 Notes ───────────────────────────────────────────────────────

@@ -13,6 +13,7 @@ import { MailModule } from './mail/mail.module';
 import { ChannelsModule } from './channels/channels.module';
 import { CommunitiesModule } from './communities/communities.module';
 import { FriendMapModule } from './friend-map/friend-map.module';
+import { CommunityNotesModule } from './community-notes/community-notes.module';
 import { InsightsModule } from './insights/insights.module';
 import { LiveModule } from './live/live.module';
 import { MessagesModule } from './messages/messages.module';
@@ -56,6 +57,7 @@ import { WaveExtrasModule } from './wave-extras/wave-extras.module';
     ChannelsModule,
     CommunitiesModule,
     FriendMapModule,
+    CommunityNotesModule,
     RankingModule,
     SettingsModule,
     MessagesModule,
