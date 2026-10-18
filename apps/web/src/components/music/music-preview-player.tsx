@@ -3,30 +3,36 @@
 import { useEffect, useRef, useState } from "react";
 import { MusicVisualizer } from "./music-visualizer";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { mediaUrl } from "@/lib/media-url";
+import {
+  claimPlayback,
+  isCorsAudio,
+  releasePlayback,
+} from "@/lib/music-playback";
 
-export type SpotifyPlayTrack = {
+export type MusicPlayTrack = {
   title: string;
   artist?: string | null;
-  /** Spotify track id (stored in profileMusicVideoId) */
+  /** Namespaced track id, e.g. `deezer:123` (stored in profileMusicVideoId) */
   videoId: string;
+  /** Provider track page (Deezer / Apple Music) */
   url?: string | null;
-  /** Official Spotify ~30s preview MP3 */
+  /** ~30s preview — ideally the imported, durable Zynon URL */
   previewUrl?: string | null;
 };
 
 type Props = {
-  track: SpotifyPlayTrack;
+  track: MusicPlayTrack;
   autoResolve?: boolean;
   compact?: boolean;
   className?: string;
 };
 
 /**
- * Plays Spotify preview_url from the Web API (backend search).
- * Full tracks require Spotify Premium + Web Playback SDK — previews are what
- * the public API allows for download/play without user OAuth.
+ * Plays a 30s music preview (Deezer / iTunes, imported to Zynon storage).
+ * Only one player plays at a time (see `claimPlayback`).
  */
-export function SpotifyAudioPlayer({
+export function MusicPreviewPlayer({
   track,
   compact,
   className = "",
@@ -41,7 +47,14 @@ export function SpotifyAudioPlayer({
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
 
-  const preview = track.previewUrl?.trim() || null;
+  const preview = track.previewUrl?.trim()
+    ? mediaUrl(track.previewUrl.trim())
+    : null;
+  const providerLabel = track.url?.includes("deezer.com")
+    ? "Deezer"
+    : track.url?.includes("apple.com")
+      ? "Apple Music"
+      : null;
 
   useEffect(() => {
     setPlaying(false);
@@ -55,7 +68,9 @@ export function SpotifyAudioPlayer({
   }, [track.videoId, preview]);
 
   useEffect(() => {
+    const audio = audioRef.current;
     return () => {
+      if (audio) releasePlayback(audio);
       void ctxRef.current?.close().catch(() => undefined);
       ctxRef.current = null;
       sourceRef.current = null;
@@ -88,21 +103,23 @@ export function SpotifyAudioPlayer({
     const audio = audioRef.current;
     if (!audio) return;
     if (!preview) {
-      setError(
-        "Spotify has no preview for this track. Open it in Spotify instead.",
-      );
+      setError("No preview is available for this track.");
       return;
     }
     try {
+      const cors = isCorsAudio(preview);
       if (!audio.src) {
-        audio.crossOrigin = "anonymous";
+        // Visualiser needs CORS; local /uploads (dev) plays without it.
+        if (cors) audio.crossOrigin = "anonymous";
+        else audio.removeAttribute("crossorigin");
         audio.src = preview;
       }
-      wireAnalyser(audio);
+      if (cors) wireAnalyser(audio);
       if (ctxRef.current?.state === "suspended") {
         await ctxRef.current.resume();
       }
       if (audio.paused) {
+        claimPlayback(audio);
         await audio.play();
         setPlaying(true);
       } else {
@@ -117,7 +134,7 @@ export function SpotifyAudioPlayer({
 
   async function onDownload() {
     if (!preview) {
-      setError("No Spotify preview available to save.");
+      setError("No preview available to save.");
       return;
     }
     setDownloading(true);
@@ -129,9 +146,12 @@ export function SpotifyAudioPlayer({
       const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = objectUrl;
-      a.download = `${`${track.title}-${track.artist ?? "spotify"}`
+      const ext = blob.type.includes("mp4") || preview.endsWith(".m4a")
+        ? "m4a"
+        : "mp3";
+      a.download = `${`${track.title}-${track.artist ?? "track"}`
         .replace(/[^\w.-]+/g, "_")
-        .slice(0, 60)}.mp3`;
+        .slice(0, 60)}.${ext}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -140,7 +160,7 @@ export function SpotifyAudioPlayer({
       setError(
         err instanceof Error
           ? err.message
-          : "Download failed — open the track in Spotify instead",
+          : "Download failed — try again",
       );
     } finally {
       setDownloading(false);
@@ -216,7 +236,7 @@ export function SpotifyAudioPlayer({
               rel="noreferrer"
               className="text-center text-[10px] font-semibold text-[var(--z-muted)] underline underline-offset-2"
             >
-              Open in Spotify
+              {providerLabel ? `Open in ${providerLabel}` : "Open track"}
             </a>
           ) : null}
         </div>
@@ -234,7 +254,7 @@ export function SpotifyAudioPlayer({
         </div>
       ) : (
         <p className="mt-2 text-[10px] text-[var(--z-muted)]">
-          Spotify Web API · 30s previews · full tracks open in Spotify
+          30s preview{providerLabel ? ` · via ${providerLabel}` : ""}
         </p>
       )}
     </div>

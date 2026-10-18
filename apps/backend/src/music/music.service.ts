@@ -1,142 +1,266 @@
 import {
+  BadGatewayException,
+  BadRequestException,
   Injectable,
   Logger,
-  ServiceUnavailableException,
+  NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { CloudinaryService } from '../storage/cloudinary.service';
+import { ObjectStorageService } from '../storage/object-storage.service';
+import {
+  isAllowedPreviewHost,
+  musicLabel,
+  normalizeDeezerTrack,
+  normalizeItunesTrack,
+  normalizeTrackList,
+  type DeezerTrack,
+  type ItunesTrack,
+  type MusicSource,
+  type MusicTrackDto,
+} from './music.normalize';
 
-export type MusicTrackDto = {
-  id: string;
-  /** Spotify track id (also mirrored as videoId for existing clients). */
-  videoId: string;
-  title: string;
-  artist: string;
-  thumbnailUrl: string | null;
-  /** Spotify track page */
-  url: string;
-  /** Official ~30s MP3 preview (null if Spotify has none). */
-  previewUrl: string | null;
+export type { MusicTrackDto } from './music.normalize';
+
+export type MusicImportResult = {
+  track: MusicTrackDto;
+  /** Durable URL (Cloudinary / bucket) — safe to store on a reel. */
+  audioUrl: string;
+  /** `Title · Artist` */
+  audioTitle: string;
+  storage: 'cloudinary' | 'bucket' | 'local';
 };
 
-type SpotifyToken = {
-  access_token: string;
-  token_type: string;
-  expires_in: number;
-};
+const SEARCH_TTL_MS = 10 * 60_000;
+const IMPORT_TTL_MS = 24 * 60 * 60_000;
+const CACHE_MAX = 300;
+const FETCH_TIMEOUT_MS = 6_000;
+const MAX_PREVIEW_BYTES = 4 * 1024 * 1024;
 
-type SpotifySearchTrack = {
-  id: string;
-  name: string;
-  preview_url: string | null;
-  external_urls?: { spotify?: string };
-  artists?: { name: string }[];
-  album?: { images?: { url: string }[] };
-};
+type CacheEntry<T> = { value: T; expiresAt: number };
 
+/** Tiny TTL + size-bounded cache (Redis is not wired yet). */
+class TtlCache<T> {
+  private readonly map = new Map<string, CacheEntry<T>>();
+  constructor(
+    private readonly ttlMs: number,
+    private readonly max = CACHE_MAX,
+  ) {}
+  get(key: string): T | undefined {
+    const hit = this.map.get(key);
+    if (!hit) return undefined;
+    if (Date.now() > hit.expiresAt) {
+      this.map.delete(key);
+      return undefined;
+    }
+    return hit.value;
+  }
+  set(key: string, value: T) {
+    if (this.map.size >= this.max) {
+      const oldest = this.map.keys().next().value;
+      if (oldest !== undefined) this.map.delete(oldest);
+    }
+    this.map.set(key, { value, expiresAt: Date.now() + this.ttlMs });
+  }
+}
+
+/**
+ * Music search via the public Deezer API (no key), falling back to the
+ * iTunes Search API. Both give ~30s previews. `importTrack` copies a preview
+ * into our own storage so reels never depend on Deezer's expiring links.
+ */
 @Injectable()
 export class MusicService {
   private readonly log = new Logger(MusicService.name);
-  private cachedToken: { value: string; expiresAt: number } | null = null;
+  private readonly searchCache = new TtlCache<MusicTrackDto[]>(SEARCH_TTL_MS);
+  private readonly importCache = new TtlCache<MusicImportResult>(IMPORT_TTL_MS);
 
-  constructor(private readonly config: ConfigService) {}
-
-  private credentials() {
-    const id = this.config.get<string>('SPOTIFY_CLIENT_ID')?.trim();
-    const secret = this.config.get<string>('SPOTIFY_CLIENT_SECRET')?.trim();
-    if (!id || !secret) return null;
-    return { id, secret };
-  }
-
-  private async getAccessToken(): Promise<string> {
-    const creds = this.credentials();
-    if (!creds) {
-      throw new ServiceUnavailableException(
-        'Music search is not configured (set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET)',
-      );
-    }
-
-    if (this.cachedToken && Date.now() < this.cachedToken.expiresAt - 30_000) {
-      return this.cachedToken.value;
-    }
-
-    const basic = Buffer.from(`${creds.id}:${creds.secret}`).toString('base64');
-    const res = await fetch('https://accounts.spotify.com/api/token', {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${basic}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: 'grant_type=client_credentials',
-    });
-
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      this.log.warn(`Spotify token failed: ${res.status} ${body.slice(0, 200)}`);
-      throw new ServiceUnavailableException('Spotify auth failed');
-    }
-
-    const data = (await res.json()) as SpotifyToken;
-    this.cachedToken = {
-      value: data.access_token,
-      expiresAt: Date.now() + data.expires_in * 1000,
-    };
-    return data.access_token;
-  }
+  constructor(
+    private readonly cloudinary: CloudinaryService,
+    private readonly storage: ObjectStorageService,
+  ) {}
 
   async search(query: string, limit = 12): Promise<MusicTrackDto[]> {
-    const q = query.trim();
-    if (!q) return [];
+    const q = query.replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (q.length < 1) return [];
+    const max = Math.min(Math.max(limit, 1), 25);
+    const key = `${max}:${q.toLowerCase()}`;
+    const cached = this.searchCache.get(key);
+    if (cached) return cached;
 
-    const token = await this.getAccessToken();
-    const max = Math.min(Math.max(limit, 1), 20);
-    const params = new URLSearchParams({
-      q,
-      type: 'track',
-      limit: String(max),
-      market: 'US',
-    });
-
+    let items: MusicTrackDto[] = [];
     try {
-      const res = await fetch(
-        `https://api.spotify.com/v1/search?${params}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-      if (!res.ok) {
-        const body = await res.text().catch(() => '');
-        this.log.warn(`Spotify search failed: ${res.status} ${body.slice(0, 200)}`);
-        throw new ServiceUnavailableException('Music search failed');
-      }
-
-      const json = (await res.json()) as {
-        tracks?: { items?: SpotifySearchTrack[] };
-      };
-
-      return (json.tracks?.items ?? [])
-        .map((t) => {
-          if (!t?.id || !t.name) return null;
-          const artist =
-            t.artists?.map((a) => a.name).filter(Boolean).join(', ') ||
-            'Unknown artist';
-          const thumb = t.album?.images?.[0]?.url ?? null;
-          return {
-            id: t.id,
-            videoId: t.id,
-            title: t.name,
-            artist,
-            thumbnailUrl: thumb,
-            url: t.external_urls?.spotify ?? `https://open.spotify.com/track/${t.id}`,
-            previewUrl: t.preview_url,
-          } satisfies MusicTrackDto;
-        })
-        .filter((t): t is MusicTrackDto => t != null);
+      items = await this.searchDeezer(q, max);
     } catch (err) {
-      if (err instanceof ServiceUnavailableException) throw err;
-      this.log.warn(
-        `Spotify search error: ${err instanceof Error ? err.message : err}`,
-      );
-      throw new ServiceUnavailableException('Music search failed');
+      this.log.warn(`Deezer search failed: ${errMsg(err)}`);
     }
+    if (items.length === 0) {
+      try {
+        items = await this.searchItunes(q, max);
+      } catch (err) {
+        this.log.warn(`iTunes search failed: ${errMsg(err)}`);
+        throw new BadGatewayException('Music search is unavailable right now');
+      }
+    }
+    this.searchCache.set(key, items);
+    return items;
   }
+
+  /** Fresh metadata (and a fresh signed preview URL) for one track. */
+  async lookup(source: MusicSource, sourceId: string): Promise<MusicTrackDto> {
+    let track: MusicTrackDto | null = null;
+    if (source === 'deezer') {
+      const json = await this.getJson<DeezerTrack & { error?: unknown }>(
+        `https://api.deezer.com/track/${encodeURIComponent(sourceId)}`,
+      );
+      track = json.error ? null : normalizeDeezerTrack(json);
+    } else {
+      const json = await this.getJson<{ results?: ItunesTrack[] }>(
+        `https://itunes.apple.com/lookup?id=${encodeURIComponent(sourceId)}&entity=song`,
+      );
+      track =
+        (json.results ?? [])
+          .map(normalizeItunesTrack)
+          .find((t) => t?.sourceId === sourceId) ?? null;
+    }
+    if (!track) throw new NotFoundException('Track not found');
+    return track;
+  }
+
+  /**
+   * "Download": fetch the preview server-side and store it durably.
+   * Cloudinary (folder `music`) when configured, else the object bucket /
+   * local uploads (dev).
+   */
+  async importTrack(
+    source: MusicSource,
+    sourceId: string,
+  ): Promise<MusicImportResult> {
+    const cacheKey = `${source}:${sourceId}`;
+    const cached = this.importCache.get(cacheKey);
+    if (cached) return cached;
+
+    const track = await this.lookup(source, sourceId);
+    if (!track.previewUrl) {
+      throw new BadRequestException('This track has no preview available');
+    }
+    const { body, contentType } = await this.downloadPreview(track.previewUrl);
+    const ext = contentType.includes('mpeg') ? 'mp3' : 'm4a';
+    const publicId = `${source}_${sourceId}`;
+
+    let audioUrl: string;
+    let storage: MusicImportResult['storage'];
+    if (this.cloudinary.isConfigured()) {
+      const up = await this.cloudinary.uploadBuffer({
+        body,
+        filename: `${publicId}.${ext}`,
+        contentType,
+        folder: 'music',
+        publicId,
+        resourceType: 'video',
+      });
+      audioUrl = up.secureUrl;
+      storage = 'cloudinary';
+    } else {
+      const put = await this.storage.putObject({
+        key: `music/${publicId}.${ext}`,
+        body,
+        contentType,
+      });
+      audioUrl = put.url;
+      storage = this.storage.isRemote ? 'bucket' : 'local';
+    }
+
+    const result: MusicImportResult = {
+      track,
+      audioUrl,
+      audioTitle: musicLabel(track),
+      storage,
+    };
+    this.importCache.set(cacheKey, result);
+    return result;
+  }
+
+  private async searchDeezer(q: string, limit: number) {
+    const params = new URLSearchParams({ q, limit: String(limit + 5) });
+    const json = await this.getJson<{ data?: unknown; error?: unknown }>(
+      `https://api.deezer.com/search?${params}`,
+    );
+    if (json.error) throw new Error('Deezer returned an error payload');
+    return normalizeTrackList<DeezerTrack>(
+      json.data,
+      normalizeDeezerTrack,
+      limit,
+    );
+  }
+
+  private async searchItunes(q: string, limit: number) {
+    const params = new URLSearchParams({
+      term: q,
+      media: 'music',
+      entity: 'song',
+      limit: String(limit + 5),
+    });
+    const json = await this.getJson<{ results?: unknown }>(
+      `https://itunes.apple.com/search?${params}`,
+    );
+    return normalizeTrackList<ItunesTrack>(
+      json.results,
+      normalizeItunesTrack,
+      limit,
+    );
+  }
+
+  private async getJson<T>(url: string): Promise<T> {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).host}`);
+    return (await res.json()) as T;
+  }
+
+  private async downloadPreview(
+    url: string,
+  ): Promise<{ body: Buffer; contentType: string }> {
+    if (!isAllowedPreviewHost(url)) {
+      throw new BadRequestException('Preview host not allowed');
+    }
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (err) {
+      this.log.warn(`Preview download failed: ${errMsg(err)}`);
+      throw new BadGatewayException('Could not download the preview');
+    }
+    if (!res.ok) {
+      throw new BadGatewayException(
+        `Could not download the preview (HTTP ${res.status})`,
+      );
+    }
+    const contentType = (res.headers.get('content-type') ?? '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (!contentType.startsWith('audio/')) {
+      throw new BadGatewayException('Preview is not an audio file');
+    }
+    const declared = Number(res.headers.get('content-length') ?? 0);
+    if (declared > MAX_PREVIEW_BYTES) {
+      throw new BadGatewayException('Preview is too large');
+    }
+    const body = Buffer.from(await res.arrayBuffer());
+    if (!body.length || body.length > MAX_PREVIEW_BYTES) {
+      throw new BadGatewayException('Preview is empty or too large');
+    }
+    // iTunes serves AAC as audio/x-m4p / audio/x-m4a; normalise for storage.
+    const normalized = contentType.includes('mpeg') ? 'audio/mpeg' : 'audio/mp4';
+    return { body, contentType: normalized };
+  }
+}
+
+function errMsg(err: unknown) {
+  return err instanceof Error ? err.message : String(err);
 }

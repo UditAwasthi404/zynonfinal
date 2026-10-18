@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Modal,
@@ -8,6 +9,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -17,6 +19,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api, ApiError } from "@/lib/api";
+import { mediaUrl } from "@/lib/config";
 import { ASPECTS, cropImageToAspect, type AspectId } from "@/lib/media-edit";
 import {
   MEDIA_FILTERS,
@@ -94,6 +97,12 @@ export default function CreatePostScreen() {
   const [musicOpen, setMusicOpen] = useState(false);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const previewSound = useRef<SoundHandle | null>(null);
+  const [musicQuery, setMusicQuery] = useState("");
+  const [musicResults, setMusicResults] = useState<MusicTrack[]>([]);
+  const [musicSearching, setMusicSearching] = useState(false);
+  const [musicError, setMusicError] = useState<string | null>(null);
+  const [importingId, setImportingId] = useState<string | null>(null);
+  const musicGen = useRef(0);
   const [track, setTrack] = useState<MusicTrack | null>(() => {
     if (params.audioTitle) {
       return {
@@ -287,6 +296,73 @@ export default function CreatePostScreen() {
     }
   }
 
+  // Debounced Deezer / iTunes search while the music sheet is open.
+  useEffect(() => {
+    const q = musicQuery.trim();
+    const gen = ++musicGen.current;
+    if (!musicOpen || q.length < 2) return;
+    const t = setTimeout(() => {
+      api
+        .searchMusic(q)
+        .then((rows) => {
+          if (gen !== musicGen.current) return;
+          setMusicError(null);
+          setMusicResults(
+            rows.map((r) => ({
+              id: r.id,
+              title: r.title,
+              artist: r.artist,
+              previewUrl: r.previewUrl ?? undefined,
+              source: r.source,
+              artworkUrl: r.artworkUrl,
+            })),
+          );
+        })
+        .catch((err) => {
+          if (gen !== musicGen.current) return;
+          setMusicResults([]);
+          setMusicError(
+            err instanceof ApiError ? err.message : "Music search unavailable",
+          );
+        })
+        .finally(() => {
+          if (gen === musicGen.current) setMusicSearching(false);
+        });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [musicQuery, musicOpen]);
+
+  async function stopPreviewSound() {
+    const s = previewSound.current;
+    previewSound.current = null;
+    setPreviewingId(null);
+    if (s) await s.unloadAsync().catch(() => undefined);
+  }
+
+  async function pickTrack(item: MusicTrack) {
+    if (importingId) return;
+    await stopPreviewSound();
+    if (!item.source) {
+      setTrack(item);
+      setMusicOpen(false);
+      return;
+    }
+    setImportingId(item.id);
+    try {
+      const res = await api.importMusic(item.source, item.id);
+      setTrack({ ...item, previewUrl: res.audioUrl, audioUrl: res.audioUrl });
+      setMusicOpen(false);
+      setMusicQuery("");
+    } catch (err) {
+      Alert.alert(
+        "Couldn't add song",
+        err instanceof ApiError ? err.message : "Try another track.",
+      );
+    } finally {
+      setImportingId(null);
+    }
+  }
+
   async function togglePreview(item: MusicTrack) {
     if (!item.previewUrl) return;
     const av = await getExpoAv();
@@ -311,7 +387,7 @@ export default function CreatePostScreen() {
         allowsRecordingIOS: false,
       });
       const { sound } = await av.Audio.Sound.createAsync(
-        { uri: item.previewUrl },
+        { uri: mediaUrl(item.previewUrl) },
         { shouldPlay: true },
       );
       previewSound.current = sound;
@@ -417,7 +493,7 @@ export default function CreatePostScreen() {
         isReel: mode === "reel",
         alsoOnFeed: mode === "reel" ? alsoOnFeed : true,
         audioTitle,
-        audioUrl: track?.previewUrl,
+        audioUrl: track?.audioUrl ?? track?.previewUrl,
         remixOfId,
         location: location.trim() || undefined,
         taggedUsernames: peopleTags
@@ -1097,23 +1173,58 @@ export default function CreatePostScreen() {
         visible={musicOpen}
         animationType="slide"
         transparent
-        onRequestClose={() => setMusicOpen(false)}
+        onRequestClose={() => {
+          void stopPreviewSound();
+          setMusicOpen(false);
+        }}
       >
         <Pressable
           style={styles.modalBackdrop}
-          onPress={() => setMusicOpen(false)}
+          onPress={() => {
+            void stopPreviewSound();
+            setMusicOpen(false);
+          }}
         >
           <Pressable
             style={styles.modalSheet}
             onPress={(e) => e.stopPropagation()}
           >
             <Text style={styles.modalTitle}>Music</Text>
+            <TextInput
+              value={musicQuery}
+              onChangeText={(v) => {
+                setMusicQuery(v);
+                setMusicSearching(v.trim().length >= 2);
+              }}
+              placeholder="Search songs or artists"
+              placeholderTextColor={colors.muted}
+              autoCorrect={false}
+              returnKeyType="search"
+              style={styles.musicSearch}
+            />
+            {musicQuery.trim().length < 2 ? null : musicSearching ? (
+              <Text style={styles.musicHint}>Searching…</Text>
+            ) : musicError ? (
+              <Text style={styles.musicHint}>{musicError}</Text>
+            ) : musicQuery.trim().length >= 2 && musicResults.length === 0 ? (
+              <Text style={styles.musicHint}>No songs found.</Text>
+            ) : null}
             <FlatList
-              data={MUSIC_CATALOG}
+              data={
+                musicQuery.trim().length >= 2 ? musicResults : MUSIC_CATALOG
+              }
               keyExtractor={(item) => item.id}
               style={{ maxHeight: 360 }}
+              keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
                 <View style={styles.musicItem}>
+                  {item.artworkUrl ? (
+                    <Image
+                      source={{ uri: item.artworkUrl }}
+                      style={styles.musicArt}
+                      contentFit="cover"
+                    />
+                  ) : null}
                   {item.previewUrl ? (
                     <Pressable
                       onPress={() => void togglePreview(item)}
@@ -1141,18 +1252,19 @@ export default function CreatePostScreen() {
                   )}
                   <Pressable
                     style={{ flex: 1 }}
-                    onPress={() => {
-                      void previewSound.current?.unloadAsync();
-                      previewSound.current = null;
-                      setPreviewingId(null);
-                      setTrack(item);
-                      setMusicOpen(false);
-                    }}
+                    disabled={Boolean(importingId)}
+                    onPress={() => void pickTrack(item)}
                   >
-                    <Text style={styles.musicItemTitle}>{item.title}</Text>
-                    <Text style={styles.musicItemArtist}>{item.artist}</Text>
+                    <Text style={styles.musicItemTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={styles.musicItemArtist} numberOfLines={1}>
+                      {item.artist}
+                    </Text>
                   </Pressable>
-                  {track?.id === item.id ? (
+                  {importingId === item.id ? (
+                    <ActivityIndicator color={colors.accent} />
+                  ) : track?.id === item.id ? (
                     <Ionicons name="checkmark-circle" size={22} color={colors.accent} />
                   ) : null}
                 </View>
@@ -1330,6 +1442,18 @@ const styles = StyleSheet.create({
   },
   musicItemTitle: { fontSize: 15, fontWeight: "600", color: colors.text },
   musicItemArtist: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  musicArt: { width: 40, height: 40, borderRadius: radius.sm },
+  musicSearch: {
+    height: 44,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    color: colors.text,
+    backgroundColor: colors.bg,
+    marginBottom: 8,
+  },
+  musicHint: { fontSize: 12, color: colors.muted, marginBottom: 6 },
   previewBtn: { width: 36, alignItems: "center" },
   filterRow: { gap: 12, paddingVertical: 4 },
   filterChip: { alignItems: "center", gap: 6, width: 64 },

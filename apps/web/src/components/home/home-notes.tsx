@@ -65,7 +65,7 @@ export function HomeNotes({
     void api
       .createNote(trimmed.slice(0, 60), {
         audioTitle: musicTrack ? trackLabel(musicTrack) : undefined,
-        audioUrl: musicTrack?.previewUrl ?? musicTrack?.url,
+        audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
       })
       .then(() => {
         toast.success("Note live");

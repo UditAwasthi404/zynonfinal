@@ -468,3 +468,23 @@ export type NotificationsPage = {
   items: NotificationItem[];
   nextCursor: string | null;
 };
+
+/** Normalized track from `GET /music/search` (Deezer, iTunes fallback). */
+export type MusicSearchItem = {
+  /** Namespaced id, e.g. `deezer:3135556` */
+  id: string;
+  source: "deezer" | "itunes";
+  sourceId: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  artworkUrl: string | null;
+  /** ~30s preview (Deezer links are signed and expire — import before saving) */
+  previewUrl: string | null;
+  durationSec: number | null;
+  url: string | null;
+  /** @deprecated alias of id */
+  videoId: string;
+  /** @deprecated alias of artworkUrl */
+  thumbnailUrl: string | null;
+};

@@ -13,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
+import { getExpoAv } from "@/lib/safe-native";
 import type { PostItem } from "@/lib/types";
 import { colors, space } from "@/lib/theme";
 import { Avatar, Empty, Loading } from "@/components/ui";
@@ -21,6 +22,40 @@ const { height: SCREEN_H } = Dimensions.get("window");
 const REEL_H = Math.max(520, SCREEN_H - 160);
 
 type Rail = "foryou" | "following";
+
+/** Loop the reel's attached song (audioUrl) while the slide is active. */
+function useAttachedSong(url: string | null, active: boolean) {
+  useEffect(() => {
+    if (!active || !url) return;
+    let cancelled = false;
+    let sound: { unloadAsync: () => Promise<unknown> } | null = null;
+    void (async () => {
+      const av = await getExpoAv();
+      if (!av || cancelled) return;
+      try {
+        await av.Audio.setAudioModeAsync({
+          playsInSilentModeIOS: true,
+          allowsRecordingIOS: false,
+        });
+        const created = await av.Audio.Sound.createAsync(
+          { uri: url },
+          { shouldPlay: true, isLooping: true },
+        );
+        if (cancelled) {
+          void created.sound.unloadAsync();
+          return;
+        }
+        sound = created.sound;
+      } catch {
+        /* song is optional — keep the reel playing */
+      }
+    })();
+    return () => {
+      cancelled = true;
+      void sound?.unloadAsync().catch(() => undefined);
+    };
+  }, [url, active]);
+}
 
 function ReelSlide({
   post,
@@ -35,9 +70,12 @@ function ReelSlide({
     (p) => {
       p.loop = true;
       p.muted = false;
+      // Duck original sound under an attached song.
+      p.volume = post.audioUrl ? 0.35 : 1;
       p.play();
     },
   );
+  useAttachedSong(post.audioUrl ? mediaUrl(post.audioUrl) : null, active);
 
   useEffect(() => {
     if (!active || !isVideo) return;

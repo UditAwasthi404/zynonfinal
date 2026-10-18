@@ -74,6 +74,74 @@ export class CloudinaryService {
     return signed;
   }
 
+  /**
+   * Server-side signed upload of raw bytes (e.g. imported music previews).
+   * `resourceType` "video" covers audio on Cloudinary. A fixed `publicId` +
+   * `overwrite=false` makes repeat imports return the existing asset.
+   */
+  async uploadBuffer(opts: {
+    body: Buffer;
+    filename: string;
+    contentType: string;
+    /** Sub-folder under CLOUDINARY_FOLDER, e.g. "music". */
+    folder: string;
+    publicId: string;
+    resourceType?: 'image' | 'video' | 'raw' | 'auto';
+  }): Promise<{ secureUrl: string; publicId: string; existing: boolean }> {
+    if (!this.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'Cloudinary is not configured (CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET)',
+      );
+    }
+    const cloudName = this.config.getOrThrow<string>('CLOUDINARY_CLOUD_NAME').trim();
+    const apiKey = this.config.getOrThrow<string>('CLOUDINARY_API_KEY').trim();
+    const apiSecret = this.config
+      .getOrThrow<string>('CLOUDINARY_API_SECRET')
+      .trim();
+    const root =
+      this.config.get<string>('CLOUDINARY_FOLDER')?.trim() || 'zynon';
+
+    const params: Record<string, string | number> = {
+      folder: `${root}/${opts.folder}`,
+      overwrite: 'false',
+      public_id: opts.publicId,
+      timestamp: Math.floor(Date.now() / 1000),
+    };
+    const signature = this.apiSignRequest(params, apiSecret);
+
+    const form = new FormData();
+    form.append(
+      'file',
+      new Blob([new Uint8Array(opts.body)], { type: opts.contentType }),
+      opts.filename,
+    );
+    for (const [k, v] of Object.entries(params)) form.append(k, String(v));
+    form.append('api_key', apiKey);
+    form.append('signature', signature);
+
+    const resourceType = opts.resourceType ?? 'video';
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
+      { method: 'POST', body: form },
+    );
+    const json = (await res.json().catch(() => ({}))) as {
+      secure_url?: string;
+      public_id?: string;
+      existing?: boolean;
+      error?: { message?: string };
+    };
+    if (!res.ok || !json.secure_url) {
+      throw new ServiceUnavailableException(
+        `Cloudinary upload failed${json.error?.message ? `: ${json.error.message}` : ''}`,
+      );
+    }
+    return {
+      secureUrl: json.secure_url,
+      publicId: json.public_id ?? opts.publicId,
+      existing: Boolean(json.existing),
+    };
+  }
+
   private apiSignRequest(
     params: Record<string, string | number>,
     apiSecret: string,

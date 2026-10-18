@@ -19,6 +19,7 @@ import type {
   ListedUser,
   LoginResult,
   MessageType,
+  MusicSearchItem,
   NotificationsPage,
   PostDraft,
   PostItem,
@@ -481,6 +482,7 @@ export const api = {
     imageUrl: string;
     caption?: string;
     audioTitle?: string;
+    audioUrl?: string;
     alsoOnFeed?: boolean;
   }) {
     return request<PostItem>("/reels", { method: "POST", body: input });
@@ -524,22 +526,23 @@ export const api = {
     });
   },
 
+  /** Deezer search (iTunes fallback) via backend · 30s previews. */
   searchMusic(q: string, limit = 12) {
     const params = new URLSearchParams({
       q,
       limit: String(limit),
     });
-    return request<
-      {
-        id: string;
-        videoId: string;
-        title: string;
-        artist: string;
-        thumbnailUrl: string | null;
-        url: string;
-        previewUrl: string | null;
-      }[]
-    >(`/music/search?${params}`);
+    return request<MusicSearchItem[]>(`/music/search?${params}`);
+  },
+
+  /** Copy a track preview into Zynon storage → durable audioUrl. */
+  importMusic(source: MusicSearchItem["source"], id: string) {
+    return request<{
+      track: MusicSearchItem;
+      audioUrl: string;
+      audioTitle: string;
+      storage: "cloudinary" | "bucket" | "local";
+    }>("/music/import", { method: "POST", body: { source, id } });
   },
 
   deleteNote(id: string) {

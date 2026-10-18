@@ -6,6 +6,7 @@ import type { PublicProfile } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import {
   MusicSearchPicker,
+  musicSourceUrl,
   type MusicTrack,
 } from "@/components/create/music-search-picker";
 import { Button } from "@/components/ui/button";
@@ -45,10 +46,10 @@ export function EditProfileModal({
         id: profile.profileMusicVideoId,
         videoId: profile.profileMusicVideoId,
         title: profile.profileMusicTitle,
-        artist: profile.profileMusicArtist ?? "Spotify",
+        artist: profile.profileMusicArtist ?? "",
         thumbnailUrl: null,
-        url: `https://open.spotify.com/track/${profile.profileMusicVideoId}`,
-        // profileMusicUrl stores the Spotify preview MP3 when available
+        url: musicSourceUrl(profile.profileMusicVideoId) ?? "",
+        // profileMusicUrl stores the imported (durable) preview URL
         previewUrl: profile.profileMusicUrl,
       });
     } else {

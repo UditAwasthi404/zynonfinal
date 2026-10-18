@@ -333,7 +333,7 @@ export function NewPostModal({
           isReel: asReel,
           alsoOnFeed: asReel ? alsoOnFeed : true,
           audioTitle: music,
-          audioUrl: musicTrack?.previewUrl ?? musicTrack?.url,
+          audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
         });
         setFiles([]);
         setPreviewUrl(null);
@@ -350,7 +350,7 @@ export function NewPostModal({
           isReel: asReel,
           alsoOnFeed: asReel ? alsoOnFeed : true,
           audioTitle: music,
-          audioUrl: musicTrack?.previewUrl ?? musicTrack?.url,
+          audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
         });
       }
       onQueued?.();

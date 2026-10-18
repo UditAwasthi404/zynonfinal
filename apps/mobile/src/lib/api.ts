@@ -14,6 +14,7 @@ import type {
   InboxThread,
   ListedUser,
   LoginResult,
+  MusicSearchItem,
   NotificationItem,
   PostDraft,
   PostItem,
@@ -442,6 +443,21 @@ export const api = {
         distributionDial: input.distributionDial,
       },
     });
+  },
+
+  /** Deezer search (iTunes fallback) via backend · 30s previews. */
+  searchMusic(q: string, limit = 15) {
+    const params = new URLSearchParams({ q, limit: String(limit) });
+    return request<MusicSearchItem[]>(`/music/search?${params}`);
+  },
+
+  /** Copy a preview into Zynon storage → durable audioUrl for the reel. */
+  importMusic(source: MusicSearchItem["source"], id: string) {
+    return request<{
+      track: MusicSearchItem;
+      audioUrl: string;
+      audioTitle: string;
+    }>("/music/import", { method: "POST", body: { source, id } });
   },
 
   postsByTag(name: string, opts?: { cursor?: string; limit?: number }) {

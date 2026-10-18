@@ -353,3 +353,18 @@ export type FollowRequestItem = {
   createdAt: string;
   user: ChatUser;
 };
+
+/** Normalized track from `GET /music/search` (Deezer, iTunes fallback). */
+export type MusicSearchItem = {
+  /** Namespaced id, e.g. `deezer:3135556` */
+  id: string;
+  source: "deezer" | "itunes";
+  sourceId: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  artworkUrl: string | null;
+  previewUrl: string | null;
+  durationSec: number | null;
+  url: string | null;
+};

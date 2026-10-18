@@ -107,6 +107,15 @@ Gaps: E2E mobile crypto, Live SFU A/V, Friend Map GPS, full NLE, shop checkout.
 
 ---
 
+## 11b. Music (reels / posts / stories / notes / profile)
+
+- `GET /api/music/search?q=` — Deezer public API (no key), iTunes Search fallback; normalized `{ id, source, title, artist, album, artworkUrl, previewUrl, durationSec }`, 10-min in-memory cache.
+- `POST /api/music/import { source, id }` — downloads the 30s preview and stores it in Cloudinary (`<CLOUDINARY_FOLDER>/music`, deterministic public id) or the bucket / local `uploads/`; returns a durable `audioUrl` + `audioTitle`.
+- Web: `MusicSearchPicker` (debounced search, artwork, one-at-a-time previews, import on select) + reel playback of `audioUrl` on `/reels`. Mobile: search + preview + import in the Create music sheet (expo-av); reels play `audioUrl`.
+- No Spotify (Web API previews need Premium apps).
+
+---
+
 ## 12. Health
 
 `GET /api/health`

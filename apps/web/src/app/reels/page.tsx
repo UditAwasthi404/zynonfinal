@@ -10,7 +10,8 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
-import { cld, CldSize } from "@/lib/media-url";
+import { cld, CldSize, mediaUrl } from "@/lib/media-url";
+import { claimPlayback } from "@/lib/music-playback";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
@@ -68,6 +69,8 @@ export default function ReelsPage() {
   const [burstId, setBurstId] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
+  /** One shared element for the active reel's attached song (audioUrl). */
+  const musicRef = useRef<HTMLAudioElement>(null);
   const watched = useRef<Set<string>>(new Set());
   const likeLocks = useRef<Set<string>>(new Set());
   const lastTap = useRef(0);
@@ -172,14 +175,45 @@ export default function ReelsPage() {
     }
   }, [activeId, muted, paused]);
 
+  // Attached song: follow the active reel, mute and pause state.
+  useEffect(() => {
+    const el = musicRef.current;
+    if (!el) return;
+    const post = items.find((i) => i.id === activeId);
+    const src = post?.audioUrl ? mediaUrl(post.audioUrl) : "";
+    if (!post || !src || focusStop) {
+      el.pause();
+      if (el.getAttribute("src")) {
+        el.removeAttribute("src");
+        delete el.dataset.reelId;
+        el.load();
+      }
+      return;
+    }
+    if (el.dataset.reelId !== post.id) {
+      el.src = src;
+      el.dataset.reelId = post.id;
+    }
+    el.muted = muted;
+    if (paused || document.hidden) {
+      el.pause();
+    } else {
+      claimPlayback(el);
+      void el.play().catch(() => undefined);
+    }
+  }, [activeId, items, muted, paused, focusStop]);
+
   // Pause when tab hidden
   useEffect(() => {
     function onVis() {
+      const music = musicRef.current;
       if (document.hidden) {
         for (const video of videoRefs.current.values()) video.pause();
+        music?.pause();
       } else if (activeId && !paused) {
         const v = videoRefs.current.get(activeId);
         void v?.play().catch(() => undefined);
+        if (music?.getAttribute("src")) void music.play().catch(() => undefined);
       }
     }
     document.addEventListener("visibilitychange", onVis);
@@ -336,6 +370,7 @@ export default function ReelsPage() {
 
   return (
     <AppShell>
+      <audio ref={musicRef} loop preload="auto" className="hidden" />
       <div className="relative mx-auto flex w-full max-w-[420px] flex-col md:max-w-5xl md:flex-row md:items-stretch md:justify-center md:gap-6 md:px-4 md:py-4">
         <div className="relative w-full md:max-w-[420px]">
           {/* Top chrome */}
@@ -424,8 +459,11 @@ export default function ReelsPage() {
                   >
                     <video
                       ref={(el) => {
-                        if (el) videoRefs.current.set(post.id, el);
-                        else videoRefs.current.delete(post.id);
+                        if (el) {
+                          // Duck original sound under an attached song.
+                          el.volume = post.audioUrl ? 0.35 : 1;
+                          videoRefs.current.set(post.id, el);
+                        } else videoRefs.current.delete(post.id);
                       }}
                       src={post.imageUrl}
                       poster={cld(post.imageUrl, {

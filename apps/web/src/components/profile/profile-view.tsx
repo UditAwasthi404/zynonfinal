@@ -11,7 +11,8 @@ import { useAuth } from "@/providers/auth-provider";
 import { onPostUploaded } from "@/providers/upload-queue-provider";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/layout/app-shell";
-import { SpotifyAudioPlayer } from "@/components/music/spotify-audio-player";
+import { MusicPreviewPlayer } from "@/components/music/music-preview-player";
+import { musicSourceUrl } from "@/components/create/music-search-picker";
 import { Avatar } from "./avatar";
 import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
@@ -370,12 +371,12 @@ export function ProfileView({ username }: { username: string }) {
 
               {profile.profileMusicVideoId && profile.profileMusicTitle ? (
                 <div className="mt-5">
-                  <SpotifyAudioPlayer
+                  <MusicPreviewPlayer
                     track={{
                       title: profile.profileMusicTitle,
                       artist: profile.profileMusicArtist,
                       videoId: profile.profileMusicVideoId,
-                      url: `https://open.spotify.com/track/${profile.profileMusicVideoId}`,
+                      url: musicSourceUrl(profile.profileMusicVideoId),
                       previewUrl: profile.profileMusicUrl,
                     }}
                   />

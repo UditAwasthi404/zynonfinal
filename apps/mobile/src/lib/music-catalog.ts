@@ -6,6 +6,11 @@ export type MusicTrack = {
   artist: string;
   /** Optional remote preview for in-compose listen. */
   previewUrl?: string;
+  /** Set for searched tracks (Deezer / iTunes). */
+  source?: "deezer" | "itunes";
+  artworkUrl?: string | null;
+  /** Durable URL once imported into Zynon storage (saved on the reel). */
+  audioUrl?: string;
 };
 
 /** Public demo MP3s (SoundHelix) for preview only — titles are Zynon labels. */
