@@ -13,6 +13,7 @@ import { storyCaptionText } from "@/lib/media-aspect";
 import { Portal } from "@/components/ui/portal";
 import { ShareStoryModal } from "./share-story-modal";
 import { StoryPoll } from "./story-poll";
+import { useEscapeLayer } from "@/lib/escape-stack";
 
 /** Compact age like Instagram: "3h", "12m", "now". */
 function storyAge(createdAt: string): string {
@@ -155,16 +156,18 @@ export function StoryViewer({
     };
   }, [item?.id, isVideo, goNext, paused]);
 
+  // Escape closes the options sheet first, then the viewer (stack-aware, so
+  // a likers/share modal on top closes on its own).
+  useEscapeLayer(true, () => {
+    if (sheet) setSheet(null);
+    else onCloseRef.current();
+  });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (sheet) {
-          setSheet(null);
-          return;
-        }
-        onCloseRef.current();
-      }
       if (replyFocused) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, [contenteditable='true']")) return;
       if (e.key === "ArrowRight") goNext();
       if (e.key === "ArrowLeft") goPrev();
       if (e.key === " " || e.key.toLowerCase() === "k") {
