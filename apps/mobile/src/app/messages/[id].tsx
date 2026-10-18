@@ -271,7 +271,7 @@ export default function ConversationScreen() {
         persistThread(data);
       }
     } catch {
-      Alert.alert("Reaction failed", "Could not add reaction.");
+      toast.error("Could not add reaction.");
     }
   }
 
@@ -314,7 +314,7 @@ export default function ConversationScreen() {
           }),
         );
       } catch {
-        Alert.alert("Voice failed", "Could not send voice note.");
+        toast.error("Could not send voice note.");
       } finally {
         setBusy(false);
       }
@@ -322,16 +322,13 @@ export default function ConversationScreen() {
     }
     const av = await getExpoAv();
     if (!av) {
-      Alert.alert(
-        "Voice unavailable",
-        "Recording needs a development build (not Expo Go).",
-      );
+      toast.error("Recording needs a development build (not Expo Go).");
       return;
     }
     try {
       const perm = await av.Audio.requestPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("Microphone needed", "Allow mic access for voice notes.");
+        toast.error("Allow mic access for voice notes.");
         return;
       }
       await av.Audio.setAudioModeAsync({
@@ -346,17 +343,14 @@ export default function ConversationScreen() {
       recorder.current = rec as RecordingHandle;
       setRecording(true);
     } catch {
-      Alert.alert("Voice failed", "Could not start recording.");
+      toast.error("Could not start recording.");
     }
   }
 
   async function playVoice(messageId: string, url: string) {
     const av = await getExpoAv();
     if (!av) {
-      Alert.alert(
-        "Playback unavailable",
-        "Voice playback needs a development build (not Expo Go).",
-      );
+      toast.error("Voice playback needs a development build (not Expo Go).");
       return;
     }
     try {
@@ -387,7 +381,7 @@ export default function ConversationScreen() {
         }
       });
     } catch {
-      Alert.alert("Playback failed", "Could not play this voice note.");
+      toast.error("Could not play this voice note.");
       setPlayingVoiceId(null);
     }
   }
@@ -417,7 +411,7 @@ export default function ConversationScreen() {
         ],
       );
     } catch {
-      Alert.alert("Call failed", "Could not start the call.");
+      toast.error("Could not start the call.");
     }
   }
 
