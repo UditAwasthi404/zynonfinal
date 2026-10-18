@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { isVideoMedia } from "@/lib/media-kind";
 import { mediaUrl } from "@/lib/media-url";
+import { IkVideo } from "@/components/media/ik-video-player";
 
 export type MediaKind = "IMAGE" | "VIDEO";
 
@@ -17,12 +18,14 @@ type MediaFrameProps = {
   muted?: boolean;
   loop?: boolean;
   controls?: boolean;
+  /** 0–1; ducked when a post has attached music */
+  volume?: number;
+  poster?: string | null;
   onEnded?: () => void;
 };
 
 function showFirstFrame(el: HTMLVideoElement) {
   try {
-    // Many browsers show a blank frame at t=0 with preload=metadata
     if (el.currentTime < 0.05) el.currentTime = 0.05;
   } catch {
     /* ignore seek errors */
@@ -39,6 +42,8 @@ export function MediaFrame({
   muted,
   loop,
   controls,
+  volume,
+  poster,
   onEnded,
 }: MediaFrameProps) {
   const url = mediaUrl(src);
@@ -83,12 +88,30 @@ export function MediaFrame({
 
   const gridLike = mode === "grid" || mode === "thumb";
 
+  // Posts (feed): ImageKit player. Grids stay on lightweight native <video>.
+  if (mode === "feed") {
+    return (
+      <IkVideo
+        src={url}
+        poster={poster}
+        variant="feed"
+        autoPlay={autoPlay ?? true}
+        muted={muted ?? true}
+        loop={loop ?? true}
+        controls={controls ?? false}
+        volume={volume}
+        className={className || "h-full w-full"}
+      />
+    );
+  }
+
   return (
     <div
       className={["relative", gridLike ? "h-full w-full" : "w-full"].join(" ")}
     >
       <video
         src={url}
+        poster={poster ? mediaUrl(poster) : undefined}
         className={
           className ||
           (gridLike
@@ -101,8 +124,8 @@ export function MediaFrame({
         preload={gridLike ? "metadata" : "auto"}
         muted={muted ?? (gridLike || mode === "story" || autoPlay !== false)}
         loop={loop ?? gridLike}
-        autoPlay={autoPlay ?? (mode === "story" || (!gridLike && mode === "feed"))}
-        controls={controls ?? mode === "feed"}
+        autoPlay={autoPlay ?? mode === "story"}
+        controls={controls ?? false}
         onEnded={onEnded}
         onLoadedData={(e) => {
           if (gridLike) showFirstFrame(e.currentTarget);

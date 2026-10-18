@@ -16,6 +16,7 @@ import { Avatar } from "@/components/profile/avatar";
 import { formatPostTime } from "./comment-tree";
 import { CommentsModal } from "./comments-modal";
 import { PostLikersModal } from "./likers-modal";
+import { PostAttachedMusic } from "./post-attached-music";
 import {
   BookmarkIcon,
   CommentIcon,
@@ -288,6 +289,7 @@ export function FeedPostCard({
           muted
           loop
           controls={false}
+          volume={post.audioUrl ? 0.25 : 1}
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/60 via-black/20 to-transparent" />
@@ -352,7 +354,19 @@ export function FeedPostCard({
       </div>
 
       <div className="px-4 pb-4 pt-3">
-        <div className="mb-2 flex items-center justify-between">
+        {post.audioUrl ? (
+          <PostAttachedMusic
+            postId={post.id}
+            audioUrl={post.audioUrl}
+            audioTitle={post.audioTitle}
+          />
+        ) : post.audioTitle ? (
+          <p className="mb-2 truncate text-[12px] text-[var(--z-muted)]">
+            ♪ {post.audioTitle}
+          </p>
+        ) : null}
+
+        <div className="mb-2 mt-2 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button
               type="button"

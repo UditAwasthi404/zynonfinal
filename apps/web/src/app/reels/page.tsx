@@ -24,6 +24,10 @@ import {
   HeartIcon,
   ShareIcon,
 } from "@/components/feed/post-icons";
+import {
+  IkVideo,
+  type IkVideoHandle,
+} from "@/components/media/ik-video-player";
 import { Button } from "@/components/ui/button";
 import { ReelSkeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toaster";
@@ -68,7 +72,7 @@ export default function ReelsPage() {
   const [shareFor, setShareFor] = useState<string | null>(null);
   const [burstId, setBurstId] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
+  const videoRefs = useRef<Map<string, IkVideoHandle>>(new Map());
   /** One shared element for the active reel's attached song (audioUrl). */
   const musicRef = useRef<HTMLAudioElement>(null);
   const watched = useRef<Set<string>>(new Set());
@@ -147,8 +151,9 @@ export default function ReelsPage() {
           if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
             setActiveId(id);
             if (!paused && video) {
-              video.muted = muted;
-              void video.play().catch(() => undefined);
+              video.setMuted(muted);
+              video.setVolume(items.find((i) => i.id === id)?.audioUrl ? 0.35 : 1);
+              video.play();
             }
             if (!watched.current.has(id) && !focusStop) {
               watched.current.add(id);
@@ -169,11 +174,12 @@ export default function ReelsPage() {
 
   useEffect(() => {
     for (const [id, video] of videoRefs.current) {
-      video.muted = muted;
-      if (id === activeId && !paused) void video.play().catch(() => undefined);
+      video.setMuted(muted);
+      video.setVolume(items.find((i) => i.id === id)?.audioUrl ? 0.35 : 1);
+      if (id === activeId && !paused) video.play();
       else video.pause();
     }
-  }, [activeId, muted, paused]);
+  }, [activeId, muted, paused, items]);
 
   // Attached song: follow the active reel, mute and pause state.
   useEffect(() => {
@@ -211,8 +217,7 @@ export default function ReelsPage() {
         for (const video of videoRefs.current.values()) video.pause();
         music?.pause();
       } else if (activeId && !paused) {
-        const v = videoRefs.current.get(activeId);
-        void v?.play().catch(() => undefined);
+        videoRefs.current.get(activeId)?.play();
         if (music?.getAttribute("src")) void music.play().catch(() => undefined);
       }
     }
@@ -457,28 +462,28 @@ export default function ReelsPage() {
                     data-reel-id={post.id}
                     className="relative h-full min-h-[calc(100dvh-4.25rem-env(safe-area-inset-bottom,0px))] w-full snap-start snap-always bg-black md:min-h-[min(85dvh,760px)]"
                   >
-                    <video
-                      ref={(el) => {
-                        if (el) {
-                          // Duck original sound under an attached song.
-                          el.volume = post.audioUrl ? 0.35 : 1;
-                          videoRefs.current.set(post.id, el);
-                        } else videoRefs.current.delete(post.id);
+                    <IkVideo
+                      ref={(handle) => {
+                        if (handle) videoRefs.current.set(post.id, handle);
+                        else videoRefs.current.delete(post.id);
                       }}
                       src={post.imageUrl}
                       poster={cld(post.imageUrl, {
                         w: CldSize.reelPoster,
                         poster: true,
                       })}
-                      playsInline
-                      loop
+                      variant="reel"
                       muted={muted}
+                      volume={post.audioUrl ? 0.35 : 1}
+                      loop
+                      autoPlay={false}
+                      controls={false}
                       preload={
                         Math.abs(index - Math.max(0, activeIndex)) <= 1
                           ? "auto"
                           : "metadata"
                       }
-                      className="absolute inset-0 h-full w-full object-cover"
+                      className="absolute inset-0 h-full w-full"
                       onClick={() => onSlideTap(post)}
                     />
 
@@ -707,21 +712,27 @@ function ReelProgress({
   id,
   active,
 }: {
-  videoRef: React.MutableRefObject<Map<string, HTMLVideoElement>>;
+  videoRef: React.MutableRefObject<Map<string, IkVideoHandle>>;
   id: string;
   active: boolean;
 }) {
   const [pct, setPct] = useState(0);
   useEffect(() => {
     if (!active) return;
-    const video = videoRef.current.get(id);
-    if (!video) return;
+    const handle = videoRef.current.get(id);
+    const player = handle?.getPlayer();
+    if (!player) return;
     function tick() {
-      if (!video || !video.duration) return;
-      setPct((video.currentTime / video.duration) * 100);
+      const p = videoRef.current.get(id)?.getPlayer();
+      if (!p) return;
+      const dur = p.duration();
+      if (!dur || !Number.isFinite(dur)) return;
+      setPct((p.currentTime() / dur) * 100);
     }
-    video.addEventListener("timeupdate", tick);
-    return () => video.removeEventListener("timeupdate", tick);
+    player.on("timeupdate", tick);
+    return () => {
+      player.off("timeupdate", tick);
+    };
   }, [active, id, videoRef]);
   return (
     <div className="absolute inset-x-0 top-0 z-30 h-0.5 bg-white/20">

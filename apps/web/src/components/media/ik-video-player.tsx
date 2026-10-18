@@ -1,0 +1,199 @@
+"use client";
+
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from "react";
+import {
+  IKVideoPlayer,
+  type IKVideoPlayerRef,
+  type Player,
+} from "@imagekit/video-player/react";
+import "@imagekit/video-player/styles.css";
+import { getImagekitId, isImagekitUrl } from "@/lib/imagekit";
+import { mediaUrl } from "@/lib/media-url";
+
+export type IkVideoHandle = {
+  getPlayer: () => Player | null;
+  play: () => void;
+  pause: () => void;
+  setMuted: (muted: boolean) => void;
+  setVolume: (volume: number) => void;
+  el: () => HTMLVideoElement | null;
+};
+
+type Props = {
+  src: string;
+  poster?: string | null;
+  className?: string;
+  /** feed = IG-style card · reel = full-bleed immersive · plain = bare */
+  variant?: "feed" | "reel" | "plain";
+  autoPlay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+  controls?: boolean;
+  volume?: number;
+  preload?: "auto" | "metadata" | "none";
+  onReady?: (player: Player) => void;
+  onClick?: () => void;
+};
+
+/**
+ * ImageKit Video Player (Video.js) wrapper for posts + reels.
+ * Works with Cloudinary / absolute MP4 URLs; ImageKit-specific features
+ * (ABS, seek thumbs) enable automatically for ik.imagekit.io sources.
+ */
+export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
+  {
+    src,
+    poster,
+    className = "",
+    variant = "feed",
+    autoPlay = false,
+    muted = true,
+    loop = true,
+    controls,
+    volume = 1,
+    preload = "auto",
+    onReady,
+    onClick,
+  },
+  ref,
+) {
+  const playerRef = useRef<IKVideoPlayerRef>(null);
+  const url = mediaUrl(src);
+  const posterUrl = poster ? mediaUrl(poster) : undefined;
+  const onIk = isImagekitUrl(url);
+
+  const ikOptions = useMemo(
+    () => ({
+      imagekitId: getImagekitId(),
+      seekThumbnails: onIk,
+      floatingWhenNotVisible: null as null,
+      hideContextMenu: true,
+    }),
+    [onIk],
+  );
+
+  const source = useMemo(
+    () => ({
+      src: url,
+      ...(posterUrl ? { poster: { src: posterUrl } } : {}),
+    }),
+    [url, posterUrl],
+  );
+
+  const showControls =
+    controls ?? (variant === "feed" ? true : variant === "reel" ? false : true);
+
+  const videoJsOptions = useMemo(
+    () => ({
+      controls: showControls,
+      autoplay: autoPlay ? (muted ? ("muted" as const) : true) : false,
+      muted,
+      loop,
+      preload,
+      fluid: variant === "feed",
+      fill: variant === "reel",
+      playsinline: true,
+      bigPlayButton: variant !== "reel",
+      controlBar:
+        variant === "reel"
+          ? false
+          : {
+              pictureInPictureToggle: false,
+            },
+    }),
+    [showControls, autoPlay, muted, loop, preload, variant],
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getPlayer: () => playerRef.current?.getPlayer() ?? null,
+      play: () => {
+        const p = playerRef.current?.getPlayer();
+        void p?.play()?.catch(() => undefined);
+      },
+      pause: () => playerRef.current?.getPlayer()?.pause(),
+      setMuted: (m: boolean) => {
+        const p = playerRef.current?.getPlayer();
+        if (p) p.muted(m);
+      },
+      setVolume: (v: number) => {
+        const p = playerRef.current?.getPlayer();
+        if (p) p.volume(Math.max(0, Math.min(1, v)));
+      },
+      el: () => {
+        const p = playerRef.current?.getPlayer();
+        if (!p) return null;
+        try {
+          // Video.js tech HTMLVideoElement
+          const tech = (p as Player & { tech?: (s?: boolean) => { el?: () => HTMLElement } }).tech?.(true);
+          const node = tech?.el?.();
+          return node instanceof HTMLVideoElement ? node : null;
+        } catch {
+          return null;
+        }
+      },
+    }),
+    [],
+  );
+
+  // Sync muted / volume when props change after mount
+  useEffect(() => {
+    const p = playerRef.current?.getPlayer();
+    if (!p) return;
+    p.muted(muted);
+  }, [muted]);
+
+  useEffect(() => {
+    const p = playerRef.current?.getPlayer();
+    if (!p) return;
+    p.volume(Math.max(0, Math.min(1, volume)));
+  }, [volume]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let tries = 0;
+    const tick = () => {
+      if (cancelled) return;
+      const p = playerRef.current?.getPlayer();
+      if (p) {
+        onReady?.(p);
+        return;
+      }
+      if (tries++ < 40) window.setTimeout(tick, 50);
+    };
+    tick();
+    return () => {
+      cancelled = true;
+    };
+  }, [url, onReady]);
+
+  if (!url) return null;
+
+  return (
+    <div
+      className={[
+        "ik-video relative overflow-hidden bg-black",
+        variant === "reel" ? "ik-video--reel h-full w-full" : "",
+        variant === "feed" ? "ik-video--feed w-full" : "",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      onClick={onClick}
+    >
+      <IKVideoPlayer
+        ref={playerRef}
+        ikOptions={ikOptions}
+        videoJsOptions={videoJsOptions}
+        source={source}
+      />
+    </div>
+  );
+});
