@@ -36,6 +36,12 @@ type MediaFrameProps = {
   active?: boolean;
 };
 
+const SRCSET: Partial<Record<NonNullable<MediaFrameProps["mode"]>, { widths: number[]; sizes: string }>> = {
+  grid: { widths: [240, 400, 640], sizes: "(min-width: 768px) 300px, 34vw" },
+  thumb: { widths: [160, 320], sizes: "160px" },
+  feed: { widths: [480, 828, 1080], sizes: "(min-width: 768px) 470px, 100vw" },
+};
+
 /** Feed video that plays only while `active`; off-screen ones stay paused. */
 function FeedVideo({
   active,
@@ -138,6 +144,13 @@ export function MediaFrame({
     const full = cld(url, { w: gridLike ? CldSize.grid : CldSize.feed });
     const tiny = cld(url, { w: 32, low: true });
     const hasTiny = tiny !== url && tiny !== full;
+    // Responsive widths so a 130 px phone grid tile doesn't fetch a 400 px
+    // image and a 390 px feed card doesn't fetch 1080 px at DPR 2.
+    const plan = SRCSET[mode];
+    const srcSet =
+      plan && full !== url
+        ? plan.widths.map((w) => `${cld(url, { w })} ${w}w`).join(", ")
+        : undefined;
     return (
       <div className="absolute inset-0 overflow-hidden bg-[var(--z-surface-soft)]">
         {hasTiny && !loaded ? (
@@ -154,6 +167,8 @@ export function MediaFrame({
         <img
           ref={imgRef}
           src={full}
+          srcSet={srcSet}
+          sizes={srcSet ? plan?.sizes : undefined}
           alt={alt}
           loading={mode === "story" ? "eager" : "lazy"}
           decoding="async"
