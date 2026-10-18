@@ -97,10 +97,13 @@ function RailButton({
 function ReelSlide({
   post,
   active,
+  preload = false,
   onUpdate,
 }: {
   post: PostItem;
   active: boolean;
+  /** Next slide: create the player and buffer, but don't play. */
+  preload?: boolean;
   onUpdate: (next: PostItem) => void;
 }) {
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -165,13 +168,13 @@ function ReelSlide({
 
   const isVideo = post.mediaType === "VIDEO";
   const player = useVideoPlayer(
-    isVideo && active ? mediaUrl(post.imageUrl) : null,
+    isVideo && (active || preload) ? mediaUrl(post.imageUrl) : null,
     (p) => {
       p.loop = true;
       p.muted = false;
       // Duck original sound under an attached song.
       p.volume = post.audioUrl ? 0.35 : 1;
-      p.play();
+      // Playback is driven by `active` below; a preloaded player just buffers.
     },
   );
   const [paused, setPaused] = useState(false);
@@ -474,6 +477,7 @@ export default function ReelsScreen() {
               <ReelSlide
                 post={item}
                 active={focused && i === index}
+                preload={i === index + 1}
                 onUpdate={(next) =>
                   setItems((prev) => prev.map((p) => (p.id === next.id ? next : p)))
                 }
