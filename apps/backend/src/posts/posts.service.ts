@@ -19,6 +19,7 @@ import {
 } from '../common/privacy/privacy-policy';
 import { ModerationService } from '../moderation/moderation.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PostsPollsService } from './posts-polls.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateCommentDto } from './dto/create-comment.dto';
 import type { CreatePostDto } from './dto/create-post.dto';
@@ -102,6 +103,7 @@ export class PostsService {
     private readonly cache: MemoryCacheService,
     private readonly library: PostsLibraryService,
     private readonly moderation: ModerationService,
+    private readonly polls: PostsPollsService,
   ) {}
 
   async create(userId: string, dto: CreatePostDto) {
@@ -151,6 +153,7 @@ export class PostsService {
     }
     const dial =
       dto.distributionDial === 'REACH_NEW' ? 'REACH_NEW' : 'NOTIFY_FOLLOWERS';
+    const poll = this.polls.normalize(dto.poll);
 
     const post = await this.prisma.post.create({
       data: {
@@ -177,6 +180,7 @@ export class PostsService {
         isTrialReel: Boolean(dto.isTrialReel) && isReel,
         captionsUrl: dto.captionsUrl?.trim() || null,
         templateId: dto.templateId?.trim() || null,
+        ...(poll ? { poll } : {}),
         media: {
           create: urls.map((url, sortOrder) => ({
             url,
@@ -1606,6 +1610,7 @@ export class PostsService {
       userTagRows,
       collabRows,
       shownNotes,
+      pollMap,
     ] = await Promise.all([
       this.prisma.like.groupBy({
         by: ['postId'],
@@ -1655,6 +1660,7 @@ export class PostsService {
         orderBy: { helpfulCount: 'desc' },
         select: { id: true, postId: true, text: true, sourceUrl: true, helpfulCount: true },
       }),
+      this.polls.summaries(viewerId, postIds),
     ]);
 
     const noteByPost = new Map<
@@ -1773,6 +1779,7 @@ export class PostsService {
           (u) => u.id === viewerId,
         ),
         communityNote: noteByPost.get(p.id) ?? null,
+        poll: pollMap.get(p.id) ?? null,
       };
     });
   }

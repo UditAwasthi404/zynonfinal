@@ -1,3 +1,4 @@
+import { PostsPollsService } from './posts-polls.service';
 import {
   Body,
   Controller,
@@ -41,6 +42,7 @@ export class PostsController {
     private readonly postsService: PostsService,
     private readonly postsUploadService: PostsUploadService,
     private readonly library: PostsLibraryService,
+    private readonly polls: PostsPollsService,
   ) {}
 
   @Get('posts/feed')
@@ -253,6 +255,25 @@ export class PostsController {
   @Delete('posts/:postId/archive')
   unarchive(@CurrentUser() user: AuthUser, @Param('postId') postId: string) {
     return this.postsService.unarchivePost(user.id, postId);
+  }
+
+  @Get('posts/:postId/poll')
+  async pollResults(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+  ) {
+    await this.postsService.assertVisiblePost(user.id, postId);
+    return this.polls.results(user.id, postId);
+  }
+
+  @Post('posts/:postId/poll')
+  async votePoll(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+    @Body() body: { option?: number },
+  ) {
+    await this.postsService.assertVisiblePost(user.id, postId);
+    return this.polls.vote(user.id, postId, Number(body?.option));
   }
 
   @Post('posts/:postId/like')

@@ -189,6 +189,7 @@ model User {
   twoFactorBackupCodes TwoFactorBackupCode[]
   posts                Post[]
   likes                Like[]
+  postPollVotes        PostPollVote[]
   comments             Comment[]
   commentLikes         CommentLike[]
   savedPosts           SavedPost[]
@@ -478,6 +479,9 @@ model Post {
   collabs    PostCollab[]
   postViews   PostView[]
   communityNotes CommunityNote[]
+  /// Feed poll: { question, options: string[], endsAt } (null = no poll)
+  poll       Json?
+  pollVotes  PostPollVote[]
   reelWatches ReelWatch[]
   reports    Report[]
 
@@ -625,6 +629,20 @@ model SavedPost {
   @@index([userId, createdAt])
   @@index([postId])
   @@index([collectionId])
+}
+
+/// One vote per user per feed poll.
+model PostPollVote {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  option    Int
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+  @@index([postId, option])
 }
 
 model Like {

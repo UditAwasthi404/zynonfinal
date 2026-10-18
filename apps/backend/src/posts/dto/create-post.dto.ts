@@ -7,6 +7,7 @@ import {
   IsDateString,
   IsEnum,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -139,6 +140,11 @@ export class CreatePostDto {
   @IsString()
   @MaxLength(64)
   templateId?: string;
+
+  /** Feed poll: { question, options (2–4), durationHours (1|6|24|72|168) } */
+  @IsOptional()
+  @IsObject()
+  poll?: { question?: string; options?: string[]; durationHours?: number };
 
   /** Usernames invited as collab partners (Wave 8). */
   @IsOptional()

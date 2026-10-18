@@ -1,3 +1,4 @@
+import { PostsPollsService } from './posts-polls.service';
 import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PostsController } from './posts.controller';
@@ -14,6 +15,7 @@ import { ScheduledPublisherService } from './scheduled-publisher.service';
     PostsUploadService,
     PostsLibraryService,
     ScheduledPublisherService,
+    PostsPollsService,
   ],
   exports: [PostsService, PostsLibraryService],
 })
