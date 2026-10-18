@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,6 +11,8 @@ import type { FeedMode, FeedPage } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { useDeltaSync } from "@/hooks/use-delta-sync";
 import { useHomeFeed } from "@/hooks/use-home-feed";
+import { useNewPosts } from "@/hooks/use-new-posts";
+import { usePrefersReducedMotion } from "@/lib/use-media-query";
 import { patchPostInFeeds } from "@/lib/feed-cache";
 import { AppShell } from "@/components/layout/app-shell";
 import { NewPostModal } from "@/components/profile/new-post-modal";
@@ -157,6 +159,14 @@ export function HomeFeed() {
     onPostPressIn,
     refetch,
   } = useHomeFeed(enabled, mode);
+  const reduceMotion = usePrefersReducedMotion();
+  const loadedIds = useMemo(() => items.map((p) => p.id), [items]);
+  const newPosts = useNewPosts(enabled, mode, loadedIds);
+
+  function showNewPosts() {
+    newPosts.apply();
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  }
 
   useEffect(() => {
     if (authLoading) return;
@@ -165,6 +175,7 @@ export function HomeFeed() {
 
   async function softRefresh() {
     setRefreshing(true);
+    newPosts.dismiss();
     try {
       await refetch();
     } finally {
@@ -193,6 +204,40 @@ export function HomeFeed() {
       <div className="flex w-full justify-center gap-10 px-4 py-6 md:px-6">
         <main className="relative flex w-full max-w-[640px] shrink-0 flex-col gap-6">
           <PullToRefresh onRefresh={softRefresh} disabled={refreshing} />
+
+          {newPosts.fresh.length > 0 ? (
+            <div className="pointer-events-none sticky top-[calc(env(safe-area-inset-top)+64px)] z-30 -mb-6 flex h-0 justify-center lg:top-6">
+              <button
+                type="button"
+                onClick={showNewPosts}
+                className="z-new-posts-pill pointer-events-auto"
+              >
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.6} aria-hidden>
+                  <path d="M12 19V5M6 11l6-6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="flex -space-x-1.5">
+                  {Array.from(
+                    new Map(
+                      newPosts.fresh
+                        .filter((p) => p.author)
+                        .map((p) => [p.author!.id, p.author!]),
+                    ).values(),
+                  )
+                    .slice(0, 3)
+                    .map((a) => (
+                      <Avatar
+                        key={a.id}
+                        src={a.avatarUrl}
+                        name={a.username}
+                        size="sm"
+                        className="!h-5 !w-5 ring-2 ring-[var(--z-accent)]"
+                      />
+                    ))}
+                </span>
+                New posts
+              </button>
+            </div>
+          ) : null}
           {(refreshing || (isLoading && items.length === 0)) && (
             <ProgressBar />
           )}

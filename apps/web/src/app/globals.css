@@ -1249,3 +1249,37 @@ body {
 .z-skip-link:focus-visible {
   transform: translateY(0);
 }
+
+/* Home feed "New posts" pill */
+.z-new-posts-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px 0 12px;
+  border-radius: 9999px;
+  background: var(--z-accent);
+  color: var(--z-ink-fg);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
+  animation: z-pill-drop 260ms var(--z-ease-standard) both;
+  transition: transform 150ms var(--z-ease-standard);
+}
+.z-new-posts-pill:hover {
+  transform: translateY(-1px);
+}
+.z-new-posts-pill:focus-visible {
+  outline: 2px solid var(--z-text);
+  outline-offset: 3px;
+}
+@keyframes z-pill-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
