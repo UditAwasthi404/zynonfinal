@@ -175,7 +175,7 @@ export class ReelsService {
     viewerId: string,
     opts: { cursor?: string; limit?: number; mode: 'foryou' | 'following' },
   ) {
-    const limit = opts.limit ?? 12;
+    const limit = Math.min(30, Math.max(1, Math.floor(Number(opts.limit) || 12)));
     const following = await this.prisma.follow.findMany({
       where: { followerId: viewerId },
       select: { followingId: true },
@@ -227,7 +227,8 @@ export class ReelsService {
           : {}),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: Math.min(40, limit * 3),
+      // One extra row tells us whether another page exists.
+      take: limit + 1,
       select: {
         id: true,
         imageUrl: true,
@@ -246,9 +247,18 @@ export class ReelsService {
       },
     });
 
-    let ordered = rows;
+    // Page = a recency window of `limit` reels. The cursor is the oldest row
+    // of that window (createdAt/id order), so paging never skips or repeats
+    // reels. For You then ranks by engagement *within* the window — sorting
+    // the whole fetch and cursoring on the last ranked item used to jump
+    // around in time and drop/duplicate reels.
+    const hasMore = rows.length > limit;
+    const window = rows.slice(0, limit);
+    const nextCursor = hasMore ? (window[window.length - 1]?.id ?? null) : null;
+
+    let page = window;
     if (opts.mode === 'foryou') {
-      ordered = [...rows].sort((a, b) => {
+      page = [...window].sort((a, b) => {
         const sa = a._count.likes * 2 + a._count.comments * 3;
         const sb = b._count.likes * 2 + b._count.comments * 3;
         if (sb !== sa) return sb - sa;
@@ -256,11 +266,10 @@ export class ReelsService {
       });
     }
 
-    const page = ordered.slice(0, limit);
     const items = await this.posts.enrichPostsPublic(viewerId, page);
     return {
       items,
-      nextCursor: ordered.length > limit ? page[page.length - 1]?.id ?? null : null,
+      nextCursor,
       mode: opts.mode,
     };
   }
