@@ -24,6 +24,7 @@ export function StoriesTray({
   const [groups, setGroups] = useState<StoryTrayGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
+  const [addYoursSeed, setAddYoursSeed] = useState<{ rootId: string; prompt: string } | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -275,9 +276,14 @@ export function StoriesTray({
 
       <NewStoryModal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        addYoursSeed={addYoursSeed}
+        onClose={() => {
+          setCreateOpen(false);
+          setAddYoursSeed(null);
+        }}
         onCreated={() => {
           setCreateOpen(false);
+          setAddYoursSeed(null);
           void load();
         }}
       />
@@ -285,6 +291,11 @@ export function StoriesTray({
         <StoryViewer
           groups={ordered}
           startGroupIndex={viewerIndex}
+          onAddYours={(seed) => {
+            setViewerIndex(null);
+            setAddYoursSeed(seed);
+            setCreateOpen(true);
+          }}
           onClose={() => {
             setViewerIndex(null);
             void load();

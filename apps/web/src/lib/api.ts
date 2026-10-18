@@ -34,6 +34,7 @@ import type {
   SessionDeviceView,
   StoryHighlight,
   StoryItem,
+  AddYoursChain,
   StoryPeoplePage,
   StorySticker,
   StoryTrayGroup,
@@ -1529,6 +1530,12 @@ export const api = {
       method: "PATCH",
       body: ids?.length ? { ids } : {},
     });
+  },
+
+  addYoursChain(rootId: string) {
+    return request<AddYoursChain>(
+      `/stories/add-yours/${encodeURIComponent(rootId)}`,
+    );
   },
 
   storiesTray() {

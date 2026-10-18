@@ -14,6 +14,7 @@ import { Portal } from "@/components/ui/portal";
 import { ShareStoryModal } from "./share-story-modal";
 import { StoryPoll } from "./story-poll";
 import { useEscapeLayer } from "@/lib/escape-stack";
+import { AddYoursSticker } from "./add-yours-sticker";
 
 /** Compact age like Instagram: "3h", "12m", "now". */
 function storyAge(createdAt: string): string {
@@ -32,10 +33,13 @@ export function StoryViewer({
   groups,
   startGroupIndex,
   onClose,
+  onAddYours,
 }: {
   groups: StoryTrayGroup[];
   startGroupIndex: number;
   onClose: () => void;
+  /** "Add yours" tapped: parent closes the viewer and opens the composer. */
+  onAddYours?: (seed: { rootId: string; prompt: string }) => void;
 }) {
   const [groupIdx, setGroupIdx] = useState(startGroupIndex);
   const [itemIdx, setItemIdx] = useState(0);
@@ -406,6 +410,20 @@ export function StoryViewer({
                       >
                         @{s.username}
                       </span>
+                    );
+                  }
+                  if (s.type === "add_yours") {
+                    const rootId = s.rootId ?? item.id;
+                    return (
+                      <AddYoursSticker
+                        key={`${item.id}:${i}`}
+                        prompt={s.prompt}
+                        rootId={rootId}
+                        summary={item.addYours}
+                        isOwn={Boolean(item.isOwn)}
+                        onAdd={() => onAddYours?.({ rootId, prompt: s.prompt })}
+                        onOpenChain={() => onCloseRef.current()}
+                      />
                     );
                   }
                   if (s.type === "poll") {

@@ -438,7 +438,31 @@ export type StorySticker =
       options: string[];
       x?: number;
       y?: number;
+    }
+  | {
+      /** "Add Yours" chain prompt; rootId = the chain's first story. */
+      type: "add_yours";
+      prompt: string;
+      rootId?: string;
+      x?: number;
+      y?: number;
     };
+
+export type AddYoursSummary = {
+  rootId: string;
+  count: number;
+  participants: ChatUser[];
+  joined: boolean;
+};
+
+export type AddYoursChain = {
+  rootId: string;
+  prompt: string;
+  startedBy: ChatUser | null;
+  total: number;
+  joined: boolean;
+  items: StoryItem[];
+};
 
 export type StoryItem = {
   id: string;
@@ -456,6 +480,7 @@ export type StoryItem = {
   viewsCount?: number;
   likesCount?: number;
   likedByViewer?: boolean;
+  addYours?: AddYoursSummary | null;
 };
 
 export type StoryPerson = ChatUser & {

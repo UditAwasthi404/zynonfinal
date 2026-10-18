@@ -39,10 +39,13 @@ export function NewStoryModal({
   open,
   onClose,
   onCreated,
+  addYoursSeed = null,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
+  /** Responding to an "Add Yours" chain from the story viewer. */
+  addYoursSeed?: { rootId: string; prompt: string } | null;
 }) {
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
@@ -57,6 +60,7 @@ export function NewStoryModal({
   const [pollQ, setPollQ] = useState("");
   const [pollA, setPollA] = useState("");
   const [pollB, setPollB] = useState("");
+  const [addYoursPrompt, setAddYoursPrompt] = useState("");
   const [showMusic, setShowMusic] = useState(false);
   const [musicTrack, setMusicTrack] = useState<MusicTrack | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,6 +105,7 @@ export function NewStoryModal({
     setPollQ("");
     setPollA("");
     setPollB("");
+    setAddYoursPrompt("");
     setShowMusic(false);
     setMusicTrack(null);
     setBusy(false);
@@ -174,6 +179,15 @@ export function NewStoryModal({
         options: [pollA.trim(), pollB.trim()],
       });
     }
+    if (addYoursSeed) {
+      stickers.push({
+        type: "add_yours",
+        prompt: addYoursSeed.prompt,
+        rootId: addYoursSeed.rootId,
+      });
+    } else if (addYoursPrompt.trim()) {
+      stickers.push({ type: "add_yours", prompt: addYoursPrompt.trim().slice(0, 80) });
+    }
     return stickers;
   }
 
@@ -231,7 +245,7 @@ export function NewStoryModal({
   return (
     <CreateWizardShell
       open={open}
-      title="Create new story"
+      title={addYoursSeed ? "Add yours" : "Create new story"}
       steps={STEPS}
       stepIndex={step}
       dirty={dirty}
@@ -448,6 +462,21 @@ export function NewStoryModal({
                   placeholder="Option B"
                 />
               </div>
+              {addYoursSeed ? (
+                <div className="z-addyours-seed rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-3 py-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+                    Add Yours · joining chain
+                  </p>
+                  <p className="mt-0.5 text-[14px] font-semibold">{addYoursSeed.prompt}</p>
+                </div>
+              ) : (
+                <Input
+                  value={addYoursPrompt}
+                  onChange={(e) => setAddYoursPrompt(e.target.value.slice(0, 80))}
+                  placeholder="Add Yours prompt (e.g. Show your desk setup)"
+                  aria-label="Add Yours prompt"
+                />
+              )}
             </div>
           </div>
         ) : null}
