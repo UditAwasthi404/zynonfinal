@@ -460,6 +460,47 @@ export class SettingsService {
     return { closeFriend: false as const };
   }
 
+  async listFavorites(userId: string) {
+    const rows = await this.prisma.favorite.findMany({
+      where: { ownerId: userId },
+      include: {
+        friend: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((r) => r.friend);
+  }
+
+  async addFavorite(userId: string, username: string) {
+    const target = await this.requireActiveUser(username);
+    if (target.id === userId) {
+      throw new BadRequestException('You cannot favorite yourself');
+    }
+    await this.prisma.favorite.upsert({
+      where: {
+        ownerId_friendId: { ownerId: userId, friendId: target.id },
+      },
+      create: { ownerId: userId, friendId: target.id },
+      update: {},
+    });
+    return { favorite: true as const };
+  }
+
+  async removeFavorite(userId: string, username: string) {
+    const target = await this.requireActiveUser(username);
+    await this.prisma.favorite.deleteMany({
+      where: { ownerId: userId, friendId: target.id },
+    });
+    return { favorite: false as const };
+  }
+
   private async requireActiveUser(username: string) {
     const user = await this.prisma.user.findUnique({
       where: { username: username.toLowerCase() },

@@ -133,4 +133,25 @@ export class SettingsController {
   ) {
     return this.settingsService.removeCloseFriend(user.id, username);
   }
+
+  @Get('favorites')
+  favorites(@CurrentUser() user: AuthUser) {
+    return this.settingsService.listFavorites(user.id);
+  }
+
+  @Post('favorites')
+  addFavorite(
+    @CurrentUser() user: AuthUser,
+    @Body() body: UsernameBodyDto,
+  ) {
+    return this.settingsService.addFavorite(user.id, body.username);
+  }
+
+  @Delete('favorites/:username')
+  removeFavorite(
+    @CurrentUser() user: AuthUser,
+    @Param('username') username: string,
+  ) {
+    return this.settingsService.removeFavorite(user.id, username);
+  }
 }

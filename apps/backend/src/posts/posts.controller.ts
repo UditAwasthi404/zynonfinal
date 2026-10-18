@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -20,6 +21,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { CreatePostDto } from './dto/create-post.dto';
 import { FeedQueryDto } from './dto/feed-query.dto';
+import { UpdatePostDto } from './dto/update-post.dto';
 import { PostsService } from './posts.service';
 import { PostsUploadService } from './posts-upload.service';
 
@@ -42,6 +44,18 @@ export class PostsController {
   @Get('posts/explore')
   explore(@CurrentUser() user: AuthUser, @Query() query: FeedQueryDto) {
     return this.postsService.explore(user.id, {
+      cursor: query.cursor,
+      limit: query.limit,
+    });
+  }
+
+  @Get('tags/:name/posts')
+  postsByTag(
+    @CurrentUser() user: AuthUser,
+    @Param('name') name: string,
+    @Query() query: FeedQueryDto,
+  ) {
+    return this.postsService.listByHashtag(user.id, name, {
       cursor: query.cursor,
       limit: query.limit,
     });
@@ -140,6 +154,15 @@ export class PostsController {
   @Post('posts')
   create(@CurrentUser() user: AuthUser, @Body() dto: CreatePostDto) {
     return this.postsService.create(user.id, dto);
+  }
+
+  @Patch('posts/:postId')
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+    @Body() dto: UpdatePostDto,
+  ) {
+    return this.postsService.update(user.id, postId, dto);
   }
 
   @Get('profiles/:username/posts')

@@ -24,6 +24,26 @@ import {
 import { PostMenu } from "./post-menu";
 import { SharePostModal } from "./share-post-modal";
 
+function renderCaptionWithTags(text: string) {
+  const parts = text.split(/(#[A-Za-z0-9_]{1,50})/g);
+  return parts.map((part, i) => {
+    if (/^#[A-Za-z0-9_]{1,50}$/.test(part)) {
+      const name = part.slice(1);
+      return (
+        <Link
+          key={`${name}-${i}`}
+          href={`/tag/${encodeURIComponent(name)}`}
+          className="font-medium text-[var(--z-accent)] hover:underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {part}
+        </Link>
+      );
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
+
 export function FeedPostCard({
   post: initial,
   onUpdated,
@@ -184,6 +204,11 @@ export function FeedPostCard({
                 {author.username}
               </p>
               <p className="truncate text-[11px] leading-tight text-[var(--z-muted)]">
+                {post.fromFavorite ? (
+                  <span className="mr-1.5 text-[var(--z-accent)]">
+                    Prioritized from Favorites ·{" "}
+                  </span>
+                ) : null}
                 <time dateTime={post.createdAt}>
                   {formatPostTime(post.createdAt)}
                 </time>
@@ -198,6 +223,7 @@ export function FeedPostCard({
           onDeleted={() => onRemoved?.(post.id)}
           onArchived={() => onRemoved?.(post.id)}
           onShare={() => setShareOpen(true)}
+          onUpdated={(next) => sync(next)}
         />
       </header>
 
@@ -214,7 +240,7 @@ export function FeedPostCard({
         <MediaFrame
           src={active.url}
           mediaType={active.mediaType}
-          alt={post.caption ?? "Post"}
+          alt={post.altText ?? post.caption ?? "Post"}
           mode="feed"
           autoPlay={active.mediaType === "VIDEO"}
           muted
@@ -322,7 +348,7 @@ export function FeedPostCard({
               </Link>
             ) : null}
             <span className="whitespace-pre-wrap break-words">
-              {captionText}
+              {renderCaptionWithTags(captionText ?? "")}
             </span>
             {captionLong ? (
               <button

@@ -471,11 +471,34 @@ export const api = {
     mediaUrls?: string[];
     mediaType?: "IMAGE" | "VIDEO";
     caption?: string;
+    altText?: string;
   }) {
     return request<PostItem>("/posts", {
       method: "POST",
       body: input,
     });
+  },
+
+  updatePost(
+    postId: string,
+    input: { caption?: string; altText?: string | null },
+  ) {
+    return request<PostItem>(`/posts/${encodeURIComponent(postId)}`, {
+      method: "PATCH",
+      body: input,
+    });
+  },
+
+  postsByTag(name: string, opts?: { cursor?: string; limit?: number }) {
+    const params = new URLSearchParams();
+    if (opts?.cursor) params.set("cursor", opts.cursor);
+    if (opts?.limit) params.set("limit", String(opts.limit));
+    const q = params.toString();
+    return request<{
+      name: string;
+      items: PostItem[];
+      nextCursor: string | null;
+    }>(`/tags/${encodeURIComponent(name)}/posts${q ? `?${q}` : ""}`);
   },
 
   async uploadPostImage(file: File) {
@@ -693,6 +716,24 @@ export const api = {
   removeCloseFriend(username: string) {
     return request<{ closeFriend: false }>(
       `/settings/close-friends/${encodeURIComponent(username)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  listFavorites() {
+    return request<ListedUser[]>("/settings/favorites");
+  },
+
+  addFavorite(username: string) {
+    return request<{ favorite: true }>("/settings/favorites", {
+      method: "POST",
+      body: { username },
+    });
+  },
+
+  removeFavorite(username: string) {
+    return request<{ favorite: false }>(
+      `/settings/favorites/${encodeURIComponent(username)}`,
       { method: "DELETE" },
     );
   },

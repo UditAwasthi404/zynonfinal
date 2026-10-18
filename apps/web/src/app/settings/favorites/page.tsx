@@ -1,10 +1,13 @@
-import { ComingSoonPage } from "@/components/settings/coming-soon-page";
+import { SettingsPage } from "@/components/settings/settings-page";
+import { UserListManager } from "@/components/settings/user-list-manager";
 
-export default function Page() {
+export default function FavoritesPage() {
   return (
-    <ComingSoonPage
+    <SettingsPage
       title="Favorites"
-      description="Prioritize posts from people you care about most in your feed."
-    />
+      description="Posts from people you add here appear first in your home feed, with a clear “Prioritized from Favorites” label."
+    >
+      <UserListManager mode="favorites" />
+    </SettingsPage>
   );
 }

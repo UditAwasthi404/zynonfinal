@@ -148,6 +148,8 @@ export type PostItem = {
   /** Carousel slides (Z1). Falls back to [{ url: imageUrl }] on older clients. */
   media?: PostMediaItem[];
   caption: string | null;
+  altText?: string | null;
+  hashtags?: string[];
   createdAt: string;
   author?: PostAuthor;
   likesCount?: number;
@@ -156,6 +158,8 @@ export type PostItem = {
   savedByViewer?: boolean;
   archived?: boolean;
   isOwn?: boolean;
+  /** Author is on viewer’s Favorites list */
+  fromFavorite?: boolean;
 };
 
 export type FeedPage = {

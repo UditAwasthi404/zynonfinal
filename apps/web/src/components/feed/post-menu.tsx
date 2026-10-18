@@ -13,12 +13,14 @@ export function PostMenu({
   onArchived,
   onUnfollowed,
   onShare,
+  onUpdated,
 }: {
   post: PostItem;
   onDeleted?: () => void;
   onArchived?: () => void;
   onUnfollowed?: () => void;
   onShare?: () => void;
+  onUpdated?: (post: PostItem) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -103,6 +105,45 @@ export function PostMenu({
     }
   }
 
+  async function editCaption() {
+    if (!isOwn || busy) return;
+    const next = window.prompt("Edit caption", post.caption ?? "");
+    if (next === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await api.updatePost(post.id, { caption: next });
+      setOpen(false);
+      onUpdated?.(updated);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function editAltText() {
+    if (!isOwn || busy) return;
+    const next = window.prompt(
+      "Alt text (for accessibility)",
+      post.altText ?? "",
+    );
+    if (next === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await api.updatePost(post.id, {
+        altText: next.trim() || null,
+      });
+      setOpen(false);
+      onUpdated?.(updated);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const sheet =
     open && mounted
       ? createPortal(
@@ -123,6 +164,12 @@ export function PostMenu({
               </div>
               {isOwn ? (
                 <>
+                  <SheetItem onClick={() => void editCaption()} disabled={busy}>
+                    Edit caption
+                  </SheetItem>
+                  <SheetItem onClick={() => void editAltText()} disabled={busy}>
+                    Edit alt text
+                  </SheetItem>
                   <SheetItem danger onClick={() => void remove()} disabled={busy}>
                     Delete
                   </SheetItem>

@@ -181,6 +181,8 @@ model User {
   mutedReceived        MutedUser[]     @relation("MutedReceived")
   closeFriends         CloseFriend[]   @relation("CloseFriendOwner")
   closeFriendOf        CloseFriend[]   @relation("CloseFriendMember")
+  favorites            Favorite[]      @relation("FavoriteOwner")
+  favoritedBy          Favorite[]      @relation("FavoriteMember")
   conversationsLow     Conversation[]  @relation("ConversationUserLow")
   conversationsHigh    Conversation[]  @relation("ConversationUserHigh")
   conversationMembers  ConversationMember[]
@@ -301,6 +303,19 @@ model CloseFriend {
   @@index([ownerId])
 }
 
+/// Feed prioritization list (Z1) — posts from these authors sort above others
+model Favorite {
+  id        String   @id @default(cuid())
+  ownerId   String
+  friendId  String
+  owner     User     @relation("FavoriteOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  friend    User     @relation("FavoriteMember", fields: [friendId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, friendId])
+  @@index([ownerId])
+}
+
 model Follow {
   id          String   @id @default(cuid())
   followerId  String
@@ -322,6 +337,8 @@ model Post {
   imageUrl   String
   mediaType  MediaKind   @default(IMAGE)
   caption    String?
+  /// Accessibility description for cover / primary media
+  altText    String?
   /// When set, post is archived (hidden from profile grid / feed for others)
   archivedAt DateTime?
   createdAt  DateTime    @default(now())
@@ -331,12 +348,34 @@ model Post {
   saves      SavedPost[]
   shares     Message[] @relation("SharedPost")
   media      PostMedia[]
+  hashtags   PostHashtag[]
 
   @@index([userId, createdAt])
   /// Matches profile/list ordering: author + createdAt desc + id tie-break
   @@index([userId, createdAt, id])
   @@index([archivedAt, createdAt])
   @@index([mediaType, createdAt])
+}
+
+model Hashtag {
+  id        String        @id @default(cuid())
+  /// Lowercase, no leading #
+  name      String        @unique @db.Citext
+  createdAt DateTime      @default(now())
+  posts     PostHashtag[]
+
+  @@index([name])
+}
+
+model PostHashtag {
+  postId    String
+  hashtagId String
+  post      Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  hashtag   Hashtag @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([postId, hashtagId])
+  @@index([hashtagId, createdAt])
 }
 
 /// Ordered carousel slides (Z1). Single-media posts have one row mirroring imageUrl.

@@ -9,7 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { SettingsCard } from "./settings-page";
 
-type Mode = "blocked" | "restricted" | "muted" | "close-friends";
+type Mode =
+  | "blocked"
+  | "restricted"
+  | "muted"
+  | "close-friends"
+  | "favorites";
 
 const config: Record<
   Mode,
@@ -53,6 +58,14 @@ const config: Record<
     list: () => api.listCloseFriends(),
     add: (u) => api.addCloseFriend(u),
     remove: (u) => api.removeCloseFriend(u),
+  },
+  favorites: {
+    empty: "Add people whose posts you want to see first.",
+    addLabel: "Add",
+    removeLabel: "Remove",
+    list: () => api.listFavorites(),
+    add: (u) => api.addFavorite(u),
+    remove: (u) => api.removeFavorite(u),
   },
 };
 
