@@ -19,7 +19,15 @@ execSync('pnpm exec prisma generate', { stdio: 'inherit' });
 
 if (process.env.VERCEL_ENV === 'production') {
   console.log('→ prisma migrate deploy');
-  execSync('pnpm exec prisma migrate deploy', { stdio: 'inherit' });
+  // Migrations need a direct (non-pooled) Neon connection: advisory locks
+  // time out through PgBouncer (P1002). Use DIRECT_URL if set, else strip -pooler.
+  const directUrl =
+    process.env.DIRECT_URL ||
+    (process.env.DATABASE_URL || '').replace('-pooler.', '.');
+  execSync('pnpm exec prisma migrate deploy', {
+    stdio: 'inherit',
+    env: { ...process.env, DATABASE_URL: directUrl },
+  });
 }
 
 console.log('→ nest build');
