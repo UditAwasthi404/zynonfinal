@@ -166,7 +166,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!res.ok) throw await parseError(res);
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  // Nest serialises a `null` return as an empty 200 body.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 async function requestForm<T>(
