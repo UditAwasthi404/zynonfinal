@@ -285,6 +285,27 @@ export const api = {
     });
   },
 
+  /** Bloom filter of taken usernames for instant signup checks. */
+  usernameBloom() {
+    return request<{
+      m: number;
+      k: number;
+      n: number;
+      bits: string;
+      version: number;
+    }>("/auth/username-bloom", { auth: false });
+  },
+
+  /** Bloom-first availability check (DB only on maybe-taken). */
+  usernameAvailable(username: string) {
+    const q = new URLSearchParams({ username });
+    return request<{
+      available: boolean;
+      reason?: "invalid" | "reserved" | "taken";
+      via: "bloom" | "db" | "rules";
+    }>(`/auth/username-available?${q}`, { auth: false });
+  },
+
   login(input: { identifier: string; password: string }) {
     return request<LoginResult>("/auth/login", {
       method: "POST",

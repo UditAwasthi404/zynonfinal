@@ -7,6 +7,7 @@ import {
 import type { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { UpdateProfileDto } from './dto/update-profile.dto';
+import { UsernameBloomService } from './username-bloom.service';
 
 export type SafeUser = {
   id: string;
@@ -37,7 +38,10 @@ export type SafeUser = {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly usernameBloom: UsernameBloomService,
+  ) {}
 
   async findByEmail(email: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { email } });
@@ -96,6 +100,7 @@ export class UsersService {
         throw new ConflictException('Username is already taken');
       }
       data.username = username;
+      this.usernameBloom.add(username);
     }
 
     if (dto.fullName !== undefined) {

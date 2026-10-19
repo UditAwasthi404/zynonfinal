@@ -21,6 +21,11 @@ import { addDuration } from '../common/utils/duration';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService, type SafeUser } from '../users/users.service';
+import {
+  RESERVED_USERNAMES,
+  UsernameBloomService,
+} from '../users/username-bloom.service';
+import type { BloomSnapshot } from '../common/bloom-filter';
 import type {
   DeleteAccountDto,
   DisableAccountDto,
@@ -67,10 +72,54 @@ export class AuthService {
     private readonly sessionsService: SessionsService,
     private readonly twoFactorService: TwoFactorService,
     private readonly mail: MailService,
+    private readonly usernameBloom: UsernameBloomService,
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
   ) {}
+
+  usernameBloomSnapshot(): BloomSnapshot {
+    return this.usernameBloom.snapshot();
+  }
+
+  /**
+   * Bloom-first username check for signup.
+   * Negative bloom → free (no DB). Positive → confirm against DB.
+   */
+  async checkUsernameAvailable(raw: string): Promise<{
+    available: boolean;
+    reason?: 'invalid' | 'reserved' | 'taken';
+    /** How the answer was decided */
+    via: 'bloom' | 'db' | 'rules';
+  }> {
+    const username = raw.toLowerCase().trim();
+    if (
+      username.length < 3 ||
+      username.length > 30 ||
+      !/^[a-z0-9._]+$/.test(username)
+    ) {
+      return { available: false, reason: 'invalid', via: 'rules' };
+    }
+    if (
+      RESERVED_USERNAMES.includes(
+        username as (typeof RESERVED_USERNAMES)[number],
+      )
+    ) {
+      return { available: false, reason: 'reserved', via: 'rules' };
+    }
+
+    // Definitely not taken → skip the DB round-trip.
+    if (!this.usernameBloom.mightBeTaken(username)) {
+      return { available: true, via: 'bloom' };
+    }
+
+    const existing = await this.usersService.findByUsername(username);
+    if (existing) {
+      return { available: false, reason: 'taken', via: 'db' };
+    }
+    // Bloom false positive — username is free.
+    return { available: true, via: 'db' };
+  }
 
   async register(
     dto: RegisterDto,
@@ -78,6 +127,14 @@ export class AuthService {
   ): Promise<AuthResponse> {
     const email = dto.email.toLowerCase().trim();
     const username = dto.username.toLowerCase().trim();
+
+    if (
+      RESERVED_USERNAMES.includes(
+        username as (typeof RESERVED_USERNAMES)[number],
+      )
+    ) {
+      throw new ConflictException('Username is already taken');
+    }
 
     const [existingEmail, existingUsername] = await Promise.all([
       this.usersService.findByEmail(email),
@@ -98,6 +155,8 @@ export class AuthService {
       passwordHash,
       fullName: dto.fullName?.trim(),
     });
+
+    this.usernameBloom.add(username);
 
     await this.recordEvent({
       userId: user.id,

@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '../common/throttle';
@@ -46,6 +47,20 @@ export class AuthController {
     private readonly twoFactorService: TwoFactorService,
     private readonly usersService: UsersService,
   ) {}
+
+  /** Compact bloom of taken usernames for client-side signup checks. */
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('username-bloom')
+  usernameBloom() {
+    return this.authService.usernameBloomSnapshot();
+  }
+
+  /** Bloom-first availability probe used while typing a username. */
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('username-available')
+  usernameAvailable(@Query('username') username = '') {
+    return this.authService.checkUsernameAvailable(username);
+  }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('register')

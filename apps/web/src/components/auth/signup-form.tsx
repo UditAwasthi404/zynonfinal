@@ -3,12 +3,23 @@
 import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { BloomFilter } from "@zynon/shared";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
+
+type UsernameStatus =
+  | "idle"
+  | "checking"
+  | "available"
+  | "taken"
+  | "reserved"
+  | "invalid";
+
+const USERNAME_RE = /^[a-zA-Z0-9._]+$/;
 
 export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   const t = useT();
@@ -20,9 +31,67 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>("idle");
+  const bloomRef = useRef<BloomFilter | null>(null);
+  const checkGen = useRef(0);
+
+  useEffect(() => {
+    let alive = true;
+    void api
+      .usernameBloom()
+      .then((snap) => {
+        if (!alive) return;
+        bloomRef.current = BloomFilter.fromSnapshot(snap);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const value = username.trim();
+    if (!value) {
+      setUsernameStatus("idle");
+      return;
+    }
+    if (value.length < 3 || value.length > 30 || !USERNAME_RE.test(value)) {
+      setUsernameStatus("invalid");
+      return;
+    }
+
+    const bloom = bloomRef.current;
+    // Negative bloom ⇒ definitely free — no network.
+    if (bloom && !bloom.mightContain(value)) {
+      setUsernameStatus("available");
+      return;
+    }
+
+    setUsernameStatus("checking");
+    const gen = ++checkGen.current;
+    const timer = window.setTimeout(() => {
+      void api
+        .usernameAvailable(value)
+        .then((r) => {
+          if (gen !== checkGen.current) return;
+          if (r.available) setUsernameStatus("available");
+          else if (r.reason === "reserved") setUsernameStatus("reserved");
+          else if (r.reason === "invalid") setUsernameStatus("invalid");
+          else setUsernameStatus("taken");
+        })
+        .catch(() => {
+          if (gen === checkGen.current) setUsernameStatus("idle");
+        });
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [username]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (usernameStatus === "taken" || usernameStatus === "reserved" || usernameStatus === "invalid") {
+      setError(t("Pick a different username"));
+      return;
+    }
     setPending(true);
     setError(null);
     try {
@@ -32,6 +101,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
         password,
         fullName: fullName || undefined,
       });
+      bloomRef.current?.add(username);
       setSession(auth);
       router.replace("/setup");
     } catch (err) {
@@ -44,6 +114,22 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   const inputClass = editorial
     ? "!h-12 !rounded-none !border-0 !border-b !border-[var(--z-text)] !bg-transparent !px-0 !shadow-none focus:!ring-0 focus:!border-[var(--z-text)]"
     : "";
+
+  const usernameError =
+    usernameStatus === "taken"
+      ? t("Username is already taken")
+      : usernameStatus === "reserved"
+        ? t("That username is reserved")
+        : usernameStatus === "invalid"
+          ? t("3–30 letters, numbers, dots, or underscores")
+          : undefined;
+
+  const usernameHint =
+    usernameStatus === "checking"
+      ? t("Checking username…")
+      : usernameStatus === "available"
+        ? t("Username is available")
+        : undefined;
 
   return (
     <form
@@ -68,14 +154,17 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
           className={inputClass}
         />
       </Field>
-      <Field label={t("Username")}>
+      <Field label={t("Username")} hint={usernameHint} error={usernameError}>
         <Input
           autoComplete="username"
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
+          onChange={(e) => setUsername(e.target.value.replace(/\s/g, ""))}
           required
           minLength={3}
+          maxLength={30}
+          spellCheck={false}
           className={inputClass}
+          aria-invalid={usernameError ? true : undefined}
         />
       </Field>
       <Field label={t("Password")} hint={t("At least 8 characters")}>
@@ -105,7 +194,13 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
             ? "!mt-2 !h-12 !w-full !rounded-none !text-[13px] !font-semibold !tracking-[0.08em] !uppercase"
             : "w-full"
         }
-        disabled={pending}
+        disabled={
+          pending ||
+          usernameStatus === "taken" ||
+          usernameStatus === "reserved" ||
+          usernameStatus === "invalid" ||
+          usernameStatus === "checking"
+        }
       >
         {pending ? t("Creating…") : t("Sign up")}
       </Button>
