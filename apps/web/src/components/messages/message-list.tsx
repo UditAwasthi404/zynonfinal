@@ -540,28 +540,33 @@ function MessageBubble({
       : null);
   const encrypted = isEncryptedPayload(m.text);
   const rawText = encrypted
-    ? m.decryptedText ?? "Encrypted message"
+    ? m.decryptedText ?? null
     : m.text;
-  const displayText = type === "MUSIC" ? null : rawText;
+  const undecryptable = encrypted && !m.decryptedText;
+  const displayText =
+    type === "MUSIC"
+      ? null
+      : undecryptable
+        ? "Couldn't decrypt this message"
+        : rawText;
   const senderName =
     peer?.fullName?.trim() ||
     (peer && "username" in peer ? peer.username : null) ||
     "Member";
 
   const clusterClass = (() => {
-    if (!isTexty) return "rounded-[16px]";
+    if (!isTexty) return "rounded-[18px]";
     if (own) {
       return [
-        "rounded-[20px]",
-        !isFirstInGroup ? "rounded-tr-[6px]" : "",
-        !isLastInGroup ? "rounded-br-[6px]" : "rounded-br-[6px]",
-        isLastInGroup ? "rounded-br-[5px]" : "",
+        "rounded-[22px]",
+        !isFirstInGroup ? "rounded-tr-[8px]" : "",
+        !isLastInGroup ? "rounded-br-[8px]" : "rounded-br-[6px]",
       ].join(" ");
     }
     return [
-      "rounded-[20px]",
-      !isFirstInGroup ? "rounded-tl-[6px]" : "",
-      !isLastInGroup ? "rounded-bl-[6px]" : "rounded-bl-[5px]",
+      "rounded-[22px]",
+      !isFirstInGroup ? "rounded-tl-[8px]" : "",
+      !isLastInGroup ? "rounded-bl-[8px]" : "rounded-bl-[6px]",
     ].join(" ");
   })();
 
@@ -871,6 +876,9 @@ function MessageBubble({
               isMedia ? "px-3 py-2 text-sm" : "",
               type === "STORY_REPLY" || type === "STORY_SHARE"
                 ? "rounded-b-[14px] bg-[var(--z-surface)]"
+                : "",
+              undecryptable
+                ? "italic opacity-70"
                 : "",
             ].join(" ")}
           >
@@ -1233,7 +1241,7 @@ export function MessageList({
         <div
           ref={scrollerRef}
           className={[
-            "z-msg-stage h-full min-h-0 overflow-y-auto px-3 py-3 sm:px-5",
+            "z-msg-stage h-full min-h-0 overflow-y-auto px-3 py-4 sm:px-6",
             embedded ? "" : "",
           ].join(" ")}
           onScroll={() => {

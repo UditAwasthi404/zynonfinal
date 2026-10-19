@@ -794,7 +794,7 @@ export function ChatComposer({
     voicePhase === "uploading";
 
   return (
-    <div className="z-msg-composer shrink-0 px-3 pb-3 pt-2 sm:px-4">
+    <div className="z-msg-composer shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-4">
       {panel === "emoji" && !inVoiceUi ? (
         <div className="z-msg-attach-panel z-fade mb-2 overflow-hidden rounded-2xl border border-[var(--z-border)] bg-[var(--z-bg)] shadow-[var(--z-shadow-soft)]">
           <div className="flex items-center justify-between border-b border-[var(--z-border)] px-3 py-2">
@@ -1215,7 +1215,7 @@ export function ChatComposer({
             e.preventDefault();
             submitText();
           }}
-          className="z-msg-composer-shell flex items-end gap-1 rounded-[22px] border border-[var(--z-border)] bg-[var(--z-bg)] px-1.5 py-1.5 shadow-[var(--z-shadow-soft)]"
+          className="z-msg-composer-shell flex items-end gap-1 rounded-[26px] border border-[var(--z-border)] bg-[var(--z-bg)]/90 px-1.5 py-1.5"
         >
           <input
             ref={fileRef}

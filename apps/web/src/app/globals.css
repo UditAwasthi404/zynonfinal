@@ -1187,15 +1187,25 @@ body {
   filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.45));
 }
 
-/* Messages: chat bubbles, header, composer, day pills (restored after the
-   design refresh dropped them; colours use the current theme tokens). */
+/* Messages: chat stage, bubbles, header, composer */
 .z-msg-stage {
   background-color: var(--z-bg);
-  background-image: radial-gradient(
-    ellipse 90% 50% at 50% -10%,
-    color-mix(in srgb, var(--z-accent) 8%, transparent),
-    transparent 70%
-  );
+  background-image:
+    radial-gradient(
+      ellipse 80% 45% at 50% -8%,
+      color-mix(in srgb, var(--z-accent) 12%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      circle at 12% 88%,
+      color-mix(in srgb, var(--z-accent) 6%, transparent),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 92% 72%,
+      color-mix(in srgb, var(--z-accent) 5%, transparent),
+      transparent 38%
+    );
   scroll-behavior: smooth;
 }
 
@@ -1238,30 +1248,38 @@ body {
 }
 
 .z-msg-header {
-  background: color-mix(in srgb, var(--z-surface) 92%, transparent);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--z-border);
+  background: color-mix(in srgb, var(--z-surface) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border-bottom: 1px solid color-mix(in srgb, var(--z-border) 70%, transparent);
 }
 
 .z-msg-header[data-elevated="true"] {
-  box-shadow: var(--z-shadow-soft);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--z-text) 6%, transparent);
 }
 
 .z-msg-bubble-own {
-  background: var(--z-accent);
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--z-accent) 92%, white 8%),
+    var(--z-accent)
+  );
   color: var(--z-ink-fg);
-  box-shadow: none;
+  box-shadow:
+    0 1px 0 color-mix(in srgb, white 18%, transparent) inset,
+    0 6px 18px color-mix(in srgb, var(--z-accent) 28%, transparent);
 }
 
 .z-msg-bubble-other {
-  background: var(--z-surface);
-  border: 1px solid var(--z-border);
-  box-shadow: none;
+  background: color-mix(in srgb, var(--z-surface) 92%, var(--z-bg));
+  border: 1px solid color-mix(in srgb, var(--z-border) 80%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--z-text) 4%, transparent);
 }
 
 .z-msg-bubble-own-media,
 .z-msg-bubble-other-media {
   background: transparent;
+  box-shadow: none;
 }
 
 .z-msg-bubble-failed {
@@ -1283,19 +1301,22 @@ body {
 
 .z-msg-row-in-own,
 .z-msg-row-in-other {
-  animation: z-fade-up 220ms var(--z-ease-standard) both;
+  animation: z-msg-pop 280ms var(--z-ease-standard) both;
   animation-delay: var(--z-msg-delay, 0ms);
 }
 
 .z-msg-day-pill,
 .z-msg-day-sticky {
   border-radius: 9999px;
-  padding: 4px 12px;
+  padding: 5px 14px;
   font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--z-muted);
-  background: var(--z-surface);
-  border: 1px solid var(--z-border);
+  background: color-mix(in srgb, var(--z-surface) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--z-border) 75%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--z-text) 4%, transparent);
 }
 
 .z-msg-day-sticky,
@@ -1344,18 +1365,25 @@ body {
 }
 
 .z-msg-composer {
-  background: color-mix(in srgb, var(--z-surface) 94%, transparent);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid var(--z-border);
+  background: color-mix(in srgb, var(--z-surface) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  border-top: 1px solid color-mix(in srgb, var(--z-border) 65%, transparent);
 }
 
 .z-msg-composer-shell {
-  transition: border-color 150ms var(--z-ease-standard), box-shadow 150ms var(--z-ease-standard);
+  transition:
+    border-color 160ms var(--z-ease-standard),
+    box-shadow 160ms var(--z-ease-standard),
+    transform 160ms var(--z-ease-standard);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--z-text) 5%, transparent);
 }
 
 .z-msg-composer-shell:focus-within {
-  border-color: var(--z-accent);
-  box-shadow: 0 0 0 3px var(--z-ring);
+  border-color: color-mix(in srgb, var(--z-accent) 55%, var(--z-border));
+  box-shadow:
+    0 0 0 3px var(--z-ring),
+    0 10px 32px color-mix(in srgb, var(--z-accent) 14%, transparent);
 }
 
 .z-msg-attach-panel {
@@ -1390,11 +1418,24 @@ body {
 
 
 .z-msg-hero {
-  animation: z-fade-up 260ms var(--z-ease-standard) both;
+  animation: z-fade-up 320ms var(--z-ease-standard) both;
 }
 
 .z-msg-hero-avatar {
-  box-shadow: 0 0 0 2px var(--z-surface);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--z-surface) 90%, transparent),
+    0 12px 32px color-mix(in srgb, var(--z-accent) 18%, transparent);
+}
+
+@keyframes z-msg-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes z-msg-bounce {
@@ -1436,7 +1477,8 @@ body {
   .z-msg-details,
   .z-msg-details-scrim,
   .z-msg-hero,
-  .z-msg-typing-label {
+  .z-msg-typing-label,
+  .z-msg-attach-panel {
     animation: none !important;
   }
 }
@@ -1522,27 +1564,39 @@ body {
 /* DM hover tools (desktop): react / reply / more beside each bubble */
 .z-msg-tools {
   opacity: 0;
-  transition: opacity 120ms var(--z-ease-standard);
+  transform: translateY(4px);
+  transition:
+    opacity 140ms var(--z-ease-standard),
+    transform 140ms var(--z-ease-standard);
 }
 .group\/row:hover .z-msg-tools,
 .z-msg-tools:focus-within,
 .z-msg-tools.is-open {
   opacity: 1;
+  transform: translateY(0);
 }
 .z-msg-tool {
   display: inline-flex;
-  height: 28px;
-  width: 28px;
+  height: 30px;
+  width: 30px;
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
   color: var(--z-muted);
-  transition: background-color 120ms, color 120ms;
+  background: color-mix(in srgb, var(--z-surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--z-border) 70%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--z-text) 5%, transparent);
+  backdrop-filter: blur(8px);
+  transition:
+    background-color 120ms,
+    color 120ms,
+    transform 120ms;
 }
 .z-msg-tool:hover,
 .z-msg-tool[aria-expanded="true"] {
-  background: var(--z-surface-soft);
+  background: var(--z-surface);
   color: var(--z-text);
+  transform: scale(1.06);
 }
 .z-msg-tool:focus-visible {
   outline: 2px solid var(--z-text);
@@ -1551,6 +1605,8 @@ body {
 .z-msg-react-pop {
   animation: z-pill-drop 160ms var(--z-ease-standard) both;
   z-index: 5;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--z-text) 10%, transparent);
 }
 .z-msg-flash > div > .z-msg-bubble {
   animation: z-msg-flash 1.4s var(--z-ease-standard);

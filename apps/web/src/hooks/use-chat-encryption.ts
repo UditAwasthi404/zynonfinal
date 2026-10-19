@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import {
-  decryptText,
+  decryptTextWithFallback,
   encryptText,
   ensureIdentityKeyPair,
   getOrCreateRoomKey,
@@ -30,6 +30,8 @@ export function useChatEncryption(thread: ConversationThread | null) {
   const [ready, setReady] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const keyRef = useRef<CryptoKey | null>(null);
+  const conversationIdRef = useRef<string | null>(null);
+  conversationIdRef.current = thread?.id ?? null;
 
   useEffect(() => {
     let cancelled = false;
@@ -50,51 +52,51 @@ export function useChatEncryption(thread: ConversationThread | null) {
         let key: CryptoKey | null = null;
 
         if (!isGroup) {
+          // DMs: only encrypt when the peer has published a key. Never use a
+          // device-local room key — the other side cannot unwrap it.
           const peerJwk = parseJwk(thread.otherUser?.encryptionPublicKey);
-          key = await resolveConversationKey({
-            conversationId: thread.id,
-            isGroup: false,
-            peerPublicJwk: peerJwk,
-          });
-        } else {
-          // Prefer unwrapping my server-stored wrap from any member with a pubkey
-          if (thread.e2eKeyWrap) {
-            let unwrapped: CryptoKey | null = null;
-            for (const m of thread.members ?? []) {
-              const peerJwk = parseJwk(m.encryptionPublicKey);
-              if (!peerJwk) continue;
-              try {
-                unwrapped = await unwrapRoomKeyFromPeer(
-                  thread.e2eKeyWrap,
-                  peerJwk,
-                );
-                break;
-              } catch {
-                /* try next member (publisher) */
-              }
+          if (peerJwk) {
+            key = await resolveConversationKey({
+              conversationId: thread.id,
+              isGroup: false,
+              peerPublicJwk: peerJwk,
+            });
+          }
+        } else if (thread.e2eKeyWrap) {
+          let unwrapped: CryptoKey | null = null;
+          for (const m of thread.members ?? []) {
+            const peerJwk = parseJwk(m.encryptionPublicKey);
+            if (!peerJwk) continue;
+            try {
+              unwrapped = await unwrapRoomKeyFromPeer(
+                thread.e2eKeyWrap,
+                peerJwk,
+              );
+              break;
+            } catch {
+              /* try next member (publisher) */
             }
-            if (unwrapped) {
-              key = unwrapped;
-              await setRoomKey(thread.id, key);
-            } else {
-              key = await getOrCreateRoomKey(thread.id);
-            }
+          }
+          if (unwrapped) {
+            key = unwrapped;
+            await setRoomKey(thread.id, key);
           } else {
             key = await getOrCreateRoomKey(thread.id);
-            // Bootstrap wraps for members that already published keys
-            const wraps: Record<string, string> = {};
-            for (const m of thread.members ?? []) {
-              const jwk = parseJwk(m.encryptionPublicKey);
-              if (!jwk) continue;
-              try {
-                wraps[m.id] = await wrapRoomKeyForPeer(key, jwk);
-              } catch {
-                /* skip */
-              }
+          }
+        } else {
+          key = await getOrCreateRoomKey(thread.id);
+          const wraps: Record<string, string> = {};
+          for (const m of thread.members ?? []) {
+            const jwk = parseJwk(m.encryptionPublicKey);
+            if (!jwk) continue;
+            try {
+              wraps[m.id] = await wrapRoomKeyForPeer(key, jwk);
+            } catch {
+              /* skip */
             }
-            if (Object.keys(wraps).length > 0) {
-              await api.saveE2eKeyWraps(thread.id, wraps).catch(() => undefined);
-            }
+          }
+          if (Object.keys(wraps).length > 0) {
+            await api.saveE2eKeyWraps(thread.id, wraps).catch(() => undefined);
           }
         }
 
@@ -113,7 +115,12 @@ export function useChatEncryption(thread: ConversationThread | null) {
     return () => {
       cancelled = true;
     };
-  }, [thread?.id, thread?.kind, thread?.e2eKeyWrap, thread?.otherUser?.encryptionPublicKey]);
+  }, [
+    thread?.id,
+    thread?.kind,
+    thread?.e2eKeyWrap,
+    thread?.otherUser?.encryptionPublicKey,
+  ]);
 
   const encryptOutgoing = useCallback(async (plain: string) => {
     const key = keyRef.current;
@@ -121,23 +128,35 @@ export function useChatEncryption(thread: ConversationThread | null) {
     try {
       return await encryptText(plain, key);
     } catch {
+      // Prefer readable plaintext over ciphertext nobody can open
       return plain;
     }
   }, []);
 
-  const decryptMessage = useCallback(async (m: LocalMessage): Promise<LocalMessage> => {
-    if (!m.text || !isEncryptedPayload(m.text) || !keyRef.current) return m;
-    try {
-      const decryptedText = await decryptText(m.text, keyRef.current);
-      return { ...m, decryptedText };
-    } catch {
-      return { ...m, decryptedText: undefined };
-    }
-  }, []);
+  const decryptMessage = useCallback(
+    async (m: LocalMessage): Promise<LocalMessage> => {
+      if (!m.text || !isEncryptedPayload(m.text)) return m;
+      // Already have plaintext from optimistic send / prior decrypt
+      if (m.decryptedText) return m;
+      const convId = conversationIdRef.current;
+      if (!convId) return m;
+      try {
+        const decryptedText = await decryptTextWithFallback(
+          m.text,
+          keyRef.current,
+          convId,
+        );
+        return { ...m, decryptedText };
+      } catch {
+        // Keep any prior plaintext; never clobber with undefined
+        return m;
+      }
+    },
+    [],
+  );
 
   const decryptMany = useCallback(
     async (list: LocalMessage[]) => {
-      if (!keyRef.current) return list;
       return Promise.all(list.map((m) => decryptMessage(m)));
     },
     [decryptMessage],

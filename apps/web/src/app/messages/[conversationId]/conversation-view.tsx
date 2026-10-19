@@ -129,16 +129,23 @@ function mergeMessage(prev: LocalMessage[], msg: LocalMessage): LocalMessage[] {
     failed: msg.failed ?? false,
   };
 
+  function mergeInto(existing: LocalMessage): LocalMessage {
+    return {
+      ...existing,
+      ...normalized,
+      clientId: existing.clientId ?? normalized.clientId,
+      pending: Boolean(normalized.pending),
+      failed: Boolean(normalized.failed),
+      // Never drop plaintext we already resolved
+      decryptedText: normalized.decryptedText ?? existing.decryptedText,
+    };
+  }
+
   if (normalized.clientId) {
     const byClient = prev.findIndex((m) => m.clientId === normalized.clientId);
     if (byClient >= 0) {
       const next = prev.slice();
-      next[byClient] = {
-        ...next[byClient],
-        ...normalized,
-        pending: Boolean(normalized.pending),
-        failed: Boolean(normalized.failed),
-      };
+      next[byClient] = mergeInto(next[byClient]!);
       return next;
     }
   }
@@ -148,13 +155,7 @@ function mergeMessage(prev: LocalMessage[], msg: LocalMessage): LocalMessage[] {
   );
   if (byId >= 0) {
     const next = prev.slice();
-    next[byId] = {
-      ...next[byId],
-      ...normalized,
-      clientId: next[byId].clientId ?? normalized.clientId,
-      pending: Boolean(normalized.pending),
-      failed: Boolean(normalized.failed),
-    };
+    next[byId] = mergeInto(next[byId]!);
     return next;
   }
 
@@ -284,8 +285,13 @@ export function ConversationView({
   messagesRef.current = messages;
   nextCursorRef.current = nextCursor;
 
-  const { enabled: encryptionOn, encryptOutgoing, decryptMessage, decryptMany } =
-    useChatEncryption(thread);
+  const {
+    ready: encryptionReady,
+    enabled: encryptionOn,
+    encryptOutgoing,
+    decryptMessage,
+    decryptMany,
+  } = useChatEncryption(thread);
 
   const upsertMessage = useCallback(
     (msg: LocalMessage) => {
@@ -439,10 +445,11 @@ export function ConversationView({
     [conversationId, decryptMany],
   );
 
+  // Re-decrypt when keys become ready (load often finishes before ECDH setup).
   useEffect(() => {
-    if (!encryptionOn) return;
+    if (!encryptionReady) return;
     void decryptMany(messagesRef.current).then(setMessages);
-  }, [encryptionOn, decryptMany, conversationId]);
+  }, [encryptionReady, encryptionOn, decryptMany, conversationId]);
 
   const loadOlder = useCallback(async () => {
     if (!nextCursor || loadingMoreRef.current) return;
@@ -455,8 +462,8 @@ export function ConversationView({
       });
       if (conversationId !== conversationIdRef.current) return;
       setNextCursor(data.nextCursor);
+      const older = await decryptMany(normalizeMessages(data.messages));
       setMessages((prev) => {
-        const older = normalizeMessages(data.messages);
         const ids = new Set(prev.map((m) => m.id));
         const merged = [...older.filter((m) => !ids.has(m.id)), ...prev];
         persistThreadSnapshot(
@@ -473,7 +480,7 @@ export function ConversationView({
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [conversationId, nextCursor]);
+  }, [conversationId, nextCursor, decryptMany]);
 
   useEffect(() => {
     if (!user) return;
@@ -1117,12 +1124,12 @@ export function ConversationView({
           </div>
         ) : null}
         <header
-          className="z-msg-header flex h-14 shrink-0 items-center gap-3 px-3 sm:px-4"
+          className="z-msg-header flex h-[60px] shrink-0 items-center gap-2.5 px-3 sm:px-4"
           data-elevated="true"
         >
           <Link
             href="/messages"
-            className="z-icon-btn !h-9 !w-9 md:hidden"
+            className="z-icon-btn !h-10 !w-10 md:hidden"
             aria-label="Back to inbox"
           >
             <svg
@@ -1144,26 +1151,30 @@ export function ConversationView({
           <button
             type="button"
             onClick={() => setDetailsOpen(true)}
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-full py-1 text-left transition-colors hover:bg-[var(--z-hover)] sm:px-1"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-1 text-left transition-colors hover:bg-[var(--z-hover)] sm:px-1.5"
           >
             <Avatar
               src={headerAvatar}
               name={otherName || "Chat"}
               size="sm"
-              className="!h-9 !w-9 ring-2 ring-[var(--z-accent-soft)]"
+              className="!h-10 !w-10 ring-2 ring-[var(--z-accent-soft)]"
             />
             <div className="min-w-0">
-              <p className="flex items-center gap-1 truncate text-sm font-semibold leading-4">
+              <p className="flex items-center gap-1.5 truncate text-[15px] font-semibold leading-5 tracking-tight">
                 {otherName || "Chat"}
-                {!isGroup ? <StreakBadge streak={thread.streak} className="ml-1" /> : null}
+                {!isGroup ? <StreakBadge streak={thread.streak} className="ml-0.5" /> : null}
                 {encryptionOn ? (
-                  <span title="End-to-end encrypted" aria-label="Encrypted">
+                  <span
+                    title="End-to-end encrypted"
+                    aria-label="Encrypted"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--z-accent-soft)] text-[var(--z-accent)]"
+                  >
                     <svg
                       viewBox="0 0 24 24"
-                      className="inline h-3.5 w-3.5 text-[var(--z-muted)]"
+                      className="h-3 w-3"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="1.8"
+                      strokeWidth="2"
                     >
                       <rect x="5" y="11" width="14" height="10" rx="2" />
                       <path
@@ -1322,32 +1333,38 @@ export function ConversationView({
           onReactEmoji={toggleReaction}
           onReply={startReply}
           header={
-            <div className="z-msg-hero flex flex-col items-center px-2 pb-6 pt-6">
+            <div className="z-msg-hero flex flex-col items-center px-2 pb-8 pt-8">
               <Avatar
                 src={headerAvatar}
                 name={otherName || "Chat"}
                 size="md"
-                className="z-msg-hero-avatar !h-[72px] !w-[72px] !text-2xl"
+                className="z-msg-hero-avatar !h-[84px] !w-[84px] !text-2xl"
               />
-              <p className="mt-3 text-lg font-semibold tracking-tight">
+              <p className="mt-4 text-xl font-semibold tracking-tight">
                 {otherName}
               </p>
               {isGroup ? (
-                <p className="mt-0.5 text-sm text-[var(--z-muted)]">
+                <p className="mt-1 text-sm text-[var(--z-muted)]">
                   {memberCount} members · Group chat
                 </p>
               ) : thread.otherUser ? (
                 <>
-                  <p className="mt-0.5 text-sm text-[var(--z-muted)]">
+                  <p className="mt-1 text-sm text-[var(--z-muted)]">
                     @{thread.otherUser.username}
                   </p>
                   <Link
                     href={`/${thread.otherUser.username}`}
-                    className="mt-3 inline-flex h-8 items-center rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-3.5 text-xs font-medium text-[var(--z-text)] transition-all hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
+                    className="mt-4 inline-flex h-9 items-center rounded-full border border-[var(--z-border)] bg-[var(--z-surface)]/80 px-4 text-xs font-semibold text-[var(--z-text)] shadow-[var(--z-shadow-soft)] transition-all hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
                   >
                     View profile
                   </Link>
                 </>
+              ) : null}
+              {encryptionOn ? (
+                <p className="mt-4 flex items-center gap-1.5 text-[11px] font-medium text-[var(--z-muted)]">
+                  <LockIcon size={11} aria-hidden />
+                  End-to-end encrypted
+                </p>
               ) : null}
             </div>
           }

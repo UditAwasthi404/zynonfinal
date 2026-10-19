@@ -197,23 +197,78 @@ export async function setRoomKey(conversationId: string, key: CryptoKey) {
   await idbSet(await roomKeyStorageId(conversationId), jwk);
 }
 
-/** DM: ECDH with peer. Group: local room key (shared out-of-band via wraps API). */
+/**
+ * DM: ECDH with peer only — never invent a local-only key (that made the
+ * other device show "Encrypted message" forever).
+ * Group: AES room key (distributed via e2eKeyWraps).
+ */
 export async function resolveConversationKey(opts: {
   conversationId: string;
   isGroup: boolean;
   peerPublicJwk?: PublicKeyJwk | null;
 }): Promise<CryptoKey | null> {
-  const { privateKey } = await ensureIdentityKeyPair();
-  if (!opts.isGroup && opts.peerPublicJwk) {
+  if (!opts.isGroup) {
+    if (!opts.peerPublicJwk) return null;
     try {
+      const { privateKey } = await ensureIdentityKeyPair();
       const peer = await importPeerPublic(opts.peerPublicJwk);
       return deriveAesKey(privateKey, peer);
     } catch {
       return null;
     }
   }
-  // Group (or DM without peer key): use stored/created room key
   return getOrCreateRoomKey(opts.conversationId);
+}
+
+/** Read a previously stored room key without creating a new one. */
+export async function getStoredRoomKey(
+  conversationId: string,
+): Promise<CryptoKey | null> {
+  const id = await roomKeyStorageId(conversationId);
+  const existing = await idbGet<JsonWebKey>(id);
+  if (!existing) return null;
+  try {
+    return await crypto.subtle.importKey(
+      "jwk",
+      existing,
+      { name: "AES-GCM" },
+      false,
+      ["encrypt", "decrypt"],
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Decrypt with the active conversation key; if that fails, try a legacy
+ * local room key (older builds encrypted DMs with a device-only key).
+ */
+export async function decryptTextWithFallback(
+  envelope: string,
+  aesKey: CryptoKey | null,
+  conversationId: string,
+): Promise<string> {
+  if (!isEncryptedPayload(envelope)) return envelope;
+  const errors: unknown[] = [];
+  if (aesKey) {
+    try {
+      return await decryptText(envelope, aesKey);
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+  const room = await getStoredRoomKey(conversationId);
+  if (room && room !== aesKey) {
+    try {
+      return await decryptText(envelope, room);
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+  throw errors[0] instanceof Error
+    ? errors[0]
+    : new Error("Unable to decrypt");
 }
 
 export async function wrapRoomKeyForPeer(
