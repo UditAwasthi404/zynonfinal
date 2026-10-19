@@ -12,6 +12,7 @@ import { EmptyIcon } from "@/components/ui/empty-icon";
 import { NoteComposer } from "@/components/notes/note-composer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
+import { MusicIcon } from "@/components/ui/icons";
 
 /** "18h left" / "40m left" until a note expires. */
 function timeLeft(expiresAt: string): string {
@@ -118,6 +119,12 @@ export default function NotesPage() {
                     </span>
                   </p>
                   <p className="mt-0.5 text-sm leading-snug">{n.text}</p>
+                  {n.audioTitle ? (
+                    <p className="mt-1 flex items-center gap-1.5 text-[12px] font-medium text-[var(--z-accent)]">
+                      <MusicIcon size={12} />
+                      {n.audioTitle}
+                    </p>
+                  ) : null}
                 </div>
                 {n.user.id === user.id ? (
                   <button

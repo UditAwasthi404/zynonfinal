@@ -9,6 +9,22 @@ import { PrismaService } from '../prisma/prisma.service';
 
 const NOTE_TTL_MS = 24 * 60 * 60 * 1000;
 
+/** Split legacy notes that baked "♪ title" into the text body. */
+function parseLegacyMusic(text: string): {
+  text: string;
+  audioTitle: string | null;
+} {
+  const lines = text.split('\n');
+  const musicLine = lines.find((l) => l.trimStart().startsWith('♪'));
+  if (!musicLine) return { text, audioTitle: null };
+  const audioTitle = musicLine.replace(/^♪\s*/, '').trim() || null;
+  const cleaned = lines
+    .filter((l) => l !== musicLine)
+    .join('\n')
+    .trim();
+  return { text: cleaned || text, audioTitle };
+}
+
 @Injectable()
 export class NotesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -22,15 +38,15 @@ export class NotesService {
     if (!trimmed || trimmed.length > 60) {
       throw new BadRequestException('Note must be 1–60 characters');
     }
-    const audioTitle = music?.audioTitle?.trim();
-    const stored = audioTitle
-      ? `${trimmed.slice(0, 40)}\n♪ ${audioTitle}`.slice(0, 120)
-      : trimmed;
+    const audioTitle = music?.audioTitle?.trim() || null;
+    const audioUrl = music?.audioUrl?.trim() || null;
     await this.prisma.note.deleteMany({ where: { userId } });
     return this.prisma.note.create({
       data: {
         userId,
-        text: stored,
+        text: trimmed,
+        audioTitle,
+        audioUrl,
         expiresAt: new Date(Date.now() + NOTE_TTL_MS),
       },
       include: {
@@ -80,7 +96,19 @@ export class NotesService {
         },
       },
     });
-    return notes;
+
+    return notes.map((n) => {
+      const legacy = !n.audioTitle ? parseLegacyMusic(n.text) : null;
+      return {
+        id: n.id,
+        text: legacy?.text ?? n.text,
+        audioTitle: n.audioTitle ?? legacy?.audioTitle ?? null,
+        audioUrl: n.audioUrl ?? null,
+        expiresAt: n.expiresAt,
+        createdAt: n.createdAt,
+        user: n.user,
+      };
+    });
   }
 
   async delete(userId: string, noteId: string) {

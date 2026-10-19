@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import {
+  MusicSearchPicker,
+  trackLabel,
+  type MusicTrack,
+} from "@/components/create/music-search-picker";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
@@ -19,6 +24,7 @@ export function NoteComposer({
   onCreated: () => void;
 }) {
   const [text, setText] = useState("");
+  const [musicTrack, setMusicTrack] = useState<MusicTrack | null>(null);
   const [busy, setBusy] = useState(false);
   const value = text.trim();
 
@@ -27,9 +33,13 @@ export function NoteComposer({
     if (!value || busy) return;
     setBusy(true);
     try {
-      await api.createNote(value.slice(0, MAX));
+      await api.createNote(value.slice(0, MAX), {
+        audioTitle: musicTrack ? trackLabel(musicTrack) : undefined,
+        audioUrl: musicTrack?.audioUrl ?? musicTrack?.previewUrl ?? undefined,
+      });
       toast.success("Note shared");
       setText("");
+      setMusicTrack(null);
       onCreated();
       onClose();
     } catch (err) {
@@ -71,6 +81,13 @@ export function NoteComposer({
           >
             {text.length}/{MAX}
           </span>
+        </div>
+        <div className="mx-auto mt-3 max-w-xs">
+          <MusicSearchPicker
+            value={musicTrack}
+            onChange={setMusicTrack}
+            compact
+          />
         </div>
         <Button type="submit" className="mt-4 w-full" disabled={!value || busy}>
           {busy ? "Sharing…" : "Share"}

@@ -25,6 +25,13 @@ export const HI: Record<string, string> = {
   "Skip to content": "सामग्री पर जाएँ",
   Language: "भाषा",
   "Switch appearance": "रूप-रंग बदलें",
+  Blend: "ब्लेंड",
+  Poll: "पोल",
+  Real: "Real",
+  Social: "सोशल",
+  "Your stuff": "आपकी चीज़ें",
+  "Close friends": "करीबी दोस्त",
+  Roadmap: "रोडमैप",
 
   // Home feed
   "New posts": "नई पोस्ट",

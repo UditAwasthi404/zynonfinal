@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Note" ADD COLUMN IF NOT EXISTS "audioTitle" TEXT;
+ALTER TABLE "Note" ADD COLUMN IF NOT EXISTS "audioUrl" TEXT;

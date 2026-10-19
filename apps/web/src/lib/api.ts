@@ -532,6 +532,8 @@ export const api = {
       {
         id: string;
         text: string;
+        audioTitle?: string | null;
+        audioUrl?: string | null;
         expiresAt: string;
         user: { id: string; username: string; avatarUrl: string | null };
       }[]

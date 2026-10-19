@@ -27,7 +27,22 @@ type NavKey =
   | "notifications"
   | "create"
   | "profile"
-  | "more";
+  | "more"
+  | "saved"
+  | "notes"
+  | "map"
+  | "channels"
+  | "campus"
+  | "blend"
+  | "drafts"
+  | "insights"
+  | "archive"
+  | "favorites"
+  | "poll"
+  | "real"
+  | "help"
+  | "activity"
+  | "closeFriends";
 
 function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
   const common = {
@@ -36,6 +51,8 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
     fill: "none" as const,
     stroke: "currentColor",
     strokeWidth: active ? 2.1 : 1.7,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
   };
 
   switch (name) {
@@ -43,8 +60,6 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
       return (
         <svg {...common}>
           <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
             d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-5.5H10V21H5a1 1 0 0 1-1-1v-9.5z"
             fill={active ? "currentColor" : "none"}
           />
@@ -54,7 +69,7 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
       return (
         <svg {...common}>
           <circle cx="11" cy="11" r="6.5" />
-          <path strokeLinecap="round" d="m16 16 4 4" />
+          <path d="m16 16 4 4" />
         </svg>
       );
     case "explore":
@@ -62,8 +77,6 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
         <svg {...common}>
           <circle cx="12" cy="12" r="9" />
           <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
             d="m9 15 5-1.5L15.5 8 10.5 9.5 9 15z"
             fill={active ? "currentColor" : "none"}
           />
@@ -73,15 +86,13 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
       return (
         <svg {...common}>
           <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
-          <path strokeLinecap="round" d="M9.5 3.5v17M14.5 3.5v17M3.5 9h17M3.5 15h17" />
+          <path d="M9.5 3.5v17M14.5 3.5v17M3.5 9h17M3.5 15h17" />
         </svg>
       );
     case "messages":
       return (
         <svg {...common}>
           <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
             d="M4 7.5A3.5 3.5 0 0 1 7.5 4h9A3.5 3.5 0 0 1 20 7.5v6a3.5 3.5 0 0 1-3.5 3.5H11l-4.5 3v-3H7.5A3.5 3.5 0 0 1 4 13.5v-6z"
             fill={active ? "currentColor" : "none"}
           />
@@ -91,8 +102,6 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
       return (
         <svg {...common}>
           <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
             d="M12 21s-6.8-4.4-9.5-8C.8 10.4 1.4 6.8 4.3 5.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 7.7-1.3c2.9 1.5 3.5 5.1 1.8 7.7C18.8 16.6 12 21 12 21z"
             fill={active ? "currentColor" : "none"}
           />
@@ -101,14 +110,14 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
     case "create":
       return (
         <svg {...common} strokeWidth={2.2}>
-          <path strokeLinecap="round" d="M12 7v10M7 12h10" />
+          <path d="M12 7v10M7 12h10" />
         </svg>
       );
     case "profile":
       return (
         <svg {...common}>
           <circle cx="12" cy="9" r="3.2" fill={active ? "currentColor" : "none"} />
-          <path strokeLinecap="round" d="M6.2 18.5c1.4-2.4 3.4-3.5 5.8-3.5s4.4 1.1 5.8 3.5" />
+          <path d="M6.2 18.5c1.4-2.4 3.4-3.5 5.8-3.5s4.4 1.1 5.8 3.5" />
         </svg>
       );
     case "more":
@@ -117,6 +126,110 @@ function NavIcon({ name, active }: { name: NavKey; active?: boolean }) {
           <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
           <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
           <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "saved":
+      return (
+        <svg {...common}>
+          <path
+            d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"
+            fill={active ? "currentColor" : "none"}
+          />
+        </svg>
+      );
+    case "notes":
+      return (
+        <svg {...common}>
+          <path d="M7 4h7l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
+          <path d="M14 4v4h4M9 12h6M9 16h4" />
+        </svg>
+      );
+    case "map":
+      return (
+        <svg {...common}>
+          <path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11z" />
+          <circle cx="12" cy="10" r="2.2" />
+        </svg>
+      );
+    case "channels":
+      return (
+        <svg {...common}>
+          <path d="M3 11v2a2 2 0 0 0 2 2h1l6 4V5L6 9H5a2 2 0 0 0-2 2z" />
+          <path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10" />
+        </svg>
+      );
+    case "campus":
+      return (
+        <svg {...common}>
+          <path d="M2 9l10-5 10 5-10 5L2 9z" />
+          <path d="M6 11.5v4.5c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5M22 9v6" />
+        </svg>
+      );
+    case "blend":
+      return (
+        <svg {...common}>
+          <circle cx="9" cy="12" r="5" />
+          <circle cx="15" cy="12" r="5" />
+        </svg>
+      );
+    case "drafts":
+      return (
+        <svg {...common}>
+          <path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" />
+        </svg>
+      );
+    case "insights":
+      return (
+        <svg {...common}>
+          <path d="M4 19V9M12 19V5M20 19v-7M3 19h18" />
+        </svg>
+      );
+    case "archive":
+      return (
+        <svg {...common}>
+          <path d="M4 7h16v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7zM3 4h18v3H3zM10 12h4" />
+        </svg>
+      );
+    case "favorites":
+      return (
+        <svg {...common}>
+          <path
+            d="m12 3 2.6 5.7 6.2.7-4.6 4.2 1.3 6.1L12 16.9 6.5 19.7l1.3-6.1L3.2 9.4l6.2-.7L12 3z"
+            fill={active ? "currentColor" : "none"}
+          />
+        </svg>
+      );
+    case "poll":
+      return (
+        <svg {...common}>
+          <path d="M4 19V9M12 19V5M20 19v-7M3 19h18" />
+        </svg>
+      );
+    case "real":
+      return (
+        <svg {...common}>
+          <path d="M13 2 4 14h7l-1 8 10-14h-7z" fill={active ? "currentColor" : "none"} />
+        </svg>
+      );
+    case "help":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.5 9.5a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.2 1-1.2 2M12 17h.01" />
+        </svg>
+      );
+    case "activity":
+      return (
+        <svg {...common}>
+          <path d="M4 14h3l2-6 3 10 2-6h4" />
+        </svg>
+      );
+    case "closeFriends":
+      return (
+        <svg {...common}>
+          <circle cx="9" cy="8" r="3" />
+          <circle cx="17" cy="9" r="2.5" />
+          <path d="M3 19c0-3 2.5-5 6-5s6 2 6 5M15 14.5c2.2.3 4 1.8 4 4.5" />
         </svg>
       );
   }
@@ -281,6 +394,55 @@ export function AppShell({
       label: t("Notifications"),
       badge: notifUnread,
     },
+    { key: "saved", href: "/settings/saved", label: t("Saved") },
+    { key: "notes", href: "/notes", label: t("Notes") },
+    { key: "map", href: "/map", label: t("Friend map") },
+    { key: "channels", href: "/channels", label: t("Channels") },
+    { key: "campus", href: "/communities", label: t("Campus") },
+    { key: "blend", href: "/blend", label: t("Blend") },
+  ];
+
+  type MoreLink = { href: string; label: string; key: NavKey };
+  const moreSections: { title: string; links: MoreLink[] }[] = [
+    {
+      title: t("Create"),
+      links: [
+        { href: "/real", label: t("Real"), key: "real" },
+        { href: "/poll", label: t("Poll"), key: "poll" },
+        { href: "/drafts", label: t("Drafts"), key: "drafts" },
+      ],
+    },
+    {
+      title: t("Social"),
+      links: [
+        { href: "/blend", label: t("Blend"), key: "blend" },
+        { href: "/map", label: t("Friend map"), key: "map" },
+        { href: "/channels", label: t("Channels"), key: "channels" },
+        { href: "/communities", label: t("Campus"), key: "campus" },
+        { href: "/notes", label: t("Notes"), key: "notes" },
+        { href: "/settings/close-friends", label: t("Close friends"), key: "closeFriends" },
+        { href: "/settings/favorites", label: t("Favorites"), key: "favorites" },
+      ],
+    },
+    {
+      title: t("Your stuff"),
+      links: [
+        { href: "/settings/saved", label: t("Saved"), key: "saved" },
+        { href: "/settings/archive", label: t("Archive"), key: "archive" },
+        { href: "/settings/insights", label: t("Insights"), key: "insights" },
+        { href: "/settings/your-activity", label: t("Your activity"), key: "activity" },
+        { href: "/settings/time-management", label: t("Time management"), key: "activity" },
+      ],
+    },
+    {
+      title: t("Account"),
+      links: [
+        { href: "/settings", label: t("Settings"), key: "more" },
+        { href: "/settings/help", label: t("Help"), key: "help" },
+        { href: "/settings/about", label: t("About"), key: "explore" },
+        { href: "/roadmap", label: t("Roadmap"), key: "insights" },
+      ],
+    },
   ];
 
   const mobileItems: NavItem[] = [
@@ -311,15 +473,15 @@ export function AppShell({
         {t("Skip to content")}
       </a>
       <aside className="z-rail" aria-label="Main">
-        <div className="flex flex-col gap-6">
-          <Link href="/" className="flex items-center gap-2.5 px-2 one-press">
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
+          <Link href="/" className="flex shrink-0 items-center gap-2.5 px-2 one-press">
             <span className="z-mark" aria-hidden>
               Z
             </span>
             <span className="z-logo text-[22px]">Zynon</span>
           </Link>
 
-          <nav className="flex flex-col gap-1">
+          <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {items.map((item) => {
               const active = isActive(item);
               return (
@@ -376,7 +538,7 @@ export function AppShell({
           </nav>
         </div>
 
-        <div className="relative flex flex-col gap-1 pt-4" ref={moreRef}>
+        <div className="relative flex shrink-0 flex-col gap-1 border-t border-[var(--z-border)] pt-3" ref={moreRef}>
           <Link
             href="/settings"
             className="z-rail-item justify-between"
@@ -403,69 +565,69 @@ export function AppShell({
           {moreOpen ? (
             <div
               role="menu"
-              className="absolute bottom-14 left-0 z-50 w-56 overflow-hidden rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] py-1.5 shadow-[var(--z-shadow)] z-scale-in"
+              className="absolute bottom-14 left-0 z-50 flex max-h-[min(70vh,560px)] w-64 flex-col overflow-hidden rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-scale-in"
             >
-              {[
-                { href: "/settings", label: t("Settings") },
-                { href: "/settings/saved", label: t("Saved") },
-                { href: "/channels", label: t("Channels") },
-                { href: "/communities", label: t("Campus") },
-                { href: "/real", label: t("Real (two-sided photo)") },
-                { href: "/poll", label: t("Poll") },
-                { href: "/blend", label: t("Blend") },
-                { href: "/map", label: t("Friend map") },
-                { href: "/notes", label: t("Notes") },
-                { href: "/drafts", label: t("Drafts") },
-              ].map((row) => (
-                <Link
-                  key={row.href}
-                  href={row.href}
+              <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
+                {moreSections.map((section) => (
+                  <div key={section.title} className="mb-1">
+                    <p className="px-4 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+                      {section.title}
+                    </p>
+                    {section.links.map((row) => (
+                      <Link
+                        key={row.href}
+                        href={row.href}
+                        role="menuitem"
+                        className="flex items-center gap-3 px-4 py-2 text-[13px] font-medium hover:bg-[var(--z-hover)]"
+                        onClick={() => setMoreOpen(false)}
+                      >
+                        <NavIcon name={row.key} />
+                        <span>{row.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                ))}
+                <div className="my-1 border-t border-[var(--z-border)]" />
+                <button
+                  type="button"
                   role="menuitem"
-                  className="block px-4 py-2.5 text-[13px] font-medium hover:bg-[var(--z-hover)]"
-                  onClick={() => setMoreOpen(false)}
+                  className="block w-full px-4 py-2.5 text-left text-[13px] font-medium hover:bg-[var(--z-hover)]"
+                  onClick={() => {
+                    toggleTheme();
+                    setMoreOpen(false);
+                  }}
                 >
-                  {row.label}
-                </Link>
-              ))}
-              <button
-                type="button"
-                role="menuitem"
-                className="block w-full px-4 py-2.5 text-left text-[13px] font-medium hover:bg-[var(--z-hover)]"
-                onClick={() => {
-                  toggleTheme();
-                  setMoreOpen(false);
-                }}
-              >
-                {t("Appearance")}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[13px] font-medium hover:bg-[var(--z-hover)]"
-                onClick={() => {
-                  setLocale(locale === "hi" ? "en" : "hi");
-                  setMoreOpen(false);
-                }}
-              >
-                <span>{t("Language")}</span>
-                <span className="z-lang-toggle text-[12px] text-[var(--z-muted)]">
-                  {locale === "hi" ? "हिन्दी → English" : "English → हिन्दी"}
-                </span>
-              </button>
-              <div className="my-1 border-t border-[var(--z-border)]" />
-              <button
-                type="button"
-                role="menuitem"
-                className="block w-full px-4 py-2.5 text-left text-[13px] font-semibold text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
-                onClick={() => {
-                  setMoreOpen(false);
-                  void logout().then(() => {
-                    window.location.href = "/login";
-                  });
-                }}
-              >
-                {t("Log out")}
-              </button>
+                  {t("Appearance")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[13px] font-medium hover:bg-[var(--z-hover)]"
+                  onClick={() => {
+                    setLocale(locale === "hi" ? "en" : "hi");
+                    setMoreOpen(false);
+                  }}
+                >
+                  <span>{t("Language")}</span>
+                  <span className="z-lang-toggle text-[12px] text-[var(--z-muted)]">
+                    {locale === "hi" ? "हिन्दी → English" : "English → हिन्दी"}
+                  </span>
+                </button>
+                <div className="my-1 border-t border-[var(--z-border)]" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="block w-full px-4 py-2.5 text-left text-[13px] font-semibold text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    void logout().then(() => {
+                      window.location.href = "/login";
+                    });
+                  }}
+                >
+                  {t("Log out")}
+                </button>
+              </div>
             </div>
           ) : null}
         </div>

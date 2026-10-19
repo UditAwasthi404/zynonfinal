@@ -11,9 +11,71 @@ import {
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { MusicIcon } from "@/components/ui/icons";
 import { toast } from "@/components/ui/toaster";
+import { useAutoMusic } from "@/hooks/use-auto-music";
+import { setAutoMusicSound } from "@/lib/music-playback";
 
 type Note = Awaited<ReturnType<typeof api.notesTray>>[number];
+
+function NoteMusicPlayer({
+  noteId,
+  audioUrl,
+  audioTitle,
+  active,
+}: {
+  noteId: string;
+  audioUrl: string;
+  audioTitle?: string | null;
+  active: boolean;
+}) {
+  const music = useAutoMusic(noteId, audioUrl, active);
+
+  useEffect(() => {
+    if (active && music.hasMusic) setAutoMusicSound(true);
+  }, [active, music.hasMusic]);
+
+  if (!music.hasMusic) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => music.toggleSound()}
+      className="mt-4 flex w-full items-center gap-3 rounded-xl border border-[var(--z-border)] bg-[var(--z-accent-soft)] px-3 py-2.5 text-left transition hover:bg-[var(--z-hover)]"
+      aria-label={music.soundOn && music.playing ? "Mute note music" : "Play note music"}
+    >
+      <span
+        className={[
+          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--z-accent-ink)]",
+          music.playing ? "bg-[var(--z-accent)]" : "bg-[var(--z-secondary)]",
+        ].join(" ")}
+      >
+        <MusicIcon size={16} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-semibold">
+          {audioTitle || "Music"}
+        </span>
+        <span className="block text-[11px] text-[var(--z-muted)]">
+          {music.blocked
+            ? "Tap to play"
+            : music.playing && music.soundOn
+              ? "Playing · tap to mute"
+              : "Tap to play"}
+        </span>
+      </span>
+      <span
+        className={[
+          "h-2 w-2 shrink-0 rounded-full",
+          music.playing && music.soundOn
+            ? "bg-[var(--z-success)]"
+            : "bg-[var(--z-muted)]",
+        ].join(" ")}
+        aria-hidden
+      />
+    </button>
+  );
+}
 
 export function HomeNotes({
   openSignal = 0,
@@ -80,43 +142,42 @@ export function HomeNotes({
   if (loading && notes.length === 0) return null;
 
   return (
-    <section
-      className="mb-3 overflow-hidden border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)] z-enter"
-      aria-label="Notes"
-    >
-      <div className="flex items-center justify-between border-b-[1.5px] border-[var(--z-border)] px-3 py-2.5">
-        <div>
-          <p className="z-glyph">Notes</p>
-          <p className="text-[12px] text-[var(--z-muted)]">Burn in 24h</p>
-        </div>
+    <section className="relative z-20 -mx-1 z-enter" aria-label="Notes">
+      <div className="mb-2 flex items-baseline justify-between px-1">
+        <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+          Notes
+        </p>
         <button
           type="button"
           onClick={openComposer}
-          className="border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-accent)] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-[var(--z-accent-ink)] shadow-[2px_2px_0_var(--z-text)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+          className="text-[12px] font-semibold text-[var(--z-accent)] hover:opacity-80"
         >
           New
         </button>
       </div>
 
-      <div className="flex gap-3 overflow-x-auto px-3 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex gap-4 overflow-x-auto overflow-y-visible px-1 pb-1 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={openComposer}
-          className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 one-press"
+          className="flex w-[72px] shrink-0 flex-col items-center gap-1.5 one-press"
           aria-label="Share your note"
         >
-          <span className="relative flex h-[52px] w-[52px] items-center justify-center border-[1.5px] border-dashed border-[var(--z-border-strong)] bg-[var(--z-bg)]">
+          <span className="relative flex h-[72px] w-[72px] items-end justify-center">
             <Avatar
               src={user.avatarUrl}
               name={user.username}
-              size="sm"
-              className="!h-10 !w-10 !rounded-[2px] opacity-80"
+              size="md"
+              className="!h-14 !w-14 !rounded-full opacity-90 ring-2 ring-[var(--z-border)]"
             />
-            <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-accent)] text-[10px] font-bold text-[var(--z-accent-ink)]">
+            <span className="absolute left-1/2 top-0 z-10 flex w-[76px] -translate-x-1/2 items-center justify-center rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] px-2 py-1.5 text-center text-[11px] font-semibold leading-tight text-[var(--z-muted)] shadow-[var(--z-shadow-soft)]">
+              Leave a note
+            </span>
+            <span className="absolute -bottom-0.5 -right-0.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--z-accent)] text-[12px] font-bold text-[var(--z-accent-ink)] ring-2 ring-[var(--z-bg)]">
               +
             </span>
           </span>
-          <span className="w-full truncate text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+          <span className="w-full truncate text-center text-[11px] text-[var(--z-muted)]">
             You
           </span>
         </button>
@@ -126,28 +187,33 @@ export function HomeNotes({
             key={n.id}
             type="button"
             onClick={() => setSelected(n)}
-            className="flex w-[88px] shrink-0 flex-col items-center gap-1.5 one-press"
+            className="flex w-[76px] shrink-0 flex-col items-center gap-1.5 one-press"
           >
-            <span className="relative">
+            <span className="relative flex h-[72px] w-[72px] items-end justify-center">
               <Avatar
                 src={n.user.avatarUrl}
                 name={n.user.username}
                 size="md"
-                className="!h-[52px] !w-[52px] !rounded-[2px] border-[1.5px] border-[var(--z-text)]"
+                className="!h-14 !w-14 !rounded-full ring-2 ring-[var(--z-border)]"
               />
-              <span className="absolute -bottom-1 left-1/2 max-w-[100px] -translate-x-1/2 border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-surface)] px-1.5 py-1 text-[10px] font-semibold leading-tight line-clamp-2 shadow-[2px_2px_0_var(--z-text)]">
+              <span className="absolute left-1/2 top-0 z-10 max-h-[44px] w-[84px] -translate-x-1/2 overflow-hidden rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] px-2 py-1.5 text-center text-[11px] font-semibold leading-tight shadow-[var(--z-shadow-soft)] line-clamp-2">
                 {n.text}
               </span>
+              {n.audioUrl || n.audioTitle ? (
+                <span className="absolute -right-0.5 bottom-0 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--z-accent)] text-[var(--z-accent-ink)] ring-2 ring-[var(--z-bg)]">
+                  <MusicIcon size={10} />
+                </span>
+              ) : null}
             </span>
-            <span className="mt-5 w-full truncate text-center text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+            <span className="w-full truncate text-center text-[11px] text-[var(--z-muted)]">
               {n.user.username === user.username ? "You" : n.user.username}
             </span>
           </button>
         ))}
 
         {notes.length === 0 ? (
-          <p className="flex min-h-[64px] items-center text-[13px] text-[var(--z-muted)]">
-            No notes — drop one.
+          <p className="flex min-h-[72px] items-center text-[13px] text-[var(--z-muted)]">
+            No notes yet — leave one.
           </p>
         ) : null}
       </div>
@@ -234,7 +300,7 @@ export function HomeNotes({
           />
           <div
             role="dialog"
-            className="one-sheet relative z-10 w-full max-w-sm border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow)] sm:rounded-[var(--z-radius)]"
+            className="one-sheet relative z-10 w-full max-w-sm border border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow)] sm:rounded-[var(--z-radius)]"
           >
             <div className="one-sheet-handle sm:hidden" />
             <div className="flex items-center gap-3">
@@ -242,22 +308,37 @@ export function HomeNotes({
                 src={selected.user.avatarUrl}
                 name={selected.user.username}
                 size="md"
-                className="!h-11 !w-11 !rounded-[3px] border-[1.5px] border-[var(--z-border-strong)]"
+                className="!h-11 !w-11 !rounded-full ring-2 ring-[var(--z-accent)]/30"
               />
               <div>
-                <p className="font-extrabold uppercase tracking-[0.04em]">
+                <p className="font-semibold tracking-tight">
                   @{selected.user.username}
                 </p>
-                <p className="z-glyph">Note</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--z-accent)]">
+                  Note
+                </p>
               </div>
             </div>
             <p className="mt-4 whitespace-pre-wrap text-[18px] font-medium leading-snug">
               {selected.text}
             </p>
+            {selected.audioUrl ? (
+              <NoteMusicPlayer
+                noteId={selected.id}
+                audioUrl={selected.audioUrl}
+                audioTitle={selected.audioTitle}
+                active
+              />
+            ) : selected.audioTitle ? (
+              <p className="mt-4 flex items-center gap-2 text-[13px] text-[var(--z-muted)]">
+                <MusicIcon size={14} />
+                {selected.audioTitle}
+              </p>
+            ) : null}
             {selected.user.id === user.id ? (
               <button
                 type="button"
-                className="mt-5 w-full border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-danger-soft)] py-3 text-[12px] font-extrabold uppercase tracking-[0.08em] text-[var(--z-danger)]"
+                className="mt-5 w-full rounded-xl bg-[var(--z-danger-soft)] py-3 text-[13px] font-semibold text-[var(--z-danger)]"
                 onClick={() => {
                   void api
                     .deleteNote(selected.id)
@@ -274,7 +355,7 @@ export function HomeNotes({
             ) : (
               <button
                 type="button"
-                className="mt-5 w-full border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-bg)] py-3 text-[12px] font-extrabold uppercase tracking-[0.08em]"
+                className="mt-5 w-full rounded-xl bg-[var(--z-surface-soft)] py-3 text-[13px] font-semibold"
                 onClick={() => setSelected(null)}
               >
                 Close
