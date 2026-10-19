@@ -39,10 +39,10 @@ const themeBootScript = `
   try {
     var key = "zynon.theme";
     var stored = localStorage.getItem(key);
-    var theme = stored === "light" || stored === "dark" ? stored : "light";
+    var theme = stored === "light" || stored === "dark" ? stored : "dark";
     document.documentElement.setAttribute("data-theme", theme);
   } catch (e) {
-    document.documentElement.setAttribute("data-theme", "light");
+    document.documentElement.setAttribute("data-theme", "dark");
   }
 })();
 `;

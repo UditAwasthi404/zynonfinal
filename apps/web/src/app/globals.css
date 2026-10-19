@@ -1,40 +1,41 @@
 @import "tailwindcss";
 
 /*
-  Zynon — warm teal accent, coral likes, soft tinted surfaces.
+  Zynon — Tokyo Night / Dracula-inspired palette.
+  Dark: Tokyo Night Storm. Light: soft moonlit day with the same accents.
 */
 :root,
 html[data-theme="light"] {
   --font-apple: var(--font-body);
-  --z-bg: #f7faf9;
-  --z-bg-elevated: #ffffff;
-  --z-surface: #ffffff;
-  --z-surface-soft: #eef6f4;
-  --z-surface-high: #dceee9;
-  --z-text: #0f1f1c;
-  --z-muted: #5b736e;
-  --z-border: rgba(15, 118, 110, 0.14);
-  --z-border-strong: rgba(15, 118, 110, 0.28);
-  --z-hover: rgba(15, 118, 110, 0.07);
-  --z-accent: #0f766e;
-  --z-accent-hover: #0d9488;
-  --z-accent-press: #115e59;
-  --z-accent-soft: #ccfbf1;
-  --z-accent-tint: rgba(15, 118, 110, 0.1);
+  --z-bg: #eef0f7;
+  --z-bg-elevated: #f7f8fc;
+  --z-surface: #f7f8fc;
+  --z-surface-soft: #e4e7f2;
+  --z-surface-high: #d5dae8;
+  --z-text: #1a1b26;
+  --z-muted: #565f89;
+  --z-border: rgba(86, 95, 137, 0.22);
+  --z-border-strong: rgba(122, 162, 247, 0.4);
+  --z-hover: rgba(122, 162, 247, 0.1);
+  --z-accent: #2e5bc7;
+  --z-accent-hover: #3d6fd9;
+  --z-accent-press: #1f4599;
+  --z-accent-soft: #dce6fb;
+  --z-accent-tint: rgba(46, 91, 199, 0.12);
   --z-accent-ink: #ffffff;
-  --z-secondary: #0e7490;
-  --z-tertiary: #64748b;
-  --z-like: #e11d48;
-  --z-like-soft: #ffe4e6;
-  --z-danger: #dc2626;
-  --z-danger-soft: #fee2e2;
-  --z-success: #059669;
-  --z-warning: #d97706;
-  --z-ring: rgba(15, 118, 110, 0.35);
-  --z-ink: #0f1f1c;
+  --z-secondary: #0db9d7;
+  --z-tertiary: #565f89;
+  --z-like: #e06c84;
+  --z-like-soft: #fde8ed;
+  --z-danger: #f7768e;
+  --z-danger-soft: #fde4ea;
+  --z-success: #5a9b4a;
+  --z-warning: #d4883a;
+  --z-ring: rgba(46, 91, 199, 0.35);
+  --z-ink: #1a1b26;
   --z-ink-fg: #ffffff;
-  --z-shadow: 0 12px 40px rgba(15, 118, 110, 0.1);
-  --z-shadow-soft: 0 1px 3px rgba(15, 50, 45, 0.06);
+  --z-shadow: 0 12px 40px rgba(26, 27, 38, 0.1);
+  --z-shadow-soft: 0 1px 3px rgba(26, 27, 38, 0.06);
   --z-radius-sm: 8px;
   --z-radius: 12px;
   --z-radius-md: 12px;
@@ -45,10 +46,10 @@ html[data-theme="light"] {
   --z-content: 630px;
   --z-pad: 16px;
   --z-nav-h: 60px;
-  --z-story-grad: linear-gradient(135deg, #f59e0b 0%, #f43f5e 45%, #0d9488 100%);
-  --z-story-cf: linear-gradient(135deg, #22c55e 0%, #0d9488 100%);
-  --z-create-grad: linear-gradient(90deg, #0f766e, #0891b2);
-  --z-brand-grad: linear-gradient(135deg, #0f766e, #e11d48);
+  --z-story-grad: linear-gradient(135deg, #ff9e64 0%, #f7768e 35%, #bb9af7 70%, #7aa2f7 100%);
+  --z-story-cf: linear-gradient(135deg, #9ece6a 0%, #7dcfff 100%);
+  --z-create-grad: linear-gradient(90deg, #7aa2f7, #bb9af7);
+  --z-brand-grad: linear-gradient(135deg, #7aa2f7, #bb9af7 50%, #f7768e);
   --z-dur-press: 100ms;
   --z-dur-fast: 180ms;
   --z-dur-base: 280ms;
@@ -68,39 +69,40 @@ html[data-theme="light"] {
 }
 
 html[data-theme="dark"] {
-  --z-bg: #071412;
-  --z-bg-elevated: #0c1c19;
-  --z-surface: #0f221e;
-  --z-surface-soft: #14302b;
-  --z-surface-high: #1a3d36;
-  --z-text: #ecfdf8;
-  --z-muted: #94b8af;
-  --z-border: rgba(45, 212, 191, 0.14);
-  --z-border-strong: rgba(45, 212, 191, 0.28);
-  --z-hover: rgba(45, 212, 191, 0.08);
-  --z-accent: #2dd4bf;
-  --z-accent-hover: #5eead4;
-  --z-accent-press: #14b8a6;
-  --z-accent-soft: rgba(45, 212, 191, 0.14);
-  --z-accent-tint: rgba(45, 212, 191, 0.1);
-  --z-accent-ink: #042f2e;
-  --z-secondary: #38bdf8;
-  --z-tertiary: #94a3b8;
-  --z-like: #fb7185;
-  --z-like-soft: rgba(251, 113, 133, 0.16);
-  --z-danger: #f87171;
-  --z-danger-soft: rgba(248, 113, 113, 0.14);
-  --z-success: #34d399;
-  --z-warning: #fbbf24;
-  --z-ring: rgba(45, 212, 191, 0.4);
-  --z-ink: #ecfdf8;
-  --z-ink-fg: #042f2e;
-  --z-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
-  --z-shadow-soft: 0 1px 8px rgba(0, 0, 0, 0.35);
-  --z-story-grad: linear-gradient(135deg, #f59e0b 0%, #f43f5e 45%, #2dd4bf 100%);
-  --z-story-cf: linear-gradient(135deg, #4ade80 0%, #2dd4bf 100%);
-  --z-create-grad: linear-gradient(90deg, #14b8a6, #0ea5e9);
-  --z-brand-grad: linear-gradient(135deg, #2dd4bf, #fb7185);
+  /* Tokyo Night Storm */
+  --z-bg: #1a1b26;
+  --z-bg-elevated: #16161e;
+  --z-surface: #24283b;
+  --z-surface-soft: #1f2335;
+  --z-surface-high: #2f3549;
+  --z-text: #c0caf5;
+  --z-muted: #565f89;
+  --z-border: rgba(122, 162, 247, 0.14);
+  --z-border-strong: rgba(122, 162, 247, 0.32);
+  --z-hover: rgba(122, 162, 247, 0.1);
+  --z-accent: #7aa2f7;
+  --z-accent-hover: #89b4fa;
+  --z-accent-press: #5d8aef;
+  --z-accent-soft: rgba(122, 162, 247, 0.16);
+  --z-accent-tint: rgba(122, 162, 247, 0.12);
+  --z-accent-ink: #1a1b26;
+  --z-secondary: #7dcfff;
+  --z-tertiary: #a9b1d6;
+  --z-like: #f7768e;
+  --z-like-soft: rgba(247, 118, 142, 0.18);
+  --z-danger: #ff5555;
+  --z-danger-soft: rgba(255, 85, 85, 0.16);
+  --z-success: #9ece6a;
+  --z-warning: #ff9e64;
+  --z-ring: rgba(122, 162, 247, 0.45);
+  --z-ink: #c0caf5;
+  --z-ink-fg: #1a1b26;
+  --z-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  --z-shadow-soft: 0 1px 8px rgba(0, 0, 0, 0.4);
+  --z-story-grad: linear-gradient(135deg, #ff9e64 0%, #f7768e 35%, #bb9af7 70%, #7aa2f7 100%);
+  --z-story-cf: linear-gradient(135deg, #9ece6a 0%, #7dcfff 100%);
+  --z-create-grad: linear-gradient(90deg, #7aa2f7, #bb9af7);
+  --z-brand-grad: linear-gradient(135deg, #7aa2f7, #bb9af7 55%, #f7768e);
 }
 
 @theme inline {
@@ -197,9 +199,13 @@ body {
   font-family: var(--font-body), "Plus Jakarta Sans", sans-serif;
   font-size: 1.75rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   line-height: 1;
   color: var(--z-text);
+  background: var(--z-brand-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .ig-story-ring,
@@ -301,19 +307,7 @@ body {
   color: var(--z-muted);
 }
 
-.z-mark {
-  display: inline-flex;
-  height: 2.25rem;
-  width: 2.25rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  background: var(--z-brand-grad);
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 700;
-  box-shadow: 0 8px 20px rgba(15, 118, 110, 0.35);
-}
+/* Mark glyph retired — brand is text-only via .z-logo */
 
 .z-icon-btn {
   display: inline-flex;
@@ -643,7 +637,7 @@ body {
   min-height: 100dvh;
   display: grid;
   grid-template-columns: 1fr;
-  background: #ffffff;
+  background: var(--z-bg);
 }
 
 @media (min-width: 900px) {
@@ -661,9 +655,12 @@ body {
   flex-direction: column;
   justify-content: space-between;
   padding: 48px;
-  background: #0a0a0a;
-  color: #f5f5f5;
-  border-right: 1px solid rgba(0, 0, 0, 0.12);
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(122, 162, 247, 0.22), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 90% 80%, rgba(187, 154, 247, 0.18), transparent 50%),
+    #16161e;
+  color: #c0caf5;
+  border-right: 1px solid rgba(122, 162, 247, 0.12);
 }
 
 @media (min-width: 900px) {
@@ -678,7 +675,7 @@ body {
   min-height: 100dvh;
   align-items: center;
   justify-content: center;
-  background: #ffffff;
+  background: var(--z-bg);
   padding: 48px 24px;
 }
 
@@ -699,13 +696,13 @@ body {
   font-size: 15px;
   font-style: italic;
   letter-spacing: -0.01em;
-  color: #0a0a0a;
+  color: var(--z-text);
 }
 
 .z-auth-kicker-rule {
   flex: 1;
   height: 1px;
-  background: #0a0a0a;
+  background: var(--z-border-strong);
 }
 
 .z-auth-eyebrow {
@@ -714,7 +711,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #737373;
+  color: var(--z-muted);
 }
 
 .z-auth-title {
@@ -724,7 +721,7 @@ body {
   line-height: 1.05;
   letter-spacing: -0.03em;
   text-transform: uppercase;
-  color: #0a0a0a;
+  color: var(--z-text);
 }
 
 .z-auth-lede {
@@ -733,7 +730,7 @@ body {
   font-family: var(--font-display), Georgia, serif;
   font-size: 15px;
   line-height: 1.5;
-  color: #525252;
+  color: var(--z-muted);
 }
 
 .z-auth-form label > span:first-child {
@@ -741,7 +738,7 @@ body {
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.02em;
-  color: #525252;
+  color: var(--z-muted);
 }
 
 .z-auth-meta {
@@ -750,11 +747,11 @@ body {
   gap: 24px;
   margin-top: 48px;
   padding-top: 24px;
-  border-top: 1px solid rgba(0, 0, 0, 0.12);
+  border-top: 1px solid var(--z-border);
   font-family: var(--font-display), Georgia, serif;
   font-size: 12px;
   line-height: 1.45;
-  color: #0a0a0a;
+  color: var(--z-text);
 }
 
 /* —— Shell: left rail —— */
@@ -767,18 +764,11 @@ body {
   height: 100dvh;
   width: var(--z-sidebar);
   flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 20px 12px 16px;
+  gap: 0;
+  padding: 16px 12px 12px;
   background: var(--z-bg);
   border-right: 1px solid var(--z-border);
   overflow: hidden;
-}
-
-.z-rail .z-rail-item {
-  padding: 8px 10px;
-  gap: 12px;
-  font-size: 14px;
 }
 
 @media (min-width: 768px) {
@@ -787,15 +777,42 @@ body {
   }
 }
 
+.z-rail-brand {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 12px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.z-rail-nav {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.z-rail-nav::-webkit-scrollbar {
+  display: none;
+}
+
 .z-rail-item {
   display: flex;
   align-items: center;
   gap: 14px;
+  min-height: 48px;
   padding: 10px 12px;
   border-radius: 12px;
   color: var(--z-muted);
   font-size: 15px;
-  font-weight: 400;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
   transition:
     background-color var(--z-dur-fast) var(--z-ease),
     color var(--z-dur-fast) var(--z-ease);
@@ -812,22 +829,55 @@ body {
   font-weight: 600;
 }
 
+/* Fixed icon column so labels share one vertical edge */
+.z-rail-icon {
+  position: relative;
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.z-rail-item > span:last-child,
+.z-rail-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .z-rail-create {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 6px 0;
+  min-height: 48px;
+  margin: 4px 0;
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--z-accent);
   color: var(--z-accent-ink);
   font-size: 15px;
   font-weight: 700;
+  line-height: 1.2;
   transition: opacity var(--z-dur-fast) var(--z-ease);
 }
 
 .z-rail-create:hover {
-  opacity: 0.95;
+  opacity: 0.92;
+}
+
+.z-rail-foot {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--z-border);
 }
 
 .z-topbar {

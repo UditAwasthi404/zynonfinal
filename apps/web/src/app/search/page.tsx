@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { GridSkeleton, UserRowSkeleton } from "@/components/ui/skeleton";
+import { ExploreFeed } from "@/components/explore/explore-feed";
 
 type Tab = "top" | "accounts" | "tags" | "posts";
 
@@ -241,16 +242,13 @@ export default function SearchPage() {
         ) : null}
 
         {term.length === 0 ? (
-          <div className="space-y-8">
+          <div className="space-y-6">
             <header className="pt-2 md:pt-4">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--z-like)]">
-                {t("Discovery & exploration")}
-              </p>
-              <h1 className="text-[28px] font-bold tracking-[-0.02em] text-[var(--z-text)] md:text-[36px]">
-                {t("Explore visual culture")}
+              <h1 className="text-[24px] font-bold tracking-[-0.02em] text-[var(--z-text)] md:text-[30px]">
+                {t("Search & Explore")}
               </h1>
-              <p className="mt-2 max-w-xl text-[13px] text-[var(--z-muted)] md:text-[15px]">
-                {t("Search creators, immersive soundscapes, and curated topics crafted in obsidian and aurora tones.")}
+              <p className="mt-1 max-w-xl text-[13px] text-[var(--z-muted)]">
+                {t("Find people and tags, or browse what’s trending.")}
               </p>
             </header>
 
@@ -274,7 +272,7 @@ export default function SearchPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && q.trim()) remember(q.trim());
                 }}
-                placeholder={t("Search #brutalism, creators, exhibitions…")}
+                placeholder={t("Search people, tags, posts…")}
                 className="h-12 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] pl-11 pr-4 text-[14px] outline-none placeholder:text-[var(--z-muted)] focus:shadow-[0_0_0_2px_var(--z-ring)]"
                 aria-label={t("Search")}
               />
@@ -302,7 +300,7 @@ export default function SearchPage() {
                     <button
                       key={r}
                       type="button"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-3 py-1.5 text-[12px] font-semibold hover:border-[var(--z-like)]"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-3 py-1.5 text-[12px] font-semibold hover:border-[var(--z-accent)]"
                       onClick={() => openRecent(r)}
                     >
                       {r}
@@ -327,35 +325,12 @@ export default function SearchPage() {
               </section>
             ) : null}
 
-            <section className="grid gap-3 sm:grid-cols-2">
-              {[
-                { label: "Trending", title: "#architecture", meta: "Explore tags" },
-                { label: "Popular", title: "#design", meta: "Curated topics" },
-                { label: "Featured", title: "#photography", meta: "Visual culture" },
-                { label: "New wave", title: "#reels", meta: "Motion first" },
-              ].map((card) => (
-                <button
-                  key={card.title}
-                  type="button"
-                  onClick={() => setQ(card.title)}
-                  className="rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] p-4 text-left shadow-[var(--z-shadow-soft)] transition hover:border-[var(--z-like)]"
-                >
-                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--z-muted)]">
-                    {t(card.label)}
-                  </p>
-                  <p className="mt-1 text-[16px] font-bold text-[var(--z-accent)]">
-                    {card.title}
-                  </p>
-                  <p className="mt-1 text-[12px] text-[var(--z-muted)]">{t(card.meta)}</p>
-                </button>
-              ))}
+            <section>
+              <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+                {t("Explore")}
+              </p>
+              <ExploreFeed />
             </section>
-
-            <div className="flex justify-center">
-              <Button variant="secondary" onClick={() => router.push("/explore")}>
-                {t("Browse Explore")}
-              </Button>
-            </div>
           </div>
         ) : loading && people.length === 0 && posts.length === 0 && tags.length === 0 ? (
           tab === "posts" || tab === "tags" ? (
@@ -369,7 +344,7 @@ export default function SearchPage() {
             description={t("Check the spelling or try a different word.")}
             icon={<EmptyIcon name="search" />}
             action={
-              <Button variant="secondary" onClick={() => router.push("/explore")}>
+              <Button variant="secondary" onClick={() => setQ("")}>
                 {t("Explore")}
               </Button>
             }

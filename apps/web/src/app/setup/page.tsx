@@ -59,11 +59,8 @@ export default function SetupPage() {
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-12">
       <div className="relative w-full max-w-lg z-enter">
         <div className="mb-8">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="z-mark">Z</span>
-            <span className="font-display text-2xl font-bold tracking-tight">
-              Zynon
-            </span>
+          <div className="mb-4">
+            <span className="z-logo text-[28px]">Zynon</span>
           </div>
           <p className="z-glyph mb-2">Profile setup</p>
           <h1 className="font-display text-[1.85rem] font-bold tracking-[-0.03em]">

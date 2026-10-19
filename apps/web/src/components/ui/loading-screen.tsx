@@ -5,8 +5,8 @@ export function LoadingScreen({ label = "Loading…" }: { label?: string }) {
       role="status"
       aria-live="polite"
     >
-      <span className="z-mark" aria-hidden>
-        Z
+      <span className="z-logo text-[28px]" aria-hidden>
+        Zynon
       </span>
       <p className="text-sm font-medium">{label}</p>
     </div>

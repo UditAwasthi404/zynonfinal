@@ -38,6 +38,8 @@ import { Avatar } from "@/components/profile/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { useCall } from "@/providers/call-provider";
+import { InboxMapWidget } from "@/components/messages/inbox-map-widget";
+import { InboxNotesWidget } from "@/components/messages/inbox-notes-widget";
 import { StreakBadge } from "./streak-badge";
 
 function formatTime(iso: string) {
@@ -742,7 +744,10 @@ export function MessagesShell({
               </label>
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pb-3">
+            <InboxNotesWidget />
+            <InboxMapWidget />
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pb-3 pt-1">
               <button
                 type="button"
                 onClick={() => setTab("inbox")}

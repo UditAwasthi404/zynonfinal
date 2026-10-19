@@ -385,7 +385,6 @@ export function AppShell({
   const items: NavItem[] = [
     { key: "home", href: "/", label: t("Home"), exact: true },
     { key: "search", href: "/search", label: t("Search") },
-    { key: "explore", href: "/explore", label: t("Explore") },
     { key: "reels", href: "/reels", label: t("Reels") },
     { key: "messages", href: "/messages", label: t("Messages"), badge: msgUnread },
     {
@@ -395,11 +394,15 @@ export function AppShell({
       badge: notifUnread,
     },
     { key: "saved", href: "/settings/saved", label: t("Saved") },
-    { key: "notes", href: "/notes", label: t("Notes") },
-    { key: "map", href: "/map", label: t("Friend map") },
-    { key: "channels", href: "/channels", label: t("Channels") },
-    { key: "campus", href: "/communities", label: t("Campus") },
-    { key: "blend", href: "/blend", label: t("Blend") },
+  ];
+
+  const messagesHubPaths = [
+    "/messages",
+    "/notes",
+    "/channels",
+    "/map",
+    "/communities",
+    "/blend",
   ];
 
   type MoreLink = { href: string; label: string; key: NavKey };
@@ -415,11 +418,6 @@ export function AppShell({
     {
       title: t("Social"),
       links: [
-        { href: "/blend", label: t("Blend"), key: "blend" },
-        { href: "/map", label: t("Friend map"), key: "map" },
-        { href: "/channels", label: t("Channels"), key: "channels" },
-        { href: "/communities", label: t("Campus"), key: "campus" },
-        { href: "/notes", label: t("Notes"), key: "notes" },
         { href: "/settings/close-friends", label: t("Close friends"), key: "closeFriends" },
         { href: "/settings/favorites", label: t("Favorites"), key: "favorites" },
       ],
@@ -455,6 +453,14 @@ export function AppShell({
 
   function isActive(item: NavItem) {
     if (!item.href) return false;
+    if (item.key === "messages") {
+      return messagesHubPaths.some((p) =>
+        p === "/messages" ? pathname.startsWith(p) : pathname === p || pathname.startsWith(`${p}/`),
+      );
+    }
+    if (item.key === "search") {
+      return pathname.startsWith("/search") || pathname.startsWith("/explore");
+    }
     return item.exact
       ? pathname === item.href
       : pathname.startsWith(item.href);
@@ -473,101 +479,92 @@ export function AppShell({
         {t("Skip to content")}
       </a>
       <aside className="z-rail" aria-label="Main">
-        <div className="flex min-h-0 flex-1 flex-col gap-4">
-          <Link href="/" className="flex shrink-0 items-center gap-2.5 px-2 one-press">
-            <span className="z-mark" aria-hidden>
-              Z
-            </span>
-            <span className="z-logo text-[22px]">Zynon</span>
-          </Link>
+        <Link href="/" className="z-rail-brand one-press" aria-label="Zynon home">
+          <span className="z-logo text-[22px]">Zynon</span>
+        </Link>
 
-          <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {items.map((item) => {
-              const active = isActive(item);
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href!}
-                  className="z-rail-item"
-                  data-active={active || undefined}
-                  aria-current={active ? "page" : undefined}
-                  onClick={(e) => {
-                    if (active) {
-                      e.preventDefault();
-                      onActiveTap(item);
-                    }
-                  }}
-                >
-                  <span className="relative">
-                    <NavIcon name={item.key} active={active} />
-                    {item.badge && item.badge > 0 ? (
-                      <span className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[var(--z-like)] px-1 text-[9px] font-bold text-[var(--z-ink-fg)]">
-                        {formatBadge(item.badge)}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+        <nav className="z-rail-nav">
+          {items.map((item) => {
+            const active = isActive(item);
+            return (
+              <Link
+                key={item.key}
+                href={item.href!}
+                className="z-rail-item"
+                data-active={active || undefined}
+                aria-current={active ? "page" : undefined}
+                onClick={(e) => {
+                  if (active) {
+                    e.preventDefault();
+                    onActiveTap(item);
+                  }
+                }}
+              >
+                <span className="z-rail-icon">
+                  <NavIcon name={item.key} active={active} />
+                  {item.badge && item.badge > 0 ? (
+                    <span className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[var(--z-like)] px-1 text-[9px] font-bold text-[var(--z-ink-fg)]">
+                      {formatBadge(item.badge)}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="z-rail-label">{item.label}</span>
+              </Link>
+            );
+          })}
 
-            <button
-              type="button"
-              onClick={openCreate}
-              className="z-rail-create"
-            >
+          <button type="button" onClick={openCreate} className="z-rail-create">
+            <span className="z-rail-icon">
               <NavIcon name="create" />
-              <span>{t("Create")}</span>
-            </button>
+            </span>
+            <span className="z-rail-label">{t("Create")}</span>
+          </button>
 
-            <Link
-              href={`/${user.username}`}
-              className="z-rail-item"
-              data-active={
-                pathname === `/${user.username}` ? true : undefined
-              }
-            >
+          <Link
+            href={`/${user.username}`}
+            className="z-rail-item"
+            data-active={
+              pathname === `/${user.username}` ? true : undefined
+            }
+          >
+            <span className="z-rail-icon">
               <Avatar
                 src={user.avatarUrl}
                 name={user.username}
                 size="sm"
-                className="!h-8 !w-8 ring-2 ring-[var(--z-like)]"
+                className="!h-6 !w-6 !rounded-full ring-2 ring-[var(--z-accent)]"
               />
-              <span>{t("Profile")}</span>
-            </Link>
-          </nav>
-        </div>
-
-        <div className="relative flex shrink-0 flex-col gap-1 border-t border-[var(--z-border)] pt-3" ref={moreRef}>
-          <Link
-            href="/settings"
-            className="z-rail-item justify-between"
-          >
-            <div className="min-w-0 text-left">
-              <p className="truncate text-[12px] font-semibold text-[var(--z-text)]">
-                {user.fullName || user.username}
-              </p>
-              <p className="truncate text-[11px] text-[var(--z-muted)]">
-                @{user.username}
-              </p>
-            </div>
-            <NavIcon name="more" />
+            </span>
+            <span className="z-rail-label">{t("Profile")}</span>
           </Link>
+        </nav>
+
+        <div className="z-rail-foot" ref={moreRef}>
           <button
             type="button"
             className="z-rail-item"
             onClick={() => setMoreOpen((v) => !v)}
             aria-expanded={moreOpen}
           >
-            <NavIcon name="more" active={moreOpen} />
-            <span>{t("More")}</span>
+            <span className="z-rail-icon">
+              <NavIcon name="more" active={moreOpen} />
+            </span>
+            <span className="z-rail-label">{t("More")}</span>
           </button>
           {moreOpen ? (
             <div
               role="menu"
-              className="absolute bottom-14 left-0 z-50 flex max-h-[min(70vh,560px)] w-64 flex-col overflow-hidden rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-scale-in"
+              className="absolute bottom-14 left-0 z-50 flex max-h-[min(70vh,560px)] w-[calc(var(--z-sidebar)-24px)] flex-col overflow-hidden rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-scale-in"
             >
               <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
+                <div className="mb-1 border-b border-[var(--z-border)] px-4 py-3">
+                  <p className="truncate text-[13px] font-semibold text-[var(--z-text)]">
+                    {user.fullName || user.username}
+                  </p>
+                  <p className="truncate text-[12px] text-[var(--z-muted)]">
+                    @{user.username}
+                  </p>
+                </div>
                 {moreSections.map((section) => (
                   <div key={section.title} className="mb-1">
                     <p className="px-4 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
@@ -581,7 +578,9 @@ export function AppShell({
                         className="flex items-center gap-3 px-4 py-2 text-[13px] font-medium hover:bg-[var(--z-hover)]"
                         onClick={() => setMoreOpen(false)}
                       >
-                        <NavIcon name={row.key} />
+                        <span className="z-rail-icon">
+                          <NavIcon name={row.key} />
+                        </span>
                         <span>{row.label}</span>
                       </Link>
                     ))}
