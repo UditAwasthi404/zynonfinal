@@ -12,6 +12,7 @@ import {
 import { MusicPreviewPlayer } from "@/components/music/music-preview-player";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { Spinner } from "@/components/ui/spinner";
+import { MusicIcon } from "@/components/ui/icons";
 
 export type MusicTrack = {
   /** Namespaced id (`deezer:123` / `itunes:456`) */
@@ -180,8 +181,8 @@ export function MusicSearchPicker({
               className="h-11 w-11 shrink-0 object-cover"
             />
           ) : (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-[var(--z-surface-soft)] text-[14px]">
-              ♪
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-[var(--z-surface-soft)] text-[var(--z-muted)]">
+              <MusicIcon size={18} aria-hidden />
             </span>
           )}
           <div className="min-w-0 flex-1">

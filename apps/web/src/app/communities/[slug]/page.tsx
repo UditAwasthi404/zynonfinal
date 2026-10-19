@@ -13,6 +13,7 @@ import { EmptyIcon } from "@/components/ui/empty-icon";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { toast } from "@/components/ui/toaster";
 import { formatPostTime } from "@/components/feed/comment-tree";
+import { CameraIcon, CheckIcon, CloseIcon, GradCapIcon, HeartIcon } from "@/components/ui/icons";
 
 /** A campus community: header, join/leave, and its members-only feed. */
 export default function CommunityPage() {
@@ -140,8 +141,8 @@ export default function CommunityPage() {
           <>
             <section className="z-community-hero mb-5 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] p-5">
               <div className="flex items-start gap-4">
-                <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--z-surface-soft)] text-[28px]">
-                  🎓
+                <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--z-surface-soft)] text-[var(--z-muted)]">
+                  <GradCapIcon size={28} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <h1 className="text-[20px] font-bold leading-tight">{community.name}</h1>
@@ -171,7 +172,13 @@ export default function CommunityPage() {
                       : "bg-[var(--z-accent)] text-[var(--z-ink-fg)]",
                   ].join(" ")}
                 >
-                  {community.joined ? "Joined ✓" : "Join"}
+                  {community.joined ? (
+                    <span className="inline-flex items-center gap-1">
+                      Joined <CheckIcon size={14} aria-hidden />
+                    </span>
+                  ) : (
+                    "Join"
+                  )}
                 </button>
               </div>
               {community.description ? (
@@ -225,13 +232,16 @@ export default function CommunityPage() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={preview} alt="" className="h-28 w-40 object-cover" />
                       <button type="button" onClick={() => pickFile(null)}
-                        aria-label="Remove photo" className="absolute right-1 top-1 rounded-full bg-black/60 px-1.5 text-[12px] text-white">✕</button>
+                        aria-label="Remove photo" className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white">
+                        <CloseIcon size={12} />
+                      </button>
                     </div>
                   ) : null}
                   <div className="ml-12 mt-2 flex items-center justify-between">
                     <button type="button" onClick={() => fileRef.current?.click()}
-                      className="rounded-lg px-2 py-1 text-[13px] text-[var(--z-muted)] hover:bg-[var(--z-hover)]">
-                      📷 Photo
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] text-[var(--z-muted)] hover:bg-[var(--z-hover)]">
+                      <CameraIcon size={16} aria-hidden />
+                      Photo
                     </button>
                     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden
                       onChange={(e) => {
@@ -281,7 +291,7 @@ export default function CommunityPage() {
                         <button type="button" onClick={() => void like(p)} aria-pressed={p.likedByViewer}
                           aria-label={p.likedByViewer ? "Unlike" : "Like"}
                           className="mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[13px] hover:bg-[var(--z-hover)]">
-                          <span aria-hidden>{p.likedByViewer ? "❤️" : "🤍"}</span>
+                          <HeartIcon size={16} filled={p.likedByViewer} aria-hidden className={p.likedByViewer ? "text-[var(--z-like)]" : "text-[var(--z-muted)]"} />
                           <span className="tabular-nums">{p.likesCount}</span>
                         </button>
                       </li>

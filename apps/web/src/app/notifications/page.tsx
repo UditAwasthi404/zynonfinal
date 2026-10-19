@@ -19,6 +19,13 @@ import { NotificationRowSkeleton } from "@/components/ui/skeleton";
 import { InfiniteSentinel } from "@/components/ui/infinite-sentinel";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { CollabInvites } from "@/components/notifications/collab-invites";
+import type { ReactNode } from "react";
+import {
+  BlendIcon,
+  GradCapIcon,
+  HandsIcon,
+  MegaphoneIcon,
+} from "@/components/ui/icons";
 
 function formatTime(iso: string, t: TFn) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -72,11 +79,11 @@ function notificationCopy(n: NotificationItem, t: TFn) {
   }
 }
 
-const TYPE_BADGE: Partial<Record<NotificationItem["type"], string>> = {
-  COLLAB_INVITE: "🤝",
-  CHANNEL_POST: "📣",
-  COMMUNITY_POST: "🎓",
-  BLEND_INVITE: "🫶",
+const TYPE_BADGE: Partial<Record<NotificationItem["type"], ReactNode>> = {
+  COLLAB_INVITE: <HandsIcon size={11} />,
+  CHANNEL_POST: <MegaphoneIcon size={11} />,
+  COMMUNITY_POST: <GradCapIcon size={11} />,
+  BLEND_INVITE: <BlendIcon size={11} />,
 };
 
 function notificationHref(n: NotificationItem) {

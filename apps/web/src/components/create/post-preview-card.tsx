@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Avatar } from "@/components/profile/avatar";
 import { MediaBox } from "@/components/media/media-box";
 import { clampPostRatio, POST_MIN_RATIO } from "@/lib/media-aspect";
+import { CheckIcon, MusicIcon, WarningIcon } from "@/components/ui/icons";
 
 /**
  * Final step of the post composer: the post exactly as it will appear in
@@ -93,7 +94,10 @@ export function PostPreviewCard({
             {location.trim() ? (
               <p className="truncate text-[11px] text-[var(--z-muted)]">{location.trim()}</p>
             ) : musicLabel ? (
-              <p className="truncate text-[11px] text-[var(--z-muted)]">♪ {musicLabel}</p>
+              <p className="flex items-center gap-1 truncate text-[11px] text-[var(--z-muted)]">
+                <MusicIcon size={12} className="shrink-0" aria-hidden />
+                {musicLabel}
+              </p>
             ) : null}
           </div>
           {isReel ? (
@@ -127,7 +131,8 @@ export function PostPreviewCard({
           ) : null}
           {musicLabel ? (
             <span className="absolute inset-x-3 bottom-3 flex max-w-max items-center gap-1.5 truncate rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white">
-              ♪ {musicLabel}
+              <MusicIcon size={12} className="shrink-0" aria-hidden />
+              {musicLabel}
             </span>
           ) : null}
           {tagged.length > 0 ? (
@@ -168,7 +173,9 @@ export function PostPreviewCard({
             : "border-[var(--z-border)]",
         ].join(" ")}
       >
-        <span aria-hidden className="text-[14px] leading-none">{missingAlt ? "⚠︎" : "✓"}</span>
+        <span aria-hidden className="shrink-0 leading-none text-[var(--z-muted)]">
+          {missingAlt ? <WarningIcon size={16} /> : <CheckIcon size={16} className="text-[var(--z-accent)]" />}
+        </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">
             {isVideo ? "Video" : missingAlt ? "No alt text yet" : "Alt text added"}

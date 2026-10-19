@@ -9,6 +9,7 @@ import { Modal } from "@/components/profile/modal";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { UserRowSkeleton } from "@/components/ui/skeleton";
+import { CheckIcon } from "@/components/ui/icons";
 
 type PickRow =
   | { key: string; kind: "user"; username: string; label: string; avatarUrl: string | null }
@@ -179,7 +180,7 @@ export function ShareStoryModal({
                           : "border-[var(--z-border)]",
                       ].join(" ")}
                     >
-                      {on ? "✓" : ""}
+                      {on ? <CheckIcon size={12} aria-hidden /> : null}
                     </span>
                   </button>
                 </li>

@@ -13,6 +13,7 @@ import { EmptyIcon } from "@/components/ui/empty-icon";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { toast } from "@/components/ui/toaster";
 import { formatPostTime } from "@/components/feed/comment-tree";
+import { CloseIcon, MegaphoneIcon, SmileIcon } from "@/components/ui/icons";
 
 /**
  * A broadcast channel: the creator posts, members read and react with an
@@ -152,9 +153,12 @@ export default function ChannelPage() {
             <div className="min-w-0">
               <h1 className="z-page-title truncate text-lg">{channel?.name ?? (error ? "Channel" : "…")}</h1>
               {channel ? (
-                <p className="z-page-sub truncate">
-                  📣 by @{channel.owner.username} · {channel.membersCount}{" "}
-                  {channel.membersCount === 1 ? "member" : "members"}
+                <p className="z-page-sub flex items-center gap-1 truncate">
+                  <MegaphoneIcon size={14} className="shrink-0" aria-hidden />
+                  <span className="truncate">
+                    by @{channel.owner.username} · {channel.membersCount}{" "}
+                    {channel.membersCount === 1 ? "member" : "members"}
+                  </span>
                 </p>
               ) : null}
             </div>
@@ -242,7 +246,7 @@ export default function ChannelPage() {
                             }}
                             className="absolute right-2 top-2 hidden rounded-md px-1.5 text-[12px] text-[var(--z-muted)] hover:bg-[var(--z-hover)] group-hover:block"
                           >
-                            ✕
+                            <CloseIcon size={14} aria-hidden />
                           </button>
                         ) : null}
                       </div>
@@ -272,9 +276,10 @@ export default function ChannelPage() {
                               onClick={() => setPickerFor(pickerFor === m.id ? null : m.id)}
                               aria-label="Add reaction"
                               aria-expanded={pickerFor === m.id}
-                              className="rounded-full border border-dashed border-[var(--z-border-strong)] px-2 py-0.5 text-[12px] text-[var(--z-muted)] hover:bg-[var(--z-hover)]"
+                              className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-[var(--z-border-strong)] px-2 py-0.5 text-[12px] text-[var(--z-muted)] hover:bg-[var(--z-hover)]"
                             >
-                              ☺︎ +
+                              <SmileIcon size={12} />
+                              <span aria-hidden>+</span>
                             </button>
                             {pickerFor === m.id ? (
                               <span className="absolute left-0 top-full z-10 mt-1 flex gap-1 rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2 py-1 shadow-[var(--z-shadow-soft)]">

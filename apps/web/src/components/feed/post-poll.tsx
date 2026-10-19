@@ -5,6 +5,7 @@ import { ApiError, api } from "@/lib/api";
 import type { PostPoll } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/components/ui/toaster";
+import { ChartIcon, CheckIcon } from "@/components/ui/icons";
 
 function timeLeft(endsAt: string, t: ReturnType<typeof useT>) {
   const ms = new Date(endsAt).getTime() - Date.now();
@@ -93,7 +94,7 @@ export function PostPollCard({
       onClick={(e) => e.stopPropagation()}
     >
       <p className="mb-2.5 text-[15px] font-semibold leading-snug text-[var(--z-text)]">
-        <span aria-hidden className="mr-1.5">📊</span>
+        <ChartIcon size={16} className="mr-1.5 inline-block align-[-2px]" aria-hidden />
         {poll.question}
       </p>
       <div className="space-y-2" role="group" aria-label={poll.question}>
@@ -117,7 +118,7 @@ export function PostPollCard({
               <div className="relative flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
                 <span className={`min-w-0 truncate ${lead ? "font-semibold" : ""} text-[var(--z-text)]`}>
                   {o.text}
-                  {mine ? <span className="ml-1.5 text-[var(--z-accent)]">✓</span> : null}
+                  {mine ? <CheckIcon size={14} className="ml-1.5 inline-block align-[-2px] text-[var(--z-accent)]" aria-hidden /> : null}
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums text-[var(--z-text)]">{pct}%</span>
               </div>

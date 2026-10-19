@@ -14,6 +14,7 @@ import { ApiError, api, type BlendFeed, type BlendReason } from "@/lib/api";
 import { cld } from "@/lib/media-url";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/auth-provider";
+import { BlendIcon } from "@/components/ui/icons";
 
 type Kind = "all" | "reels";
 
@@ -152,7 +153,10 @@ export default function BlendFeedPage() {
                 {data.items.map(({ post, reason }) => (
                   <div key={post.id}>
                     <p className="mb-1.5 flex items-center gap-1.5 px-1 text-xs font-semibold text-[var(--z-muted)]">
-                      <span aria-hidden>🫶</span> {reasonText(reason, t)}
+                      <span aria-hidden className="inline-flex shrink-0 align-middle">
+                        <BlendIcon size={14} />
+                      </span>{" "}
+                      {reasonText(reason, t)}
                     </p>
                     <FeedPostCard post={post} />
                   </div>

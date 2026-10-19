@@ -15,6 +15,7 @@ import { MediaFrame } from "@/components/media/media-frame";
 import { MediaLightbox } from "@/components/media/media-lightbox";
 import { REACTIONS } from "./message-actions";
 import { Avatar } from "@/components/profile/avatar";
+import { LockIcon } from "@/components/ui/icons";
 
 export type LocalMessage = Omit<ChatMessage, "clientId"> & {
   pending?: boolean;
@@ -375,7 +376,7 @@ function MessageBubble({
       : null);
   const encrypted = isEncryptedPayload(m.text);
   const displayText = encrypted
-    ? m.decryptedText ?? "🔒 Encrypted message"
+    ? m.decryptedText ?? "Encrypted message"
     : m.text;
   const senderName =
     peer?.fullName?.trim() ||
@@ -706,7 +707,7 @@ function MessageBubble({
                 ].join(" ")}
                 title="End-to-end encrypted"
               >
-                🔒
+                <LockIcon size={10} aria-hidden />
               </span>
             ) : null}
           </p>
@@ -1258,9 +1259,9 @@ export function MessageList({
             />
           ) : null}
           {encryptionOn ? (
-            <p className="mx-auto mb-2 max-w-xs rounded-full bg-[var(--z-accent-soft)] px-3 py-1.5 text-center text-[11px] leading-snug text-[var(--z-muted)]">
-              🔒 Messages and calls are end-to-end encrypted. Only people in this
-              chat can read them.
+            <p className="mx-auto mb-2 flex max-w-xs items-start justify-center gap-1.5 rounded-full bg-[var(--z-accent-soft)] px-3 py-1.5 text-center text-[11px] leading-snug text-[var(--z-muted)]">
+              <LockIcon size={12} className="mt-0.5 shrink-0" aria-hidden />
+              <span>Messages and calls are end-to-end encrypted. Only people in this chat can read them.</span>
             </p>
           ) : null}
           <div ref={bottomRef} className="h-1" />

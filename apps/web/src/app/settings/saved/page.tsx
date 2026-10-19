@@ -11,6 +11,7 @@ import { CollectionCover } from "@/components/saved/collection-cover";
 import { SaveToCollectionSheet } from "@/components/saved/save-to-collection-sheet";
 import { BottomSheet, SheetItem } from "@/components/ui/bottom-sheet";
 import { toast } from "@/components/ui/toaster";
+import { CheckIcon } from "@/components/ui/icons";
 
 type Meta = {
   collections: SaveCollection[];
@@ -341,7 +342,7 @@ function CollectionView({
                       on ? "bg-[var(--z-accent)] text-[var(--z-ink-fg)]" : "bg-black/25",
                     ].join(" ")}
                   >
-                    {on ? "✓" : ""}
+                    {on ? <CheckIcon size={14} aria-hidden /> : null}
                   </span>
                 ) : null}
                 {selecting && on ? <span className="absolute inset-0 bg-white/25" /> : null}

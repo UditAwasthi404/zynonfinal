@@ -32,6 +32,7 @@ import {
 import { PostMenu } from "./post-menu";
 import { CommunityNoteBox } from "./community-notes";
 import { SaveToCollectionSheet } from "@/components/saved/save-to-collection-sheet";
+import { MusicIcon } from "@/components/ui/icons";
 
 function renderCaptionWithTags(text: string) {
   const parts = text.split(/(#[A-Za-z0-9_]{1,50})/g);
@@ -416,9 +417,10 @@ export function FeedPostCard({
         {post.audioTitle ? (
           <Link
             href={`/audio/${encodeURIComponent(post.audioTitle)}${post.isReel ? `?from=${post.id}` : ""}`}
-            className="mb-2 block truncate text-[12px] text-[var(--z-muted)] hover:text-[var(--z-text,inherit)] hover:underline"
+            className="mb-2 inline-flex max-w-full items-center gap-1 truncate text-[12px] text-[var(--z-muted)] hover:text-[var(--z-text,inherit)] hover:underline"
           >
-            ♪ {post.audioTitle}
+            <MusicIcon size={12} className="shrink-0" aria-hidden />
+            {post.audioTitle}
           </Link>
         ) : null}
 

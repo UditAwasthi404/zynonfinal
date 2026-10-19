@@ -13,6 +13,7 @@ import {
 import { Toggle } from "@/components/settings/toggle";
 import { toast } from "@/components/ui/toaster";
 import { SETTINGS_EVENT, formatDuration } from "@/components/wellbeing/usage-tracker";
+import { MoonIcon } from "@/components/ui/icons";
 
 const LIMITS = [0, 15, 30, 45, 60, 90, 120, 180];
 const DAY_LABEL = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "UTC" });
@@ -192,7 +193,7 @@ export default function TimeManagementPage() {
                 ].join(" ")}
                 aria-hidden
               >
-                ☾
+                <MoonIcon size={20} aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-semibold">{quiet?.active ? "Quiet mode is on" : "Quiet mode is off"}</p>
@@ -291,7 +292,7 @@ export default function TimeManagementPage() {
                 id="quiet-status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value.slice(0, 80))}
-                placeholder="Studying — back after exams 📚"
+                placeholder="Studying — back after exams"
                 className="h-10 flex-1 rounded-lg border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm"
               />
               <button

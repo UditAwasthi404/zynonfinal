@@ -1,6 +1,7 @@
 "use client";
 
 import type { MouseEvent } from "react";
+import { MusicIcon } from "@/components/ui/icons";
 
 type Props = {
   title: string;
@@ -67,7 +68,7 @@ export function MusicChip({
         aria-label={`Song: ${title}`}
       >
         <span aria-hidden className={playing && !muted ? "z-music-bounce" : ""}>
-          ♪
+          <MusicIcon size={12} />
         </span>
         <span className="truncate">{title}</span>
         {muted ? (

@@ -9,6 +9,7 @@ import { Modal } from "@/components/profile/modal";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { UserRowSkeleton } from "@/components/ui/skeleton";
+import { CheckIcon } from "@/components/ui/icons";
 
 export type RecipientRow =
   | {
@@ -287,7 +288,7 @@ export function RecipientPicker({
                         ].join(" ")}
                         aria-hidden
                       >
-                        {on ? "✓" : null}
+                        {on ? <CheckIcon size={12} aria-hidden /> : null}
                       </span>
                     </button>
                   </li>

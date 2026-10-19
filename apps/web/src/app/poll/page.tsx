@@ -11,6 +11,7 @@ import { Input, Textarea } from "@/components/ui/field";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/auth-provider";
 import { useUploadQueue } from "@/providers/upload-queue-provider";
+import { ChartIcon, CloseIcon, ImageIcon } from "@/components/ui/icons";
 
 const THEMES = [
   ["#6d28d9", "#db2777"],
@@ -97,7 +98,7 @@ async function renderCard(
   ctx.shadowBlur = 0;
   ctx.font = `600 38px "DM Sans", system-ui, sans-serif`;
   ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.fillText(`📊 ${label}`, 80, photo ? top - lh : 120);
+  ctx.fillText(label, 80, photo ? top - lh : 120);
 }
 
 export default function NewPollPage() {
@@ -177,7 +178,10 @@ export default function NewPollPage() {
     <AppShell>
       <main className="z-main z-enter mx-auto max-w-xl">
         <header className="mb-5">
-          <h1 className="z-page-title">📊 {t("New poll")}</h1>
+          <h1 className="z-page-title inline-flex items-center gap-2">
+            <ChartIcon size={22} aria-hidden />
+            {t("New poll")}
+          </h1>
           <p className="z-page-sub">{t("Ask your followers anything. Results update live as people vote.")}</p>
         </header>
 
@@ -210,9 +214,10 @@ export default function NewPollPage() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className={`rounded-full border border-[var(--z-border)] px-3 py-1.5 text-sm font-semibold ${photo ? "bg-[var(--z-text)] text-[var(--z-bg)]" : "text-[var(--z-text)]"}`}
+              className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--z-border)] px-3 py-1.5 text-sm font-semibold ${photo ? "bg-[var(--z-text)] text-[var(--z-bg)]" : "text-[var(--z-text)]"}`}
             >
-              🖼 {photo ? t("Change photo") : t("Use a photo")}
+              <ImageIcon size={16} aria-hidden />
+              {photo ? t("Change photo") : t("Use a photo")}
             </button>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
           </div>
@@ -248,7 +253,7 @@ export default function NewPollPage() {
                       className="z-icon-btn"
                       onClick={() => setOptions((prev) => prev.filter((_, j) => j !== i))}
                     >
-                      ✕
+                      <CloseIcon size={16} aria-hidden />
                     </button>
                   ) : null}
                 </div>

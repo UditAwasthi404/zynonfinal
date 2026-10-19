@@ -6,6 +6,7 @@ import type { CommunityNoteShown, CommunityNotesList } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { toast } from "@/components/ui/toaster";
+import { ThumbsDownIcon, ThumbsUpIcon } from "@/components/ui/icons";
 
 function hostOf(url: string): string {
   try {
@@ -225,7 +226,10 @@ export function CommunityNotesSheet({
                             onClick={() => void rate(n.id, n.myRating === true ? null : true)}
                             className={`rounded-full border px-2.5 py-1 font-semibold transition-colors ${n.myRating === true ? "border-emerald-500 bg-emerald-500 text-white" : "border-[var(--z-border)] text-[var(--z-text)] hover:bg-[var(--z-hover)]"}`}
                           >
-                            👍 {t("Helpful")}
+                            <span className="inline-flex items-center gap-1">
+                              <ThumbsUpIcon size={14} aria-hidden />
+                              {t("Helpful")}
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -234,7 +238,10 @@ export function CommunityNotesSheet({
                             onClick={() => void rate(n.id, n.myRating === false ? null : false)}
                             className={`rounded-full border px-2.5 py-1 font-semibold transition-colors ${n.myRating === false ? "border-rose-500 bg-rose-500 text-white" : "border-[var(--z-border)] text-[var(--z-text)] hover:bg-[var(--z-hover)]"}`}
                           >
-                            👎 {t("Not helpful")}
+                            <span className="inline-flex items-center gap-1">
+                              <ThumbsDownIcon size={14} aria-hidden />
+                              {t("Not helpful")}
+                            </span>
                           </button>
                         </span>
                       ) : null}

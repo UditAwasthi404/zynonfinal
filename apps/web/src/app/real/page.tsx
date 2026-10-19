@@ -8,6 +8,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useUploadQueue } from "@/providers/upload-queue-provider";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { toast } from "@/components/ui/toaster";
+import { BoltIcon, CloseIcon } from "@/components/ui/icons";
 
 type Phase = "idle" | "starting" | "live" | "capturing" | "review" | "error";
 type Shot = { canvas: HTMLCanvasElement; mirrored: boolean };
@@ -297,10 +298,11 @@ export default function RealPage() {
     <div className="fixed inset-0 z-[100] flex flex-col bg-black text-white">
       <header className="flex items-center justify-between px-4 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top,0px))]">
         <Link href="/" className="rounded-full px-3 py-1.5 text-sm font-semibold text-white/80 hover:bg-white/10" aria-label={t("Close")}>
-          ✕
+          <CloseIcon size={18} aria-hidden />
         </Link>
-        <h1 className="text-lg font-bold tracking-tight">
-          ⚡ {t("Real")}
+        <h1 className="inline-flex items-center gap-1.5 text-lg font-bold tracking-tight">
+          <BoltIcon size={20} aria-hidden />
+          {t("Real")}
         </h1>
         <span className="w-10" />
       </header>
@@ -338,7 +340,9 @@ export default function RealPage() {
           ) : null}
           {phase === "idle" || phase === "error" ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
-              <div className="grid h-20 w-20 place-items-center rounded-full bg-white/10 text-4xl">⚡</div>
+              <div className="grid h-20 w-20 place-items-center rounded-full bg-white/10 text-white">
+                <BoltIcon size={40} aria-hidden />
+              </div>
               <div>
                 <p className="text-xl font-bold">{t("Two sides, one moment")}</p>
                 <p className="mt-1 text-sm text-white/70">

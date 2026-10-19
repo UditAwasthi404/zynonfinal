@@ -14,6 +14,17 @@ import { ApiError, api, type Friendship } from "@/lib/api";
 import { cld } from "@/lib/media-url";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/auth-provider";
+import type { ReactNode } from "react";
+import {
+  BlendIcon,
+  CommentIcon,
+  FlameIcon,
+  HandsIcon,
+  HeartIcon,
+  MailIcon,
+  PlusIcon,
+  WaveIcon,
+} from "@/components/ui/icons";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -28,15 +39,15 @@ function duration(iso: string, t: ReturnType<typeof useT>) {
   return t("{n} years", { n: Math.floor(months / 12) });
 }
 
-const TIMELINE: Record<string, { icon: string; text: string }> = {
-  you_followed: { icon: "➕", text: "You followed @{u}" },
-  they_followed: { icon: "👋", text: "@{u} followed you" },
-  friends: { icon: "🤝", text: "You became friends" },
-  first_like_given: { icon: "❤️", text: "Your first like on their post" },
-  first_like_received: { icon: "💛", text: "Their first like on your post" },
-  first_comment_given: { icon: "💬", text: "Your first comment on their post" },
-  first_comment_received: { icon: "🗨️", text: "Their first comment on your post" },
-  first_chat: { icon: "✉️", text: "You started chatting" },
+const TIMELINE: Record<string, { icon: ReactNode; text: string }> = {
+  you_followed: { icon: <PlusIcon size={12} />, text: "You followed @{u}" },
+  they_followed: { icon: <WaveIcon size={12} />, text: "@{u} followed you" },
+  friends: { icon: <HandsIcon size={12} />, text: "You became friends" },
+  first_like_given: { icon: <HeartIcon size={12} filled />, text: "Your first like on their post" },
+  first_like_received: { icon: <HeartIcon size={12} filled className="text-amber-400" />, text: "Their first like on your post" },
+  first_comment_given: { icon: <CommentIcon size={12} />, text: "Your first comment on their post" },
+  first_comment_received: { icon: <CommentIcon size={12} />, text: "Their first comment on your post" },
+  first_chat: { icon: <MailIcon size={12} />, text: "You started chatting" },
 };
 
 export default function FriendshipPage() {
@@ -114,7 +125,10 @@ export default function FriendshipPage() {
                       : t("You don’t follow each other yet")}
               </p>
               {data.streak > 1 ? (
-                <p className="mt-1 text-sm font-semibold text-orange-500">🔥 {t("{n}-day chat streak", { n: data.streak })}</p>
+                <p className="mt-1 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-orange-500">
+                  <FlameIcon size={16} aria-hidden />
+                  {t("{n}-day chat streak", { n: data.streak })}
+                </p>
               ) : null}
               <div className="mt-4 flex justify-center gap-2">
                 <Link href={data.conversationId ? `/messages/${data.conversationId}` : `/messages?to=${encodeURIComponent(data.user.username)}`}>
@@ -122,7 +136,10 @@ export default function FriendshipPage() {
                 </Link>
                 {data.blend?.status === "ACTIVE" ? (
                   <Link href={`/blend/${data.blend.id}`}>
-                    <Button size="sm">🫶 {t("Open Blend")}</Button>
+                    <Button size="sm" className="inline-flex items-center gap-1.5">
+                      <BlendIcon size={14} aria-hidden />
+                      {t("Open Blend")}
+                    </Button>
                   </Link>
                 ) : data.blend?.status === "PENDING" ? (
                   data.blend.outgoing ? (
@@ -131,8 +148,9 @@ export default function FriendshipPage() {
                     <Link href="/blend"><Button size="sm">{t("Accept Blend invite")}</Button></Link>
                   )
                 ) : data.youFollow && data.followsYou ? (
-                  <Button size="sm" onClick={() => void startBlend()} disabled={busy} data-testid="friendship-blend">
-                    🫶 {t("Start a Blend")}
+                  <Button size="sm" onClick={() => void startBlend()} disabled={busy} data-testid="friendship-blend" className="inline-flex items-center gap-1.5">
+                    <BlendIcon size={14} aria-hidden />
+                    {t("Start a Blend")}
                   </Button>
                 ) : null}
               </div>

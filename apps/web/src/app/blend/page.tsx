@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/toaster";
 import { ApiError, api, type BlendList, type BlendUser } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/auth-provider";
+import { BlendIcon } from "@/components/ui/icons";
 
 export default function BlendHubPage() {
   const t = useT();
@@ -69,7 +70,10 @@ export default function BlendHubPage() {
       <main className="z-main z-enter mx-auto max-w-xl">
         <header className="mb-5 flex items-start justify-between gap-3">
           <div>
-            <h1 className="z-page-title">🫶 {t("Blend")}</h1>
+            <h1 className="z-page-title inline-flex items-center gap-2">
+              <BlendIcon size={22} aria-hidden />
+              {t("Blend")}
+            </h1>
             <p className="z-page-sub">
               {t("A feed you share with one friend — built from what you both like, the people you both follow and the tags you both love.")}
             </p>

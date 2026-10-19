@@ -13,6 +13,7 @@ import { EmptyIcon } from "@/components/ui/empty-icon";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { NotificationRowSkeleton } from "@/components/ui/skeleton";
 import { formatPostTime } from "@/components/feed/comment-tree";
+import { MegaphoneIcon } from "@/components/ui/icons";
 
 /** Broadcast channels: the ones you run and the ones you've joined. */
 export default function ChannelsPage() {
@@ -72,7 +73,7 @@ export default function ChannelsPage() {
           aria-hidden
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--z-surface-soft)] text-[18px]"
         >
-          📣
+          <MegaphoneIcon size={20} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">

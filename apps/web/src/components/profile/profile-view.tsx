@@ -23,6 +23,7 @@ import { ProfileChannels } from "@/components/channels/profile-channels";
 import { CampusBadges } from "@/components/channels/campus-badges";
 import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
 import { PostsGrid } from "./posts-grid";
+import { HandsIcon, MusicIcon } from "@/components/ui/icons";
 import { compactCount } from "@/lib/format";
 import { ProfileTabs, type ProfileTab } from "./profile-tabs";
 
@@ -365,7 +366,7 @@ export function ProfileView({ username }: { username: string }) {
                             className="h-9 px-3 text-sm"
                             data-testid="friendship-btn"
                           >
-                            🤝
+                            <HandsIcon size={16} aria-hidden />
                           </Button>
                         </Link>
                       ) : null}
@@ -452,7 +453,10 @@ export function ProfileView({ username }: { username: string }) {
                   onClick={() => setEditOpen(true)}
                   className="mt-5 w-full rounded-xl border border-dashed border-[var(--z-border-strong)] px-4 py-3 text-left text-[13px] text-[var(--z-muted)] hover:bg-[var(--z-hover)]"
                 >
-                  ♪ {t("Add profile music — search, play, download in your browser")}
+                  <span className="inline-flex items-center gap-2">
+                    <MusicIcon size={16} aria-hidden />
+                    {t("Add profile music — search, play, download in your browser")}
+                  </span>
                 </button>
               ) : null}
               <ProfileChannels

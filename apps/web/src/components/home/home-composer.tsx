@@ -3,6 +3,7 @@
 import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { Avatar } from "@/components/profile/avatar";
+import { BoltIcon, ChartIcon } from "@/components/ui/icons";
 
 export function HomeComposer({
   username,
@@ -40,7 +41,7 @@ export function HomeComposer({
         title={t("Post a Real")}
         className="flex shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-[11px] font-bold transition-transform active:scale-[0.97]"
       >
-        <span className="text-lg leading-none">⚡</span>
+        <BoltIcon size={18} className="text-[var(--z-text)]" />
         <span className="mt-0.5">{t("Real")}</span>
       </Link>
       <Link
@@ -49,7 +50,7 @@ export function HomeComposer({
         title={t("Start a poll")}
         className="flex shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-3 text-[11px] font-bold transition-transform active:scale-[0.97]"
       >
-        <span className="text-lg leading-none">📊</span>
+        <ChartIcon size={18} className="text-[var(--z-text)]" />
         <span className="mt-0.5">{t("Poll")}</span>
       </Link>
     </section>

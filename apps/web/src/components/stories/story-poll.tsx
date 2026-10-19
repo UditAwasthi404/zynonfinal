@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { StoryPollResult } from "@/lib/types";
 import { toast } from "@/components/ui/toaster";
+import { CheckIcon } from "@/components/ui/icons";
 
 /**
  * Interactive poll sticker: tap an option to vote, then everyone's split
@@ -93,9 +94,9 @@ export function StoryPoll({
                   style={{ width: `${pct}%` }}
                 />
               ) : null}
-              <span className="relative truncate">
+              <span className="relative inline-flex min-w-0 items-center gap-1 truncate">
                 {o}
-                {mine ? " ✓" : ""}
+                {mine ? <CheckIcon size={12} className="shrink-0 text-[var(--z-accent)]" aria-hidden /> : null}
               </span>
               {showResults ? (
                 <span className="relative ml-2 tabular-nums">{pct}%</span>

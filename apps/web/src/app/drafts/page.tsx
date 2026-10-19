@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { cld } from "@/lib/media-url";
 import { useT } from "@/lib/i18n";
 import { timeAgo } from "@/lib/time-ago";
+import { PencilIcon } from "@/components/ui/icons";
 import type { PostDraft } from "@/lib/types";
 
 function isVideoUrl(url: string) {
@@ -118,8 +119,8 @@ export default function DraftsPage() {
                     <img src={cld(media[0], { w: 240 })} alt="" className="h-full w-full object-cover" />
                   )
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center text-3xl text-[var(--z-muted)]" aria-hidden>
-                    ✎
+                  <span className="flex h-full w-full items-center justify-center text-[var(--z-muted)]" aria-hidden>
+                    <PencilIcon size={32} />
                   </span>
                 )}
                 {media.length > 1 ? (

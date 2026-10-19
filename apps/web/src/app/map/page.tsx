@@ -10,6 +10,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Avatar } from "@/components/profile/avatar";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { toast } from "@/components/ui/toaster";
+import { GhostIcon, LockIcon, PinIcon } from "@/components/ui/icons";
 
 type Audience = "MUTUALS" | "CLOSE_FRIENDS";
 
@@ -150,8 +151,8 @@ export default function FriendMapPage() {
             <p className="text-sm text-[var(--z-muted)]">Loading…</p>
           ) : me.ghost && !editing ? (
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--z-surface-soft)] text-xl" aria-hidden>
-                👻
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--z-surface-soft)] text-[var(--z-muted)]" aria-hidden>
+                <GhostIcon size={22} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-semibold">You&apos;re in ghost mode</p>
@@ -167,8 +168,8 @@ export default function FriendMapPage() {
             </div>
           ) : !editing && me.city ? (
             <div className="flex flex-wrap items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--z-accent)] text-xl text-[var(--z-ink-fg)]" aria-hidden>
-                📍
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--z-accent)] text-[var(--z-ink-fg)]" aria-hidden>
+                <PinIcon size={22} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-semibold">
@@ -356,8 +357,9 @@ export default function FriendMapPage() {
                 Show all cities
               </button>
             ) : null}
-            <p className="mt-4 text-[12px] leading-relaxed text-[var(--z-muted)]">
-              🔒 Only people who also share appear here. We store a city, never GPS. Sharing expires on its own, and blocked accounts never see you.
+            <p className="mt-4 inline-flex gap-1.5 text-[12px] leading-relaxed text-[var(--z-muted)]">
+              <LockIcon size={14} className="mt-0.5 shrink-0" aria-hidden />
+              <span>Only people who also share appear here. We store a city, never GPS. Sharing expires on its own, and blocked accounts never see you.</span>
             </p>
           </section>
         </div>

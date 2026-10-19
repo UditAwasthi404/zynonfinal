@@ -10,6 +10,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { NotificationRowSkeleton } from "@/components/ui/skeleton";
+import { GradCapIcon } from "@/components/ui/icons";
 
 function CommunityRow({ c }: { c: Community }) {
   return (
@@ -22,7 +23,7 @@ function CommunityRow({ c }: { c: Community }) {
           aria-hidden
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--z-surface-soft)] text-[20px]"
         >
-          🎓
+          <GradCapIcon size={22} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-semibold">{c.name}</span>

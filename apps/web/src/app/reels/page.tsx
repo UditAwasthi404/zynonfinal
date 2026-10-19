@@ -17,6 +17,7 @@ import { claimPlayback } from "@/lib/music-playback";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { MusicIcon } from "@/components/ui/icons";
 import { Avatar } from "@/components/profile/avatar";
 import {
   LazyCommentsModal as CommentsModal,
@@ -612,8 +613,8 @@ export default function ReelsPage() {
                               decoding="async"
                             />
                           ) : (
-                            <span className="flex h-full w-full items-center justify-center text-sm text-white">
-                              ♪
+                            <span className="flex h-full w-full items-center justify-center text-white">
+                              <MusicIcon size={16} aria-hidden />
                             </span>
                           )}
                         </span>
@@ -641,7 +642,10 @@ export default function ReelsPage() {
                             href={`/audio/${encodeURIComponent(post.audioTitle)}?from=${post.id}`}
                             className="mt-1.5 block truncate text-[12px] text-white/75 hover:text-white hover:underline"
                           >
-                            ♪ {post.audioTitle}
+                            <span className="inline-flex items-center gap-1">
+                              <MusicIcon size={12} aria-hidden />
+                              {post.audioTitle}
+                            </span>
                           </Link>
                         ) : null}
                       </div>
@@ -651,7 +655,10 @@ export default function ReelsPage() {
                             href={`/audio/${encodeURIComponent(post.audioTitle)}?from=${post.id}`}
                             className="rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold backdrop-blur-sm hover:bg-white/25"
                           >
-                            ♪ {t("Use audio")}
+                            <span className="inline-flex items-center gap-1">
+                              <MusicIcon size={12} aria-hidden />
+                              {t("Use audio")}
+                            </span>
                           </Link>
                         ) : null}
                         <button

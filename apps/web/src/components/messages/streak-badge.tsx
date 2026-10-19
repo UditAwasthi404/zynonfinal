@@ -1,6 +1,7 @@
 import type { DmStreak } from "@/lib/types";
+import { FlameIcon, HourglassIcon } from "@/components/ui/icons";
 
-/** 🔥N next to a chat; ⏳ when nobody has kept it going today. */
+/** Flame + count next to a chat; hourglass when the streak is at risk. */
 export function StreakBadge({
   streak,
   className = "",
@@ -22,9 +23,9 @@ export function StreakBadge({
       title={title}
       aria-label={title}
     >
-      <span aria-hidden>🔥</span>
+      <FlameIcon size={12} />
       {streak.count}
-      {streak.atRisk ? <span aria-hidden>⏳</span> : null}
+      {streak.atRisk ? <HourglassIcon size={11} /> : null}
     </span>
   );
 }
@@ -41,13 +42,18 @@ export function StreakWarning({
   return (
     <div
       role="status"
-      className="z-streak-warn shrink-0 border-b border-[var(--z-border)] bg-[var(--z-surface-soft)] px-3 py-1.5 text-center text-[12px] font-medium"
+      className="z-streak-warn flex shrink-0 items-center justify-center gap-1.5 border-b border-[var(--z-border)] bg-[var(--z-surface-soft)] px-3 py-1.5 text-center text-[12px] font-medium"
     >
-      ⏳ Your {streak.count}-day 🔥 streak with {name} ends in{" "}
-      {streak.hoursLeft < 1 ? "under an hour" : `${streak.hoursLeft}h`}
-      {streak.waitingOnThem
-        ? ` — waiting for ${name} to reply`
-        : " — send a message to keep it"}
+      <HourglassIcon size={12} className="shrink-0" />
+      <span>
+        Your {streak.count}-day{" "}
+        <FlameIcon size={12} className="inline-block align-[-2px]" /> streak with{" "}
+        {name} ends in{" "}
+        {streak.hoursLeft < 1 ? "under an hour" : `${streak.hoursLeft}h`}
+        {streak.waitingOnThem
+          ? ` — waiting for ${name} to reply`
+          : " — send a message to keep it"}
+      </span>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { CheckIcon, CloseIcon, WarningIcon } from "@/components/ui/icons";
 
 type Tone = "error" | "warning" | "info" | "success";
 
@@ -14,11 +15,15 @@ const toneClass: Record<Tone, string> = {
     "border-[color-mix(in_srgb,var(--z-success)_35%,transparent)] bg-[color-mix(in_srgb,var(--z-success)_10%,transparent)] text-[var(--z-success)]",
 };
 
-const icons: Record<Tone, string> = {
-  error: "✕",
-  warning: "!",
-  info: "i",
-  success: "✓",
+const icons: Record<Tone, ReactNode> = {
+  error: <CloseIcon size={11} />,
+  warning: <WarningIcon size={11} />,
+  info: (
+    <span className="text-[11px] font-bold leading-none" aria-hidden>
+      i
+    </span>
+  ),
+  success: <CheckIcon size={11} />,
 };
 
 type Props = {

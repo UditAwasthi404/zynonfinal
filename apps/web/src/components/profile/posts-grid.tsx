@@ -9,6 +9,7 @@ import { setPostNav } from "@/lib/post-nav";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Button } from "@/components/ui/button";
 import { compactCount } from "@/lib/format";
+import { CheckIcon } from "@/components/ui/icons";
 
 export function PostsGrid({
   posts,
@@ -162,7 +163,7 @@ export function PostsGrid({
                       : "border-white/80 bg-black/35",
                   ].join(" ")}
                 >
-                  {isSelected ? "✓" : ""}
+                  {isSelected ? <CheckIcon size={14} aria-hidden /> : null}
                 </span>
               ) : null}
             </>

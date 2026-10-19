@@ -13,6 +13,7 @@ import { UserRowSkeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toaster";
+import { StarIcon } from "@/components/ui/icons";
 
 const CF_GREEN = "#0b7a2e";
 
@@ -27,7 +28,7 @@ function StarBadge() {
       className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] text-white"
       style={{ background: CF_GREEN }}
     >
-      ★
+      <StarIcon size={11} filled aria-hidden />
     </span>
   );
 }

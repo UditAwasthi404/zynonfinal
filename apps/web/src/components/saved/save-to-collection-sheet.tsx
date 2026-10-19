@@ -6,6 +6,7 @@ import type { SaveCollection } from "@/lib/types";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { toast } from "@/components/ui/toaster";
 import { CollectionCover } from "./collection-cover";
+import { CheckIcon } from "@/components/ui/icons";
 
 /**
  * Pick (or create) the collection a saved post belongs to. Saves the post
@@ -96,7 +97,7 @@ export function SaveToCollectionSheet({
                     <CollectionCover covers={c.covers} />
                     {current === c.id ? (
                       <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--z-accent)] text-[11px] font-bold text-[var(--z-ink-fg)]">
-                        ✓
+                        <CheckIcon size={12} aria-hidden />
                       </span>
                     ) : null}
                   </span>

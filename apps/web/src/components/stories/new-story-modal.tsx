@@ -18,6 +18,7 @@ import {
 } from "@/components/create/prepare-media";
 import { Field, Input } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { MusicIcon, StarIcon } from "@/components/ui/icons";
 
 const ACCEPT =
   "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime";
@@ -392,7 +393,10 @@ export function NewStoryModal({
                   showMusic ? { background: "var(--z-create-grad)" } : undefined
                 }
               >
-                ♪ Music
+                <span className="inline-flex items-center gap-1.5">
+                  <MusicIcon size={14} aria-hidden />
+                  Music
+                </span>
               </button>
             </div>
 
@@ -521,7 +525,14 @@ export function NewStoryModal({
                             : { background: "var(--z-surface-2, var(--z-border))" }
                         }
                       >
-                        {opt.cf ? "★" : "◎"}
+                        {opt.cf ? (
+                          <StarIcon size={14} filled aria-hidden />
+                        ) : (
+                          <span
+                            className="h-3.5 w-3.5 rounded-full border-2 border-current"
+                            aria-hidden
+                          />
+                        )}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[14px] font-semibold">{t(opt.label)}</span>
@@ -588,11 +599,18 @@ export function NewStoryModal({
 
             <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4 text-[13px] text-[var(--z-muted)]">
               <p className="font-semibold text-[var(--z-text)]">{t("Ready to share")}</p>
-              <p className="mt-1">
-                {t("Expires in {n}h", { n: ttlHours })} ·{" "}
-                {closeFriendsOnly ? t("Close Friends") : t("Followers who can view")}
-                {caption.trim() ? ` · ${t("caption on")}` : ""}
-                {musicTrack ? ` · ♪ ${trackLabel(musicTrack)}` : ""}
+              <p className="mt-1 inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
+                <span>
+                  {t("Expires in {n}h", { n: ttlHours })} ·{" "}
+                  {closeFriendsOnly ? t("Close Friends") : t("Followers who can view")}
+                  {caption.trim() ? ` · ${t("caption on")}` : ""}
+                </span>
+                {musicTrack ? (
+                  <span className="inline-flex items-center gap-1">
+                    · <MusicIcon size={12} aria-hidden />
+                    {trackLabel(musicTrack)}
+                  </span>
+                ) : null}
               </p>
             </div>
           </div>

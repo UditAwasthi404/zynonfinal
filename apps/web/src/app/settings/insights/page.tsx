@@ -8,6 +8,7 @@ import { cld } from "@/lib/media-url";
 import { useT } from "@/lib/i18n";
 import { SettingsPage, SettingsCard } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
+import { BookmarkIcon, CommentIcon, EyeIcon, HeartIcon } from "@/components/ui/icons";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -247,10 +248,22 @@ export default function InsightsPage() {
                             {p.isReel ? <span className="absolute right-1.5 top-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">{t("Reel")}</span> : null}
                           </div>
                           <div className="grid grid-cols-4 gap-0.5 px-2 py-1.5 text-center text-[10px] leading-tight text-[var(--z-muted)]">
-                            <span title={t("Views")}>👁 {compact(p.views)}</span>
-                            <span title={t("Likes")}>♥ {compact(p.likes)}</span>
-                            <span title={t("Comments")}>💬 {compact(p.comments)}</span>
-                            <span title={t("Saves")}>🔖 {compact(p.saves)}</span>
+                            <span className="inline-flex items-center justify-center gap-0.5" title={t("Views")}>
+                              <EyeIcon size={11} aria-hidden />
+                              {compact(p.views)}
+                            </span>
+                            <span className="inline-flex items-center justify-center gap-0.5" title={t("Likes")}>
+                              <HeartIcon size={11} filled aria-hidden />
+                              {compact(p.likes)}
+                            </span>
+                            <span className="inline-flex items-center justify-center gap-0.5" title={t("Comments")}>
+                              <CommentIcon size={11} aria-hidden />
+                              {compact(p.comments)}
+                            </span>
+                            <span className="inline-flex items-center justify-center gap-0.5" title={t("Saves")}>
+                              <BookmarkIcon size={11} filled aria-hidden />
+                              {compact(p.saves)}
+                            </span>
                           </div>
                         </Link>
                       </li>

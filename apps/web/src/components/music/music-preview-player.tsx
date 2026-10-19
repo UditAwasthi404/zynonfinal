@@ -9,6 +9,7 @@ import {
   isCorsAudio,
   releasePlayback,
 } from "@/lib/music-playback";
+import { MusicIcon } from "@/components/ui/icons";
 
 export type MusicPlayTrack = {
   title: string;
@@ -206,7 +207,10 @@ export function MusicPreviewPlayer({
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold tracking-[-0.01em]">
-            ♪ {track.title}
+            <span className="inline-flex items-center gap-1.5">
+              <MusicIcon size={14} aria-hidden />
+              {track.title}
+            </span>
           </p>
           {track.artist ? (
             <p className="truncate text-[11px] text-[var(--z-muted)]">

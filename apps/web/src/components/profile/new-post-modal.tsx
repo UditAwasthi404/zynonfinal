@@ -28,6 +28,12 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import {
+  MusicIcon,
+  PinIcon,
+  StickerIcon,
+  UsersIcon,
+} from "@/components/ui/icons";
 
 const ACCEPT =
   "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime";
@@ -632,16 +638,11 @@ export function NewPostModal({
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
-                      ["music", showMusic, setShowMusic, "♪ Music"],
-                      ["collab", showCollab, setShowCollab, "👥 Collaborate"],
-                      [
-                        "stickers",
-                        showStickers,
-                        setShowStickers,
-                        "✦ Stickers",
-                      ],
+                      ["music", showMusic, setShowMusic, "Music", MusicIcon],
+                      ["collab", showCollab, setShowCollab, "Collab", UsersIcon],
+                      ["stickers", showStickers, setShowStickers, "Stickers", StickerIcon],
                     ] as const
-                  ).map(([id, on, setOn, label]) => (
+                  ).map(([id, on, setOn, label, Icon]) => (
                     <button
                       key={id}
                       type="button"
@@ -656,7 +657,10 @@ export function NewPostModal({
                         on ? { background: "var(--z-create-grad)" } : undefined
                       }
                     >
-                      {t(label)}
+                      <span className="inline-flex items-center gap-1.5">
+                        <Icon size={14} aria-hidden />
+                        {t(label)}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -814,10 +818,10 @@ export function NewPostModal({
                 <Field label={t("Add location")}>
                   <div className="relative">
                     <span
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--z-muted)]"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--z-muted)]"
                       aria-hidden
                     >
-                      📍
+                      <PinIcon size={16} />
                     </span>
                     <Input
                       value={location}

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { ChannelCard } from "@/lib/types";
 import { toast } from "@/components/ui/toaster";
+import { MegaphoneIcon } from "@/components/ui/icons";
 
 /** Broadcast channels a creator runs, shown on their profile with Join. */
 export function ProfileChannels({
@@ -62,7 +63,7 @@ export function ProfileChannels({
             aria-hidden
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--z-surface-soft)] text-[16px]"
           >
-            📣
+            <MegaphoneIcon size={18} aria-hidden />
           </span>
           <Link href={`/channels/${c.id}`} className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold">{c.name}</p>

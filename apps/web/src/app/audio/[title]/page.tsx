@@ -14,6 +14,7 @@ import { EmptyIcon } from "@/components/ui/empty-icon";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { LazyNewPostModal } from "@/components/lazy-modals";
 import { useT } from "@/lib/i18n";
+import { HeartIcon, MusicIcon } from "@/components/ui/icons";
 
 function compact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
@@ -128,8 +129,9 @@ function AudioPageInner() {
                 />
               ) : null}
               <div className="min-w-0 flex-1 text-center sm:text-left">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--z-muted,#6b7280)]">
-                  ♪ {t("Audio")}
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--z-muted,#6b7280)]">
+                  <MusicIcon size={14} aria-hidden />
+                  {t("Audio")}
                 </p>
                 <h1 className="mt-1 break-words text-2xl font-bold">{data.title}</h1>
                 {data.artist ? (
@@ -214,7 +216,8 @@ function AudioPageInner() {
                           </span>
                         ) : null}
                         <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 text-xs font-semibold text-white drop-shadow">
-                          ♥ {compact(p.likesCount ?? 0)}
+                          <HeartIcon size={12} filled aria-hidden />
+                          {compact(p.likesCount ?? 0)}
                         </span>
                         {p.author ? (
                           <span className="absolute bottom-1.5 right-1.5 max-w-[60%] truncate text-[11px] text-white/90 drop-shadow">

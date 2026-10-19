@@ -37,6 +37,7 @@ import {
 import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
+import { LockIcon } from "@/components/ui/icons";
 import { useCall } from "@/providers/call-provider";
 import { StreakBadge, StreakWarning } from "@/components/messages/streak-badge";
 import { PeerQuietBanner } from "@/components/wellbeing/peer-quiet-banner";
@@ -1512,9 +1513,9 @@ export function ConversationView({
                 </button>
                 {encryptionOn ? (
                   <>
-                    <p className="rounded-[10px] bg-[var(--z-accent-soft)] px-3 py-2.5 text-xs leading-relaxed text-[var(--z-muted)]">
-                      🔒 End-to-end encrypted. Only people in this chat can read
-                      these messages.
+                    <p className="flex gap-2 rounded-[10px] bg-[var(--z-accent-soft)] px-3 py-2.5 text-xs leading-relaxed text-[var(--z-muted)]">
+                      <LockIcon size={14} className="mt-0.5 shrink-0" aria-hidden />
+                      <span>End-to-end encrypted. Only people in this chat can read these messages.</span>
                     </p>
                     <button
                       type="button"
