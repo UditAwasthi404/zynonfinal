@@ -12,7 +12,7 @@ import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MusicIcon } from "@/components/ui/icons";
-import { NoteMusicPlayer } from "@/components/notes/note-music-player";
+import { NoteSheet } from "@/components/notes/note-sheet";
 import { toast } from "@/components/ui/toaster";
 
 type Note = Awaited<ReturnType<typeof api.notesTray>>[number];
@@ -231,78 +231,20 @@ export function HomeNotes({
       ) : null}
 
       {selected ? (
-        <div className="fixed inset-0 z-[200] flex items-end justify-center sm:items-center sm:p-4">
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/50"
-            aria-label="Close"
-            onClick={() => setSelected(null)}
-          />
-          <div
-            role="dialog"
-            className="one-sheet relative z-10 w-full max-w-sm border border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow)] sm:rounded-[var(--z-radius)]"
-          >
-            <div className="one-sheet-handle sm:hidden" />
-            <div className="flex items-center gap-3">
-              <Avatar
-                src={selected.user.avatarUrl}
-                name={selected.user.username}
-                size="md"
-                className="!h-11 !w-11 !rounded-full ring-2 ring-[var(--z-accent)]/30"
-              />
-              <div>
-                <p className="font-semibold tracking-tight">
-                  @{selected.user.username}
-                </p>
-                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--z-accent)]">
-                  Note
-                </p>
-              </div>
-            </div>
-            <p className="mt-4 whitespace-pre-wrap text-[18px] font-medium leading-snug">
-              {selected.text}
-            </p>
-            {selected.audioUrl ? (
-              <NoteMusicPlayer
-                noteId={selected.id}
-                audioUrl={selected.audioUrl}
-                audioTitle={selected.audioTitle}
-                active
-              />
-            ) : selected.audioTitle ? (
-              <p className="mt-4 flex items-center gap-2 text-[13px] text-[var(--z-muted)]">
-                <MusicIcon size={14} />
-                {selected.audioTitle}
-              </p>
-            ) : null}
-            {selected.user.id === user.id ? (
-              <button
-                type="button"
-                className="mt-5 w-full rounded-xl bg-[var(--z-danger-soft)] py-3 text-[13px] font-semibold text-[var(--z-danger)]"
-                onClick={() => {
-                  void api
-                    .deleteNote(selected.id)
-                    .then(() => {
-                      setSelected(null);
-                      toast.message("Note removed");
-                      load();
-                    })
-                    .catch(() => toast.error("Couldn't delete note"));
-                }}
-              >
-                Delete
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="mt-5 w-full rounded-xl bg-[var(--z-surface-soft)] py-3 text-[13px] font-semibold"
-                onClick={() => setSelected(null)}
-              >
-                Close
-              </button>
-            )}
-          </div>
-        </div>
+        <NoteSheet
+          note={selected}
+          viewerId={user.id}
+          onClose={() => setSelected(null)}
+          onDeleted={load}
+          onUpdated={(patch) => {
+            setSelected((n) => (n ? { ...n, ...patch } : n));
+            setNotes((list) =>
+              list.map((n) =>
+                n.id === selected.id ? { ...n, ...patch } : n,
+              ),
+            );
+          }}
+        />
       ) : null}
     </section>
   );

@@ -1060,10 +1060,10 @@ export class PostsService {
       await this.prisma.like.create({
         data: { userId: viewerId, postId },
       });
-      void this.notifications.create({
+      void this.notifications.notifyLike({
         recipientId: post.userId,
         actorId: viewerId,
-        type: NotificationType.LIKE,
+        target: 'post',
         postId,
       });
     }

@@ -42,12 +42,46 @@ function formatTime(iso: string, t: TFn) {
   });
 }
 
+function actorName(a: { fullName: string | null; username: string }) {
+  return a.fullName?.trim() || a.username;
+}
+
+function likeNoun(target: "post" | "story" | "note" | undefined, t: TFn) {
+  if (target === "story") return t("story");
+  if (target === "note") return t("note");
+  return t("post");
+}
+
+/** "A, B and 3 others liked your story" */
+function likeCopy(n: NotificationItem, t: TFn) {
+  const agg = n.aggregation;
+  const noun = likeNoun(agg?.target, t);
+  const actors = agg?.actors?.length ? agg.actors : [n.actor];
+  const count = agg?.count ?? 1;
+  const a = actorName(actors[0]!);
+  const b = actors[1] ? actorName(actors[1]) : null;
+
+  if (count <= 1 || !b) {
+    return t("{name} liked your {noun}", { name: a, noun });
+  }
+  if (count === 2) {
+    return t("{a} and {b} liked your {noun}", { a, b, noun });
+  }
+  const others = Math.max(1, count - 2);
+  return t("{a}, {b} and {count} others liked your {noun}", {
+    a,
+    b,
+    count: String(others),
+    noun,
+  });
+}
+
 function notificationCopy(n: NotificationItem, t: TFn) {
-  const name = n.actor.fullName?.trim() || n.actor.username;
+  const name = actorName(n.actor);
   const preview = n.preview ?? "";
   switch (n.type) {
     case "LIKE":
-      return t("{name} liked your post", { name });
+      return likeCopy(n, t);
     case "COMMENT":
       return n.preview
         ? t("{name} commented: {preview}", { name, preview })
@@ -87,6 +121,9 @@ const TYPE_BADGE: Partial<Record<NotificationItem["type"], ReactNode>> = {
 };
 
 function notificationHref(n: NotificationItem) {
+  if (n.link?.startsWith("/p/")) return n.link;
+  if (n.link?.startsWith("/story/")) return "/"; // open stories from home tray
+  if (n.link?.startsWith("/note/")) return "/notes";
   if (n.link && n.link.startsWith("/")) return n.link;
   if (n.type === "FOLLOW_REQUEST") return "/settings/follow-requests";
   if (n.conversationId) return `/messages/${n.conversationId}`;
@@ -209,12 +246,30 @@ export default function NotificationsPage() {
                         ].join(" ")}
                       >
                         <span className="relative shrink-0">
-                          <Avatar
-                            src={n.actor.avatarUrl}
-                            name={n.actor.fullName || n.actor.username}
-                            size="sm"
-                            className="!h-10 !w-10"
-                          />
+                          {n.type === "LIKE" &&
+                          (n.aggregation?.actors?.length ?? 0) > 1 ? (
+                            <span className="relative block h-10 w-[52px]">
+                              <Avatar
+                                src={n.aggregation!.actors[0]!.avatarUrl}
+                                name={actorName(n.aggregation!.actors[0]!)}
+                                size="sm"
+                                className="!absolute left-0 top-0 !h-9 !w-9 ring-2 ring-[var(--z-surface)]"
+                              />
+                              <Avatar
+                                src={n.aggregation!.actors[1]!.avatarUrl}
+                                name={actorName(n.aggregation!.actors[1]!)}
+                                size="sm"
+                                className="!absolute left-3.5 top-1 !h-9 !w-9 ring-2 ring-[var(--z-surface)]"
+                              />
+                            </span>
+                          ) : (
+                            <Avatar
+                              src={n.actor.avatarUrl}
+                              name={n.actor.fullName || n.actor.username}
+                              size="sm"
+                              className="!h-10 !w-10"
+                            />
+                          )}
                           {TYPE_BADGE[n.type] ? (
                             <span
                               aria-hidden

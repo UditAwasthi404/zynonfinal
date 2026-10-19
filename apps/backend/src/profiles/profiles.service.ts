@@ -380,18 +380,18 @@ export class ProfilesService {
         ...[...counts.entries()]
           .sort((a, b) => b[1] - a[1])
           .map(([id]) => id)
-          .slice(0, 10),
+          .slice(0, 40),
       );
     }
 
-    if (candidateIds.length < 10) {
+    if (candidateIds.length < 40) {
       const fillers = await this.prisma.user.findMany({
         where: {
           status: UserStatus.ACTIVE,
           id: { notIn: [...exclude, ...candidateIds] },
         },
         orderBy: { createdAt: 'desc' },
-        take: 10 - candidateIds.length,
+        take: 40 - candidateIds.length,
         select: { id: true },
       });
       candidateIds.push(...fillers.map((u) => u.id));

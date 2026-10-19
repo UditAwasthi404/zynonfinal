@@ -236,6 +236,8 @@ model User {
   callsInitiated       CallSession[]   @relation("CallInitiator")
   encryptedBackup      EncryptedBackup?
   notes                Note[]
+  noteLikes            NoteLike[]
+  noteReplies          NoteReply[]
   hiddenWords          HiddenWord[]
   reportsFiled         Report[]        @relation("ReportsFiled")
   reportsAgainst       Report[]        @relation("ReportedUser")
@@ -1181,9 +1183,38 @@ model Note {
   audioUrl   String?
   expiresAt  DateTime
   createdAt  DateTime @default(now())
+  likes      NoteLike[]
+  replies    NoteReply[]
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model NoteLike {
+  id        String   @id @default(cuid())
+  noteId    String
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([noteId, userId])
+  @@index([noteId])
+  @@index([userId])
+}
+
+/// Reply to a note — also mirrored into a DM with the note author.
+model NoteReply {
+  id        String   @id @default(cuid())
+  noteId    String
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([noteId, createdAt])
+  @@index([userId])
 }
 
 model NoteMute {

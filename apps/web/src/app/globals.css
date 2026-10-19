@@ -754,7 +754,7 @@ body {
   color: var(--z-text);
 }
 
-/* —— Shell: left rail —— */
+/* —— Shell: left rail (collapsed by default; expands labels on hover) —— */
 .z-rail {
   position: fixed;
   left: 0;
@@ -762,13 +762,16 @@ body {
   z-index: 50;
   display: none;
   height: 100dvh;
-  width: var(--z-sidebar);
+  width: var(--z-sidebar-collapsed);
   flex-direction: column;
   gap: 0;
-  padding: 16px 12px 12px;
+  padding: 16px 10px 12px;
   background: var(--z-bg);
   border-right: 1px solid var(--z-border);
   overflow: hidden;
+  transition:
+    width var(--z-dur-base) var(--z-ease),
+    box-shadow var(--z-dur-base) var(--z-ease);
 }
 
 @media (min-width: 768px) {
@@ -777,13 +780,58 @@ body {
   }
 }
 
+.z-rail:hover,
+.z-rail:focus-within,
+.z-rail[data-expanded="true"] {
+  width: var(--z-sidebar);
+  box-shadow: 8px 0 32px rgba(0, 0, 0, 0.18);
+}
+
 .z-rail-brand {
   display: flex;
   align-items: center;
+  justify-content: center;
   height: 48px;
-  padding: 0 12px;
+  padding: 0 4px;
   margin-bottom: 8px;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.z-rail:hover .z-rail-brand,
+.z-rail:focus-within .z-rail-brand,
+.z-rail[data-expanded="true"] .z-rail-brand {
+  justify-content: flex-start;
+  padding: 0 12px;
+}
+
+.z-rail-brand-mark {
+  display: inline-flex;
+  font-family: var(--font-body), "Plus Jakarta Sans", sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  background: var(--z-brand-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.z-rail-brand-full {
+  display: none;
+}
+
+.z-rail:hover .z-rail-brand-mark,
+.z-rail:focus-within .z-rail-brand-mark,
+.z-rail[data-expanded="true"] .z-rail-brand-mark {
+  display: none;
+}
+
+.z-rail:hover .z-rail-brand-full,
+.z-rail:focus-within .z-rail-brand-full,
+.z-rail[data-expanded="true"] .z-rail-brand-full {
+  display: inline;
 }
 
 .z-rail-nav {
@@ -804,9 +852,10 @@ body {
 .z-rail-item {
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: center;
+  gap: 0;
   min-height: 48px;
-  padding: 10px 12px;
+  padding: 10px;
   border-radius: 12px;
   color: var(--z-muted);
   font-size: 15px;
@@ -815,7 +864,18 @@ body {
   text-align: left;
   transition:
     background-color var(--z-dur-fast) var(--z-ease),
-    color var(--z-dur-fast) var(--z-ease);
+    color var(--z-dur-fast) var(--z-ease),
+    gap var(--z-dur-base) var(--z-ease),
+    padding var(--z-dur-base) var(--z-ease),
+    justify-content var(--z-dur-base) var(--z-ease);
+}
+
+.z-rail:hover .z-rail-item,
+.z-rail:focus-within .z-rail-item,
+.z-rail[data-expanded="true"] .z-rail-item {
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 10px 12px;
 }
 
 .z-rail-item:hover {
@@ -847,22 +907,47 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 0;
+  opacity: 0;
+  transition:
+    max-width var(--z-dur-base) var(--z-ease),
+    opacity var(--z-dur-fast) var(--z-ease);
+}
+
+.z-rail:hover .z-rail-label,
+.z-rail:focus-within .z-rail-label,
+.z-rail[data-expanded="true"] .z-rail-label {
+  max-width: 160px;
+  opacity: 1;
 }
 
 .z-rail-create {
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: center;
+  gap: 0;
   min-height: 48px;
   margin: 4px 0;
-  padding: 10px 12px;
+  padding: 10px;
   border-radius: 12px;
   background: var(--z-accent);
   color: var(--z-accent-ink);
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
-  transition: opacity var(--z-dur-fast) var(--z-ease);
+  transition:
+    opacity var(--z-dur-fast) var(--z-ease),
+    gap var(--z-dur-base) var(--z-ease),
+    padding var(--z-dur-base) var(--z-ease),
+    justify-content var(--z-dur-base) var(--z-ease);
+}
+
+.z-rail:hover .z-rail-create,
+.z-rail:focus-within .z-rail-create,
+.z-rail[data-expanded="true"] .z-rail-create {
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 10px 12px;
 }
 
 .z-rail-create:hover {
@@ -898,7 +983,7 @@ body {
 
 @media (min-width: 768px) {
   .z-topbar {
-    left: var(--z-sidebar);
+    left: var(--z-sidebar-collapsed);
     padding: 0 24px;
   }
 }
@@ -986,6 +1071,11 @@ body {
 .ik-video--contain .video-js .vjs-poster img {
   object-fit: contain;
 }
+.ik-video--reel {
+  position: absolute !important;
+  inset: 0;
+  background: #000;
+}
 .ik-video--reel .video-js,
 .ik-video--reel .video-js .vjs-tech {
   position: absolute !important;
@@ -993,12 +1083,25 @@ body {
   width: 100% !important;
   height: 100% !important;
   object-fit: cover;
+  /* Keep the last decoded frame visible while paused — Video.js often
+     swaps to an empty poster layer and the reel goes black. */
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.ik-video--reel .vjs-poster,
+.ik-video--reel.vjs-paused .vjs-poster,
+.ik-video--reel .video-js.vjs-paused .vjs-poster,
+.ik-video--reel .video-js .vjs-poster {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 .ik-video--reel .vjs-control-bar,
 .ik-video--reel .vjs-big-play-button,
 .ik-video--reel .vjs-loading-spinner,
 .ik-video--reel .vjs-error-display,
-.ik-video--reel .vjs-modal-dialog {
+.ik-video--reel .vjs-modal-dialog,
+.ik-video--reel .vjs-text-track-display {
   display: none !important;
 }
 .ik-video--feed .vjs-big-play-button {

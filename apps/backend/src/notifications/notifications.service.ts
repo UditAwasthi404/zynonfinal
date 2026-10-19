@@ -11,6 +11,42 @@ const actorSelect = {
   avatarUrl: true,
 } as const;
 
+type LikeActor = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+};
+
+/** Stored in Notification.preview for coalesced LIKE rows. */
+type LikePreviewV1 = {
+  v: 1;
+  kind: 'like';
+  target: 'post' | 'story' | 'note';
+  count: number;
+  actors: LikeActor[];
+};
+
+function parseLikePreview(raw: string | null | undefined): LikePreviewV1 | null {
+  if (!raw?.startsWith('{')) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<LikePreviewV1>;
+    if (parsed?.v !== 1 || parsed.kind !== 'like') return null;
+    if (parsed.target !== 'post' && parsed.target !== 'story' && parsed.target !== 'note') {
+      return null;
+    }
+    return {
+      v: 1,
+      kind: 'like',
+      target: parsed.target,
+      count: Math.max(1, Number(parsed.count) || 1),
+      actors: Array.isArray(parsed.actors) ? parsed.actors.slice(0, 2) : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Activity feed only — messages live in the Messages inbox. */
 const ACTIVITY_TYPES: NotificationType[] = [
   NotificationType.LIKE,
@@ -137,6 +173,198 @@ export class NotificationsService {
       .catch(() => undefined);
 
     return created;
+  }
+
+  /**
+   * Instagram-style like: one unread row per post/story that rolls up
+   * "A, B and N others liked your …".
+   */
+  async notifyLike(input: {
+    recipientId: string;
+    actorId: string;
+    target: 'post' | 'story' | 'note';
+    postId?: string;
+    /** Stable path used to group story/note likes, e.g. `/story/item/{id}`. */
+    link?: string;
+  }) {
+    if (input.recipientId === input.actorId) return null;
+
+    const allowed = await this.isPrefEnabled(input.recipientId, 'posts');
+    if (!allowed) return null;
+
+    const restricted = await this.prisma.restrictedUser.findUnique({
+      where: {
+        ownerId_restrictedId: {
+          ownerId: input.recipientId,
+          restrictedId: input.actorId,
+        },
+      },
+    });
+    if (restricted) return null;
+
+    const link =
+      input.target === 'post'
+        ? input.postId
+          ? `/p/${input.postId}`
+          : null
+        : (input.link ?? null);
+
+    const { count, actors } = await this.likeRollup(input);
+
+    const preview = JSON.stringify({
+      v: 1,
+      kind: 'like',
+      target: input.target,
+      count,
+      actors,
+    } satisfies LikePreviewV1);
+
+    const whereExisting: Prisma.NotificationWhereInput = {
+      recipientId: input.recipientId,
+      type: NotificationType.LIKE,
+      readAt: null,
+      ...(input.target === 'post' && input.postId
+        ? { postId: input.postId }
+        : { link: link ?? undefined, postId: null }),
+    };
+
+    const existing = await this.prisma.notification.findFirst({
+      where: whereExisting,
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const row = existing
+      ? await this.prisma.notification.update({
+          where: { id: existing.id },
+          data: {
+            actorId: input.actorId,
+            preview,
+            link,
+            postId: input.postId ?? null,
+            createdAt: new Date(),
+          },
+          include: { actor: { select: actorSelect } },
+        })
+      : await this.prisma.notification.create({
+          data: {
+            recipientId: input.recipientId,
+            actorId: input.actorId,
+            type: NotificationType.LIKE,
+            postId: input.postId ?? null,
+            link,
+            preview,
+          },
+          include: { actor: { select: actorSelect } },
+        });
+
+    const dto = this.toDto(row);
+    this.realtime.emitNotification(input.recipientId, dto);
+
+    const noun =
+      input.target === 'story'
+        ? 'story'
+        : input.target === 'note'
+          ? 'note'
+          : 'post';
+    void this.push
+      .sendToUser(input.recipientId, {
+        title: 'New like',
+        body: this.formatLikePush(actors, count, noun),
+        data: {
+          type: NotificationType.LIKE,
+          notificationId: row.id,
+          ...(input.postId ? { postId: input.postId } : {}),
+          screen: 'notifications',
+        },
+      })
+      .catch(() => undefined);
+
+    return row;
+  }
+
+  private async likeRollup(input: {
+    target: 'post' | 'story' | 'note';
+    postId?: string;
+    link?: string;
+    actorId: string;
+  }): Promise<{ count: number; actors: LikeActor[] }> {
+    if (input.target === 'post' && input.postId) {
+      const [count, rows] = await Promise.all([
+        this.prisma.like.count({ where: { postId: input.postId } }),
+        this.prisma.like.findMany({
+          where: { postId: input.postId },
+          orderBy: { createdAt: 'desc' },
+          take: 2,
+          include: { user: { select: actorSelect } },
+        }),
+      ]);
+      return {
+        count,
+        actors: rows.map((r) => r.user),
+      };
+    }
+
+    if (input.target === 'story' && input.link) {
+      const storyId = input.link.replace(/^\/story\/item\//, '');
+      if (storyId && storyId !== input.link) {
+        const [count, rows] = await Promise.all([
+          this.prisma.storyLike.count({ where: { storyId } }),
+          this.prisma.storyLike.findMany({
+            where: { storyId },
+            orderBy: { createdAt: 'desc' },
+            take: 2,
+            include: { user: { select: actorSelect } },
+          }),
+        ]);
+        return { count, actors: rows.map((r) => r.user) };
+      }
+    }
+
+    if (input.target === 'note' && input.link) {
+      const noteId = input.link.replace(/^\/note\/item\//, '');
+      if (noteId && noteId !== input.link) {
+        const [count, rows] = await Promise.all([
+          this.prisma.noteLike.count({ where: { noteId } }),
+          this.prisma.noteLike.findMany({
+            where: { noteId },
+            orderBy: { createdAt: 'desc' },
+            take: 2,
+            include: { user: { select: actorSelect } },
+          }),
+        ]);
+        return { count, actors: rows.map((r) => r.user) };
+      }
+    }
+
+    // Fallback: single actor
+    const actor = await this.prisma.user.findUnique({
+      where: { id: input.actorId },
+      select: actorSelect,
+    });
+    return {
+      count: 1,
+      actors: actor ? [actor] : [],
+    };
+  }
+
+  private formatLikePush(
+    actors: LikeActor[],
+    count: number,
+    noun: string,
+  ): string {
+    const names = actors.map((a) => a.fullName?.trim() || a.username);
+    if (count <= 1 || names.length === 0) {
+      return `@${names[0] ?? 'Someone'} liked your ${noun}`;
+    }
+    if (count === 2 && names.length >= 2) {
+      return `${names[0]} and ${names[1]} liked your ${noun}`;
+    }
+    if (names.length >= 2) {
+      const others = count - 2;
+      return `${names[0]}, ${names[1]} and ${others} ${others === 1 ? 'other' : 'others'} liked your ${noun}`;
+    }
+    const others = count - 1;
+    return `${names[0]} and ${others} ${others === 1 ? 'other' : 'others'} liked your ${noun}`;
   }
 
   private pushTitle(type: NotificationType) {
@@ -328,6 +556,12 @@ export class NotificationsService {
       include: { actor: { select: typeof actorSelect } };
     }>,
   ) {
+    const like = n.type === NotificationType.LIKE ? parseLikePreview(n.preview) : null;
+    const actors =
+      like && like.actors.length > 0
+        ? like.actors
+        : [n.actor];
+    const count = like?.count ?? 1;
     return {
       id: n.id,
       type: n.type,
@@ -335,11 +569,21 @@ export class NotificationsService {
       commentId: n.commentId,
       conversationId: n.conversationId,
       messageId: n.messageId,
-      preview: n.preview,
+      // Hide raw JSON from clients; human copy is built from aggregation.
+      preview: like ? null : n.preview,
       link: n.link ?? null,
       readAt: n.readAt,
       createdAt: n.createdAt,
-      actor: n.actor,
+      actor: actors[0] ?? n.actor,
+      aggregation:
+        n.type === NotificationType.LIKE
+          ? {
+              target: like?.target ?? (n.postId ? 'post' : 'post'),
+              count,
+              actors,
+              othersCount: Math.max(0, count - actors.length),
+            }
+          : null,
     };
   }
 }

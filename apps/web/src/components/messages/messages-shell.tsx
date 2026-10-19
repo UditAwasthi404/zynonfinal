@@ -744,9 +744,6 @@ export function MessagesShell({
               </label>
             </div>
 
-            <InboxNotesWidget />
-            <InboxMapWidget />
-
             <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pb-3 pt-1">
               <button
                 type="button"
@@ -784,6 +781,12 @@ export function MessagesShell({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto pb-16 md:pb-0">
+              {tab === "inbox" ? (
+                <>
+                  <InboxNotesWidget />
+                  <InboxMapWidget />
+                </>
+              ) : null}
               {loading ? (
                 <InboxSkeleton />
               ) : filtered.length === 0 ? (

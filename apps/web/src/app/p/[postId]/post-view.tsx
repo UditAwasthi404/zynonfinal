@@ -218,7 +218,7 @@ export function PostView({ postId }: { postId: string }) {
                 aria-label="Previous post"
                 title="Previous (←)"
                 onClick={() => go(nav.prev)}
-                className="z-post-nav left-[calc(var(--z-sidebar,0px)+12px)] hidden lg:flex"
+                className="z-post-nav left-[calc(var(--z-sidebar-collapsed,72px)+12px)] hidden lg:flex"
               >
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} aria-hidden>
                   <path d="m15 6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />

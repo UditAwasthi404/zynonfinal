@@ -632,6 +632,37 @@ export class MessagesService {
     });
   }
 
+  /** Reply to a friend’s note — lands in their DM with the note quoted. */
+  async replyToNote(userId: string, noteId: string, text: string) {
+    const trimmed = text.trim();
+    if (!trimmed) throw new BadRequestException('Reply cannot be empty');
+    if (trimmed.length > 500) {
+      throw new BadRequestException('Reply is too long');
+    }
+
+    const note = await this.prisma.note.findUnique({
+      where: { id: noteId },
+      include: { user: { select: userCard } },
+    });
+    if (!note || note.expiresAt <= new Date()) {
+      throw new NotFoundException('Note not found');
+    }
+    if (note.userId === userId) {
+      throw new BadRequestException('You cannot reply to your own note');
+    }
+
+    const snippet =
+      note.text.length > 48 ? `${note.text.slice(0, 48)}…` : note.text;
+    const conv = await this.ensureDirectConversation(
+      userId,
+      note.user.username,
+    );
+    return this.appendMessage(userId, conv.id, {
+      type: MessageType.TEXT,
+      text: `↩️ Note: “${snippet}”\n${trimmed}`,
+    });
+  }
+
   async sendToUsername(userId: string, username: string, text: string) {
     const conversation = await this.ensureDirectConversation(userId, username);
     return this.appendMessage(userId, conversation.id, {

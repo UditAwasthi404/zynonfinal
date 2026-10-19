@@ -5,8 +5,9 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar } from "@/components/profile/avatar";
 import { NoteComposer } from "@/components/notes/note-composer";
-import { NoteMusicPlayer } from "@/components/notes/note-music-player";
+import { NoteSheet } from "@/components/notes/note-sheet";
 import { MusicIcon } from "@/components/ui/icons";
+import { HeartIcon } from "@/components/feed/post-icons";
 
 type Note = Awaited<ReturnType<typeof api.notesTray>>[number];
 
@@ -93,6 +94,10 @@ export function InboxNotesWidget() {
                 <span className="absolute -right-0.5 bottom-0 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--z-accent)] text-[var(--z-accent-ink)] ring-2 ring-[var(--z-surface)]">
                   <MusicIcon size={8} />
                 </span>
+              ) : n.likedByViewer ? (
+                <span className="absolute -right-0.5 bottom-0 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--z-like)] text-white ring-2 ring-[var(--z-surface)]">
+                  <HeartIcon filled size={8} />
+                </span>
               ) : null}
             </span>
             <span className="w-full truncate text-center text-[11px] text-[var(--z-muted)]">
@@ -109,54 +114,20 @@ export function InboxNotesWidget() {
       />
 
       {selected ? (
-        <div className="fixed inset-0 z-[200] flex items-end justify-center sm:items-center sm:p-4">
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/50"
-            aria-label="Close"
-            onClick={() => setSelected(null)}
-          />
-          <div
-            role="dialog"
-            className="relative z-10 w-full max-w-sm rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow)]"
-          >
-            <div className="flex items-center gap-3">
-              <Avatar
-                src={selected.user.avatarUrl}
-                name={selected.user.username}
-                size="md"
-                className="!h-10 !w-10 !rounded-full"
-              />
-              <div>
-                <p className="font-semibold">@{selected.user.username}</p>
-                <p className="text-[11px] text-[var(--z-muted)]">Note</p>
-              </div>
-            </div>
-            <p className="mt-4 whitespace-pre-wrap text-[16px] leading-snug">
-              {selected.text}
-            </p>
-            {selected.audioUrl ? (
-              <NoteMusicPlayer
-                noteId={selected.id}
-                audioUrl={selected.audioUrl}
-                audioTitle={selected.audioTitle}
-                active
-              />
-            ) : selected.audioTitle ? (
-              <p className="mt-3 flex items-center gap-1.5 text-[12px] text-[var(--z-muted)]">
-                <MusicIcon size={12} />
-                {selected.audioTitle}
-              </p>
-            ) : null}
-            <button
-              type="button"
-              className="mt-5 w-full rounded-xl bg-[var(--z-surface-soft)] py-2.5 text-[13px] font-semibold"
-              onClick={() => setSelected(null)}
-            >
-              Close
-            </button>
-          </div>
-        </div>
+        <NoteSheet
+          note={selected}
+          viewerId={user.id}
+          onClose={() => setSelected(null)}
+          onDeleted={load}
+          onUpdated={(patch) => {
+            setSelected((n) => (n ? { ...n, ...patch } : n));
+            setNotes((list) =>
+              list.map((n) =>
+                n.id === selected.id ? { ...n, ...patch } : n,
+              ),
+            );
+          }}
+        />
       ) : null}
     </section>
   );

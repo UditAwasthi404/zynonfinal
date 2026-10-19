@@ -14,11 +14,29 @@ import { colors, space } from "@/lib/theme";
 import { Avatar, Empty } from "@/components/ui";
 import { RowSkeleton } from "@/components/skeleton";
 
+function actorName(a: { fullName: string | null; username: string }) {
+  return a.fullName?.trim() || a.username;
+}
+
+function likeCopy(n: NotificationItem) {
+  const agg = n.aggregation;
+  const noun =
+    agg?.target === "story" ? "story" : agg?.target === "note" ? "note" : "post";
+  const actors = agg?.actors?.length ? agg.actors : [n.actor];
+  const count = agg?.count ?? 1;
+  const a = actorName(actors[0]!);
+  const b = actors[1] ? actorName(actors[1]) : null;
+  if (count <= 1 || !b) return `${a} liked your ${noun}`;
+  if (count === 2) return `${a} and ${b} liked your ${noun}`;
+  const others = Math.max(1, count - 2);
+  return `${a}, ${b} and ${others} others liked your ${noun}`;
+}
+
 function copy(n: NotificationItem) {
-  const name = n.actor.fullName?.trim() || n.actor.username;
+  const name = actorName(n.actor);
   switch (n.type) {
     case "LIKE":
-      return `${name} liked your post`;
+      return likeCopy(n);
     case "COMMENT":
       return n.preview
         ? `${name} commented: ${n.preview}`

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { MediaKind, Prisma, UserStatus } from '@prisma/client';
 import { MessagesService } from '../messages/messages.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MediaUploadService } from '../storage/media-upload.service';
 
@@ -26,6 +27,7 @@ export class StoriesService {
     private readonly prisma: PrismaService,
     private readonly mediaUpload: MediaUploadService,
     private readonly messages: MessagesService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async create(
@@ -551,11 +553,22 @@ export class StoriesService {
       throw new NotFoundException('Story not found');
     }
     await this.assertCanView(userId, story);
+    const existing = await this.prisma.storyLike.findUnique({
+      where: { storyId_userId: { storyId, userId } },
+    });
     await this.prisma.storyLike.upsert({
       where: { storyId_userId: { storyId, userId } },
       create: { storyId, userId },
       update: {},
     });
+    if (!existing) {
+      void this.notifications.notifyLike({
+        recipientId: story.userId,
+        actorId: userId,
+        target: 'story',
+        link: `/story/item/${storyId}`,
+      });
+    }
     const likesCount = await this.prisma.storyLike.count({ where: { storyId } });
     return { liked: true as const, likesCount };
   }

@@ -276,6 +276,13 @@ export type NotificationItem = {
   createdAt: string;
   actor: ChatUser;
   postId?: string | null;
+  link?: string | null;
+  aggregation?: {
+    target: "post" | "story" | "note";
+    count: number;
+    actors: ChatUser[];
+    othersCount: number;
+  } | null;
 };
 
 export type StoryItem = {

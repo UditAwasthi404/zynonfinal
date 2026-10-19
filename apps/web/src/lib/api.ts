@@ -556,7 +556,17 @@ export const api = {
         audioTitle?: string | null;
         audioUrl?: string | null;
         expiresAt: string;
-        user: { id: string; username: string; avatarUrl: string | null };
+        createdAt?: string;
+        user: {
+          id: string;
+          username: string;
+          fullName?: string | null;
+          avatarUrl: string | null;
+        };
+        likesCount: number;
+        repliesCount: number;
+        likedByViewer: boolean;
+        isOwn: boolean;
       }[]
     >("/notes/tray");
   },
@@ -573,6 +583,69 @@ export const api = {
         ...(music?.audioUrl ? { audioUrl: music.audioUrl } : {}),
       },
     });
+  },
+
+  likeNote(id: string) {
+    return request<{ liked: true; likesCount: number }>(
+      `/notes/${encodeURIComponent(id)}/like`,
+      { method: "POST" },
+    );
+  },
+
+  unlikeNote(id: string) {
+    return request<{ liked: false; likesCount: number }>(
+      `/notes/${encodeURIComponent(id)}/like`,
+      { method: "DELETE" },
+    );
+  },
+
+  replyToNote(id: string, text: string) {
+    return request<{
+      id: string;
+      text: string;
+      createdAt: string;
+      conversationId: string | null;
+      messageId: string;
+      user: {
+        id: string;
+        username: string;
+        fullName: string | null;
+        avatarUrl: string | null;
+      };
+    }>(`/notes/${encodeURIComponent(id)}/reply`, {
+      method: "POST",
+      body: { text },
+    });
+  },
+
+  noteReplies(id: string) {
+    return request<{
+      count: number;
+      items: {
+        id: string;
+        text: string;
+        createdAt: string;
+        user: {
+          id: string;
+          username: string;
+          fullName: string | null;
+          avatarUrl: string | null;
+        };
+      }[];
+    }>(`/notes/${encodeURIComponent(id)}/replies`);
+  },
+
+  noteLikers(id: string) {
+    return request<{
+      count: number;
+      items: {
+        id: string;
+        username: string;
+        fullName: string | null;
+        avatarUrl: string | null;
+        likedAt: string;
+      }[];
+    }>(`/notes/${encodeURIComponent(id)}/likes`);
   },
 
   /** Deezer search (iTunes fallback) via backend · 30s previews. */

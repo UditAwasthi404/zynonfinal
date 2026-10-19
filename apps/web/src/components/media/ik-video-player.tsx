@@ -22,6 +22,7 @@ export type IkVideoHandle = {
   pause: () => void;
   setMuted: (muted: boolean) => void;
   setVolume: (volume: number) => void;
+  setPlaybackRate: (rate: number) => void;
   el: () => HTMLVideoElement | null;
 };
 
@@ -92,13 +93,15 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
   const showControls =
     controls ?? (variant === "feed" ? true : variant === "reel" ? false : true);
 
+  // Keep mute/loop/preload OUT of reactive options — Video.js remounts when
+  // options identity changes and blanks the frame (pause / unmute / speed).
   const videoJsOptions = useMemo(
     () => ({
       controls: showControls,
-      autoplay: autoPlay ? (muted ? ("muted" as const) : true) : false,
-      muted,
-      loop,
-      preload,
+      autoplay: autoPlay ? ("muted" as const) : false,
+      muted: true,
+      loop: true,
+      preload: "auto" as const,
       // Never `fluid`: that sizes the player from the video's own ratio,
       // which reshapes feed cards. The parent frame owns the shape.
       fluid: false,
@@ -112,7 +115,7 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
         pictureInPictureToggle: false,
       },
     }),
-    [showControls, autoPlay, muted, loop, preload, variant],
+    [showControls, autoPlay, variant],
   );
 
   useImperativeHandle(
@@ -132,6 +135,10 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
         const p = playerRef.current?.getPlayer();
         if (p) p.volume(Math.max(0, Math.min(1, v)));
       },
+      setPlaybackRate: (rate: number) => {
+        const p = playerRef.current?.getPlayer();
+        if (p) p.playbackRate(rate);
+      },
       el: () => {
         const p = playerRef.current?.getPlayer();
         if (!p) return null;
@@ -148,7 +155,7 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
     [],
   );
 
-  // Sync muted / volume when props change after mount
+  // Sync muted / volume / loop when props change after mount (no remount)
   useEffect(() => {
     const p = playerRef.current?.getPlayer();
     if (!p) return;
@@ -160,6 +167,12 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
     if (!p) return;
     p.volume(Math.max(0, Math.min(1, volume)));
   }, [volume]);
+
+  useEffect(() => {
+    const p = playerRef.current?.getPlayer();
+    if (!p) return;
+    p.loop(loop);
+  }, [loop]);
 
   useEffect(() => {
     let cancelled = false;

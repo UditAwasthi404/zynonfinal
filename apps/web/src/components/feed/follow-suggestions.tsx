@@ -35,7 +35,7 @@ export function FollowSuggestions() {
           {t("Suggested for you")}
         </p>
         <Link
-          href="/search"
+          href="/suggestions"
           className="text-[11px] font-semibold text-[var(--z-text)] hover:text-[var(--z-accent)]"
         >
           {t("See All")}

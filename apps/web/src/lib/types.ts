@@ -718,6 +718,20 @@ export type NotificationType =
   | "COMMUNITY_POST"
   | "BLEND_INVITE";
 
+export type NotificationActor = {
+  id: string;
+  username: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+};
+
+export type NotificationLikeAggregation = {
+  target: "post" | "story" | "note";
+  count: number;
+  actors: NotificationActor[];
+  othersCount: number;
+};
+
 export type NotificationItem = {
   id: string;
   type: NotificationType;
@@ -730,12 +744,9 @@ export type NotificationItem = {
   link?: string | null;
   readAt: string | null;
   createdAt: string;
-  actor: {
-    id: string;
-    username: string;
-    fullName: string | null;
-    avatarUrl: string | null;
-  };
+  actor: NotificationActor;
+  /** Coalesced likes: "A, B and N others liked your story/post". */
+  aggregation?: NotificationLikeAggregation | null;
 };
 
 export type NotificationsPage = {

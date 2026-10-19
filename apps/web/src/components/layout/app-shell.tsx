@@ -478,9 +478,16 @@ export function AppShell({
       <a href="#z-content" className="z-skip-link">
         {t("Skip to content")}
       </a>
-      <aside className="z-rail" aria-label="Main">
+      <aside
+        className="z-rail"
+        aria-label="Main"
+        data-expanded={moreOpen || undefined}
+      >
         <Link href="/" className="z-rail-brand one-press" aria-label="Zynon home">
-          <span className="z-logo text-[22px]">Zynon</span>
+          <span className="z-rail-brand-mark" aria-hidden>
+            Z
+          </span>
+          <span className="z-rail-brand-full z-logo text-[22px]">Zynon</span>
         </Link>
 
         <nav className="z-rail-nav">
@@ -491,8 +498,10 @@ export function AppShell({
                 key={item.key}
                 href={item.href!}
                 className="z-rail-item"
+                title={item.label}
                 data-active={active || undefined}
                 aria-current={active ? "page" : undefined}
+                aria-label={item.label}
                 onClick={(e) => {
                   if (active) {
                     e.preventDefault();
@@ -513,7 +522,13 @@ export function AppShell({
             );
           })}
 
-          <button type="button" onClick={openCreate} className="z-rail-create">
+          <button
+            type="button"
+            onClick={openCreate}
+            className="z-rail-create"
+            title={t("Create")}
+            aria-label={t("Create")}
+          >
             <span className="z-rail-icon">
               <NavIcon name="create" />
             </span>
@@ -523,6 +538,8 @@ export function AppShell({
           <Link
             href={`/${user.username}`}
             className="z-rail-item"
+            title={t("Profile")}
+            aria-label={t("Profile")}
             data-active={
               pathname === `/${user.username}` ? true : undefined
             }
@@ -543,6 +560,8 @@ export function AppShell({
           <button
             type="button"
             className="z-rail-item"
+            title={t("More")}
+            aria-label={t("More")}
             onClick={() => setMoreOpen((v) => !v)}
             aria-expanded={moreOpen}
           >
@@ -554,7 +573,7 @@ export function AppShell({
           {moreOpen ? (
             <div
               role="menu"
-              className="absolute bottom-14 left-0 z-50 flex max-h-[min(70vh,560px)] w-[calc(var(--z-sidebar)-24px)] flex-col overflow-hidden rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-scale-in"
+              className="absolute bottom-14 left-2 z-50 flex max-h-[min(70vh,560px)] w-64 flex-col overflow-hidden rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-scale-in"
             >
               <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
                 <div className="mb-1 border-b border-[var(--z-border)] px-4 py-3">
@@ -634,7 +653,7 @@ export function AppShell({
 
       <div
         className={[
-          "min-h-dvh pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:pl-[var(--z-sidebar)] md:pb-0",
+          "min-h-dvh pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:pl-[var(--z-sidebar-collapsed)] md:pb-0",
           wide ? "overflow-hidden" : "",
         ].join(" ")}
       >
