@@ -1019,10 +1019,14 @@ export class MessagesService {
     if (
       (type === MessageType.VOICE ||
         type === MessageType.GIF ||
-        type === MessageType.IMAGE) &&
+        type === MessageType.IMAGE ||
+        type === MessageType.MUSIC) &&
       !mediaUrl
     ) {
       throw new BadRequestException('mediaUrl required');
+    }
+    if (type === MessageType.MUSIC && !text) {
+      throw new BadRequestException('Music metadata required');
     }
 
     const convMeta = await this.prisma.conversation.findUniqueOrThrow({
@@ -1309,6 +1313,19 @@ export class MessagesService {
         return m.text?.trim() || 'GIF';
       case MessageType.IMAGE:
         return m.text?.trim() || 'Photo';
+      case MessageType.MUSIC: {
+        const raw = m.text?.trim();
+        if (!raw) return 'Music';
+        try {
+          const o = JSON.parse(raw) as { title?: string; artist?: string };
+          if (o?.title) {
+            return o.artist ? `${o.title} · ${o.artist}` : o.title;
+          }
+        } catch {
+          /* plain title */
+        }
+        return raw.length > 80 ? `${raw.slice(0, 77)}…` : raw;
+      }
       default:
         return m.text?.trim() || '';
     }

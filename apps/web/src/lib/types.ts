@@ -464,6 +464,7 @@ export type MessageType =
   | "VOICE"
   | "GIF"
   | "IMAGE"
+  | "MUSIC"
   | "SYSTEM"
   | "CALL";
 

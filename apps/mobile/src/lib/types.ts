@@ -199,7 +199,8 @@ export type MessageType =
   | "STORY_SHARE"
   | "VOICE"
   | "GIF"
-  | "IMAGE";
+  | "IMAGE"
+  | "MUSIC";
 
 export type MessageReaction = {
   emoji: string;

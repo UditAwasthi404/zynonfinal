@@ -112,6 +112,7 @@ enum MessageType {
   VOICE
   GIF
   IMAGE
+  MUSIC
   SYSTEM
   CALL
 }

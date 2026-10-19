@@ -41,6 +41,7 @@ import { LockIcon } from "@/components/ui/icons";
 import { useCall } from "@/providers/call-provider";
 import { StreakBadge, StreakWarning } from "@/components/messages/streak-badge";
 import { PeerQuietBanner } from "@/components/wellbeing/peer-quiet-banner";
+import { musicMessagePreview } from "@/lib/music-message";
 
 type SendAck = {
   ok: boolean;
@@ -105,6 +106,9 @@ function withReaction(
 }
 
 function replyPreviewText(m: LocalMessage) {
+  if (m.type === "MUSIC") {
+    return musicMessagePreview(m.decryptedText ?? m.text);
+  }
   const raw = m.decryptedText ?? m.text;
   if (raw?.trim()) return raw.trim().slice(0, 120);
   if (m.type === "IMAGE") return "Photo";
@@ -775,6 +779,11 @@ export function ConversationView({
         if (payload.type === "TEXT") {
           plainText = payload.text;
           body.text = await encryptOutgoing(payload.text);
+        } else if (payload.type === "MUSIC") {
+          body.mediaUrl = payload.mediaUrl;
+          body.durationMs = payload.durationMs;
+          plainText = payload.text;
+          body.text = await encryptOutgoing(payload.text);
         } else if (payload.type === "GIF" || payload.type === "IMAGE") {
           body.mediaUrl = payload.mediaUrl;
           if (payload.text) {
@@ -795,11 +804,18 @@ export function ConversationView({
                   mediaUrl: payload.mediaUrl,
                   durationMs: payload.durationMs,
                 }
-              : {
-                  type: payload.type,
-                  mediaUrl: payload.mediaUrl,
-                  text: payload.text,
-                };
+              : payload.type === "MUSIC"
+                ? {
+                    type: "MUSIC" as const,
+                    mediaUrl: payload.mediaUrl,
+                    text: payload.text,
+                    durationMs: payload.durationMs,
+                  }
+                : {
+                    type: payload.type,
+                    mediaUrl: payload.mediaUrl,
+                    text: payload.text,
+                  };
 
         upsertMessage({
           id: clientId,
@@ -1038,6 +1054,13 @@ export function ConversationView({
       sendMessage({
         type: "VOICE",
         mediaUrl: p.mediaUrl,
+        durationMs: p.durationMs,
+      });
+    } else if (p.type === "MUSIC" && p.mediaUrl && p.text) {
+      sendMessage({
+        type: "MUSIC",
+        mediaUrl: p.mediaUrl,
+        text: p.text,
         durationMs: p.durationMs,
       });
     } else if ((p.type === "IMAGE" || p.type === "GIF") && p.mediaUrl) {

@@ -1358,6 +1358,23 @@ body {
   box-shadow: 0 0 0 3px var(--z-ring);
 }
 
+.z-msg-attach-panel {
+  animation: z-fade-up 180ms var(--z-ease-standard) both;
+}
+
+.z-msg-voice-bar {
+  min-height: 52px;
+}
+
+.z-msg-wave {
+  height: 36px;
+}
+
+.z-msg-wave-bar {
+  min-height: 4px;
+  will-change: height;
+}
+
 .z-msg-send-pop {
   animation: z-fade-in 160ms var(--z-ease-standard) both;
 }

@@ -11,11 +11,15 @@ import {
 import type { ChatMessage, ChatUser } from "@/lib/types";
 import { isEncryptedPayload } from "@/lib/e2e-crypto";
 import { mediaUrl } from "@/lib/media-url";
+import {
+  decodeMusicMessageMeta,
+  musicMessagePreview,
+} from "@/lib/music-message";
 import { MediaFrame } from "@/components/media/media-frame";
 import { MediaLightbox } from "@/components/media/media-lightbox";
 import { REACTIONS } from "./message-actions";
 import { Avatar } from "@/components/profile/avatar";
-import { LockIcon } from "@/components/ui/icons";
+import { LockIcon, MusicIcon } from "@/components/ui/icons";
 
 export type LocalMessage = Omit<ChatMessage, "clientId"> & {
   pending?: boolean;
@@ -25,7 +29,7 @@ export type LocalMessage = Omit<ChatMessage, "clientId"> & {
   decryptedText?: string;
   /** Original send payload so failed messages can retry */
   retryPayload?: {
-    type: "TEXT" | "GIF" | "IMAGE" | "VOICE";
+    type: "TEXT" | "GIF" | "IMAGE" | "VOICE" | "MUSIC";
     text?: string;
     mediaUrl?: string;
     durationMs?: number;
@@ -171,6 +175,150 @@ function StatusTicks({
   );
 }
 
+const VOICE_BARS = 22;
+
+function voiceBarHeights(seed: string) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return Array.from({ length: VOICE_BARS }, (_, i) => {
+    const n = ((h >> (i % 16)) ^ (i * 17)) & 255;
+    return 0.22 + (n / 255) * 0.78;
+  });
+}
+
+function MusicCard({
+  src,
+  text,
+  durationMs,
+  own,
+}: {
+  src: string;
+  text?: string | null;
+  durationMs?: number | null;
+  own?: boolean;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const meta = decodeMusicMessageMeta(text);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onTime = () => {
+      if (!audio.duration || Number.isNaN(audio.duration)) return;
+      setProgress(audio.currentTime / audio.duration);
+    };
+    const onEnded = () => {
+      setPlaying(false);
+      setProgress(0);
+    };
+    audio.addEventListener("timeupdate", onTime);
+    audio.addEventListener("ended", onEnded);
+    return () => {
+      audio.removeEventListener("timeupdate", onTime);
+      audio.removeEventListener("ended", onEnded);
+    };
+  }, []);
+
+  return (
+    <div
+      className={[
+        "flex min-w-[220px] max-w-[260px] items-center gap-2.5 py-0.5",
+        own ? "text-white" : "text-[var(--z-text)]",
+      ].join(" ")}
+    >
+      <audio ref={audioRef} src={src} preload="metadata" />
+      <div
+        className={[
+          "relative h-11 w-11 shrink-0 overflow-hidden rounded-lg",
+          own ? "bg-white/15" : "bg-[var(--z-accent-soft)]",
+        ].join(" ")}
+      >
+        {meta?.artworkUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={meta.artworkUrl}
+            alt=""
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <span
+            className={[
+              "flex h-full w-full items-center justify-center",
+              own ? "text-white/85" : "text-[var(--z-accent)]",
+            ].join(" ")}
+          >
+            <MusicIcon size={16} />
+          </span>
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-semibold leading-tight">
+          {meta?.title || "Music"}
+        </p>
+        <p
+          className={[
+            "truncate text-[11px]",
+            own ? "text-white/70" : "text-[var(--z-muted)]",
+          ].join(" ")}
+        >
+          {meta?.artist || "Track"}
+          {durationMs ? ` · ${formatDuration(durationMs)}` : ""}
+        </p>
+        <div
+          className={[
+            "mt-1.5 h-1 overflow-hidden rounded-full",
+            own ? "bg-white/25" : "bg-[var(--z-border)]",
+          ].join(" ")}
+        >
+          <div
+            className={[
+              "h-full rounded-full",
+              own ? "bg-white" : "bg-[var(--z-accent)]",
+            ].join(" ")}
+            style={{ width: `${Math.round(progress * 100)}%` }}
+          />
+        </div>
+      </div>
+      <button
+        type="button"
+        className={[
+          "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95",
+          own
+            ? "bg-white/20"
+            : "bg-[var(--z-accent-soft)] text-[var(--z-accent)]",
+        ].join(" ")}
+        aria-label={playing ? "Pause" : "Play"}
+        onClick={() => {
+          const audio = audioRef.current;
+          if (!audio) return;
+          if (playing) {
+            audio.pause();
+            setPlaying(false);
+          } else {
+            void audio
+              .play()
+              .then(() => setPlaying(true))
+              .catch(() => undefined);
+          }
+        }}
+      >
+        {playing ? (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+            <rect x="6" y="5" width="4" height="14" rx="1" />
+            <rect x="14" y="5" width="4" height="14" rx="1" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+            <path d="M8 5v14l11-7L8 5z" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
 function VoicePlayer({
   src,
   durationMs,
@@ -184,6 +332,7 @@ function VoicePlayer({
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(durationMs ?? 0);
+  const bars = voiceBarHeights(src);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -210,7 +359,7 @@ function VoicePlayer({
   return (
     <div
       className={[
-        "flex min-w-[180px] items-center gap-2 rounded-[16px] px-2 py-1.5",
+        "flex min-w-[200px] items-center gap-2.5 rounded-[16px] px-1.5 py-1",
         own ? "text-white" : "text-[var(--z-text)]",
       ].join(" ")}
     >
@@ -218,8 +367,10 @@ function VoicePlayer({
       <button
         type="button"
         className={[
-          "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-          own ? "bg-white/20" : "bg-[var(--z-accent-soft)] text-[var(--z-accent)]",
+          "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95",
+          own
+            ? "bg-white/20"
+            : "bg-[var(--z-accent-soft)] text-[var(--z-accent)]",
         ].join(" ")}
         aria-label={playing ? "Pause" : "Play"}
         onClick={() => {
@@ -229,7 +380,10 @@ function VoicePlayer({
             audio.pause();
             setPlaying(false);
           } else {
-            void audio.play().then(() => setPlaying(true)).catch(() => undefined);
+            void audio
+              .play()
+              .then(() => setPlaying(true))
+              .catch(() => undefined);
           }
         }}
       >
@@ -245,23 +399,33 @@ function VoicePlayer({
         )}
       </button>
       <div className="min-w-0 flex-1">
-        <div
-          className={[
-            "h-1 overflow-hidden rounded-full",
-            own ? "bg-white/25" : "bg-[var(--z-border)]",
-          ].join(" ")}
-        >
-          <div
-            className={[
-              "h-full rounded-full transition-[width]",
-              own ? "bg-white" : "bg-[var(--z-accent)]",
-            ].join(" ")}
-            style={{ width: `${Math.round(progress * 100)}%` }}
-          />
+        <div className="flex h-8 items-center gap-[2px]">
+          {bars.map((h, i) => {
+            const lit = i / bars.length <= (playing || progress > 0 ? progress : 1);
+            return (
+              <span
+                key={i}
+                className={[
+                  "inline-block w-[3px] rounded-full",
+                  own
+                    ? lit
+                      ? "bg-white"
+                      : "bg-white/30"
+                    : lit
+                      ? "bg-[var(--z-accent)]"
+                      : "bg-[var(--z-border)]",
+                ].join(" ")}
+                style={{
+                  height: `${Math.round(h * 100)}%`,
+                  opacity: lit ? 1 : 0.55,
+                }}
+              />
+            );
+          })}
         </div>
         <p
           className={[
-            "mt-1 text-[10px] tabular-nums",
+            "mt-0.5 text-[10px] font-medium tabular-nums",
             own ? "text-white/75" : "text-[var(--z-muted)]",
           ].join(" ")}
         >
@@ -357,7 +521,7 @@ function MessageBubble({
     type === "POST_SHARE" ||
     type === "STORY_REPLY" ||
     type === "STORY_SHARE";
-  const isTexty = type === "TEXT" || type === "VOICE";
+  const isTexty = type === "TEXT" || type === "VOICE" || type === "MUSIC";
   const storyPreview =
     m.sharedStory ??
     (m.mediaUrl && (type === "STORY_REPLY" || type === "STORY_SHARE")
@@ -375,9 +539,10 @@ function MessageBubble({
         }
       : null);
   const encrypted = isEncryptedPayload(m.text);
-  const displayText = encrypted
+  const rawText = encrypted
     ? m.decryptedText ?? "Encrypted message"
     : m.text;
+  const displayText = type === "MUSIC" ? null : rawText;
   const senderName =
     peer?.fullName?.trim() ||
     (peer && "username" in peer ? peer.username : null) ||
@@ -508,14 +673,16 @@ function MessageBubble({
           <span className="ml-1 opacity-90">
             {replyPreview.unavailable
               ? "Original message unavailable"
-              : replyPreview.text?.trim() ||
-                (replyPreview.type === "IMAGE"
-                  ? "Photo"
-                  : replyPreview.type === "GIF"
-                    ? "GIF"
-                    : replyPreview.type === "VOICE"
-                      ? "Voice message"
-                      : "Message")}
+              : replyPreview.type === "MUSIC"
+                ? musicMessagePreview(replyPreview.text)
+                : replyPreview.text?.trim() ||
+                  (replyPreview.type === "IMAGE"
+                    ? "Photo"
+                    : replyPreview.type === "GIF"
+                      ? "GIF"
+                      : replyPreview.type === "VOICE"
+                        ? "Voice message"
+                        : "Message")}
           </span>
         </button>
       ) : null}
@@ -624,6 +791,15 @@ function MessageBubble({
         {type === "VOICE" ? (
           <VoicePlayer
             src={mediaUrl(m.mediaUrl)}
+            durationMs={m.durationMs}
+            own={own}
+          />
+        ) : null}
+
+        {type === "MUSIC" && m.mediaUrl ? (
+          <MusicCard
+            src={mediaUrl(m.mediaUrl)}
+            text={rawText}
             durationMs={m.durationMs}
             own={own}
           />

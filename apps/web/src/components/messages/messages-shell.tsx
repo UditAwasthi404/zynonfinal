@@ -77,17 +77,33 @@ function previewForMessage(m: {
   } else if (m.type === "STORY_SHARE") {
     body = m.text?.trim() || L("Shared a story");
   } else {
-    body =
-      m.text?.trim() ||
-      (m.type === "IMAGE"
-        ? L("Photo")
-        : m.type === "GIF"
-          ? "GIF"
-          : m.type === "VOICE"
-            ? L("Voice message")
-            : m.type === "POST_SHARE"
-              ? L("Shared a post")
-              : L("Message"));
+    if (m.type === "MUSIC") {
+      body = (() => {
+        const raw = m.text?.trim();
+        if (!raw) return L("Music");
+        try {
+          const o = JSON.parse(raw) as { title?: string; artist?: string };
+          if (o?.title) {
+            return o.artist ? `${o.title} · ${o.artist}` : o.title;
+          }
+        } catch {
+          /* encrypted / unknown — avoid leaking ciphertext */
+        }
+        return L("Music");
+      })();
+    } else {
+      body =
+        m.text?.trim() ||
+        (m.type === "IMAGE"
+          ? L("Photo")
+          : m.type === "GIF"
+            ? "GIF"
+            : m.type === "VOICE"
+              ? L("Voice message")
+              : m.type === "POST_SHARE"
+                ? L("Shared a post")
+                : L("Message"));
+    }
   }
   return `${m.isOwn ? L("You: ") : ""}${body}`;
 }
