@@ -1064,12 +1064,24 @@ body {
 /* Story progress: the active segment fills over the story's duration and
    freezes while the story is paused (animation-play-state set inline). */
 @keyframes z-story-progress {
-  from { width: 0; }
-  to { width: 100%; }
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 .z-story-progress {
   width: 100%;
+  transform-origin: left center;
+  will-change: transform;
   animation: z-story-progress 5s linear both;
+}
+
+@keyframes z-story-heart-burst {
+  0% { transform: scale(0.35); opacity: 0; }
+  35% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.z-story-heart-burst {
+  animation: z-story-heart-burst 0.65s var(--z-ease-enter) both;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.45));
 }
 
 /* Messages: chat bubbles, header, composer, day pills (restored after the

@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { ApiError, api } from "@/lib/api";
 import { cacheInvalidate } from "@/lib/query-cache";
 import type { StoryItem, StorySticker, StoryTrayGroup } from "@/lib/types";
@@ -8,12 +15,13 @@ import { LikersModal } from "@/components/feed/likers-modal";
 import { HeartIcon } from "@/components/feed/post-icons";
 import { MediaFrame } from "@/components/media/media-frame";
 import { MusicChip } from "@/components/music/music-chip";
+import { Avatar } from "@/components/profile/avatar";
+import { Portal } from "@/components/ui/portal";
 import { useAutoMusic } from "@/hooks/use-auto-music";
 import { storyCaptionText } from "@/lib/media-aspect";
-import { Portal } from "@/components/ui/portal";
+import { useEscapeLayer } from "@/lib/escape-stack";
 import { ShareStoryModal } from "./share-story-modal";
 import { StoryPoll } from "./story-poll";
-import { useEscapeLayer } from "@/lib/escape-stack";
 import { AddYoursSticker } from "./add-yours-sticker";
 
 /** Compact age like Instagram: "3h", "12m", "now". */
@@ -52,11 +60,16 @@ export function StoryViewer({
   const [actionBusy, setActionBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [holding, setHolding] = useState(false);
-  // Space / K toggles pause from the keyboard (like video players).
   const [keyPaused, setKeyPaused] = useState(false);
   const [replyFocused, setReplyFocused] = useState(false);
+  const [barMs, setBarMs] = useState(IMAGE_STORY_MS);
+  const [barKey, setBarKey] = useState(0);
+  const [likeBurst, setLikeBurst] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const remainingRef = useRef(IMAGE_STORY_MS);
+  const wasPausedRef = useRef(false);
+  const swipeRef = useRef<{ x: number; y: number; t: number } | null>(null);
 
   const group = groups[groupIdx];
   const baseItem = group?.items[itemIdx];
@@ -64,8 +77,9 @@ export function StoryViewer({
     ? (localItems[baseItem.id] ?? baseItem)
     : undefined;
   const isVideo = item?.mediaType === "VIDEO";
+  const overlayOpen = sheet !== null;
   const paused =
-    sheet !== null ||
+    overlayOpen ||
     holding ||
     keyPaused ||
     replyFocused ||
@@ -73,13 +87,16 @@ export function StoryViewer({
   const storyMusic = item?.stickers?.find(
     (s): s is Extract<StorySticker, { type: "music" }> => s.type === "music",
   );
-  // Song plays while this story is shown; switches / stops on next & close.
   const captionText = storyCaptionText(item?.caption, storyMusic?.title);
   const song = useAutoMusic(
     `story:${item?.id ?? "none"}`,
     storyMusic?.url ?? null,
     Boolean(item) && !paused,
   );
+
+  const prevGroup = groupIdx > 0 ? groups[groupIdx - 1] : null;
+  const nextGroup =
+    groupIdx < groups.length - 1 ? groups[groupIdx + 1] : null;
 
   const patchItem = useCallback((id: string, patch: Partial<StoryItem>) => {
     setLocalItems((prev) => {
@@ -96,27 +113,30 @@ export function StoryViewer({
     window.setTimeout(() => setToast(null), 2200);
   }, []);
 
-  const goNext = useCallback(() => {
-    if (paused) return;
-    const g = groups[groupIdx];
-    if (!g) {
+  /** Manual taps / keys always move; timer only advances when not paused. */
+  const goNext = useCallback(
+    (manual = false) => {
+      if (!manual && paused) return;
+      const g = groups[groupIdx];
+      if (!g) {
+        onCloseRef.current();
+        return;
+      }
+      if (itemIdx < g.items.length - 1) {
+        setItemIdx((i) => i + 1);
+        return;
+      }
+      if (groupIdx < groups.length - 1) {
+        setGroupIdx((idx) => idx + 1);
+        setItemIdx(0);
+        return;
+      }
       onCloseRef.current();
-      return;
-    }
-    if (itemIdx < g.items.length - 1) {
-      setItemIdx((i) => i + 1);
-      return;
-    }
-    if (groupIdx < groups.length - 1) {
-      setGroupIdx((idx) => idx + 1);
-      setItemIdx(0);
-      return;
-    }
-    onCloseRef.current();
-  }, [groups, groupIdx, itemIdx, paused]);
+    },
+    [groups, groupIdx, itemIdx, paused],
+  );
 
   const goPrev = useCallback(() => {
-    if (paused) return;
     if (itemIdx > 0) {
       setItemIdx((i) => i - 1);
       return;
@@ -127,12 +147,21 @@ export function StoryViewer({
       setGroupIdx((idx) => idx - 1);
       setItemIdx(Math.max(0, prev.items.length - 1));
     }
-  }, [groups, groupIdx, itemIdx, paused]);
+  }, [groups, groupIdx, itemIdx]);
+
+  const jumpGroup = useCallback((idx: number) => {
+    if (idx < 0 || idx >= groups.length) return;
+    setGroupIdx(idx);
+    setItemIdx(0);
+  }, [groups.length]);
 
   useEffect(() => {
     setReply("");
     setReplySent(false);
     setKeyPaused(false);
+    remainingRef.current = IMAGE_STORY_MS;
+    setBarMs(IMAGE_STORY_MS);
+    setBarKey((k) => k + 1);
   }, [item?.id]);
 
   useEffect(() => {
@@ -140,17 +169,19 @@ export function StoryViewer({
     void api.viewStory(item.id).catch(() => undefined);
   }, [item?.id, paused]);
 
-  // Image stories advance after 5s of *visible* time: pausing (hold, reply,
-  // sheets) keeps the remaining time instead of restarting the countdown, so
-  // the progress bar and the timer stay in sync.
-  const remainingRef = useRef(IMAGE_STORY_MS);
+  // Resume progress bar from remaining time after a pause.
   useEffect(() => {
-    remainingRef.current = IMAGE_STORY_MS;
-  }, [item?.id]);
+    if (wasPausedRef.current && !paused && !isVideo) {
+      setBarMs(Math.max(120, remainingRef.current));
+      setBarKey((k) => k + 1);
+    }
+    wasPausedRef.current = paused;
+  }, [paused, isVideo]);
+
   useEffect(() => {
     if (!item || isVideo || paused) return;
     const started = Date.now();
-    const t = window.setTimeout(() => goNext(), remainingRef.current);
+    const t = window.setTimeout(() => goNext(false), remainingRef.current);
     return () => {
       window.clearTimeout(t);
       remainingRef.current = Math.max(
@@ -160,8 +191,6 @@ export function StoryViewer({
     };
   }, [item?.id, isVideo, goNext, paused]);
 
-  // Escape closes the options sheet first, then the viewer (stack-aware, so
-  // a likers/share modal on top closes on its own).
   useEscapeLayer(true, () => {
     if (sheet) setSheet(null);
     else onCloseRef.current();
@@ -172,8 +201,14 @@ export function StoryViewer({
       if (replyFocused) return;
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, [contenteditable='true']")) return;
-      if (e.key === "ArrowRight") goNext();
-      if (e.key === "ArrowLeft") goPrev();
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goNext(true);
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goPrev();
+      }
       if (e.key === " " || e.key.toLowerCase() === "k") {
         e.preventDefault();
         setKeyPaused((p) => !p);
@@ -185,18 +220,19 @@ export function StoryViewer({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [goNext, goPrev, sheet, replyFocused]);
+  }, [goNext, goPrev, replyFocused]);
 
   async function toggleLike() {
     if (!item || item.isOwn || likeBusy) return;
     setLikeBusy(true);
     const next = !item.likedByViewer;
+    if (next) {
+      setLikeBurst(true);
+      window.setTimeout(() => setLikeBurst(false), 650);
+    }
     patchItem(item.id, {
       likedByViewer: next,
-      likesCount: Math.max(
-        0,
-        (item.likesCount ?? 0) + (next ? 1 : -1),
-      ),
+      likesCount: Math.max(0, (item.likesCount ?? 0) + (next ? 1 : -1)),
     });
     try {
       const res = next
@@ -277,6 +313,24 @@ export function StoryViewer({
     setSheet(null);
   }
 
+  function onSwipeStart(e: ReactPointerEvent) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    swipeRef.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+  }
+
+  function onSwipeEnd(e: ReactPointerEvent) {
+    const start = swipeRef.current;
+    swipeRef.current = null;
+    if (!start || overlayOpen) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const dt = Date.now() - start.t;
+    if (dt > 600) return;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    if (dx < 0) goNext(true);
+    else goPrev();
+  }
+
   if (!group || !item) return null;
 
   const viewsLabel =
@@ -290,82 +344,178 @@ export function StoryViewer({
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-[190] flex items-center justify-center bg-black/90 p-3">
+      <div
+        className="z-story-viewer fixed inset-0 z-[190] flex items-center justify-center"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Story from @${group.user.username}`}
+      >
         <button
           type="button"
-          className="absolute inset-0"
-          aria-label="Close"
+          className="absolute inset-0 bg-black/92 backdrop-blur-sm"
+          aria-label="Close stories"
           onClick={onClose}
         />
-        {/* Instagram story frame: always 9:16, media cover-fills it. */}
-        <div className="relative z-10 flex aspect-[9/16] h-[min(92dvh,820px)] max-w-full flex-col overflow-hidden rounded-[var(--z-radius)] bg-black">
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/60 to-transparent px-3 pb-8 pt-3">
-          <div className="mb-2 flex gap-1">
-            {group.items.map((s, i) => (
-              <div
-                key={s.id}
-                className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30"
-              >
-                {i === itemIdx && !isVideo ? (
-                  <div
-                    key={item.id}
-                    className="z-story-progress h-full bg-white"
-                    style={{
-                      animationDuration: `${IMAGE_STORY_MS}ms`,
-                      animationPlayState: paused ? "paused" : "running",
-                    }}
-                  />
-                ) : (
-                  <div
-                    className={[
-                      "h-full bg-white",
-                      i <= itemIdx ? "w-full" : "w-0",
-                    ].join(" ")}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="pointer-events-auto flex items-center justify-between gap-2 text-sm text-white">
-            <p className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-medium">@{group.user.username}</span>
-              <span className="shrink-0 text-xs text-white/70">
-                {storyAge(item.createdAt)}
+
+        {/* Desktop: previous person */}
+        {prevGroup ? (
+          <button
+            type="button"
+            className="z-story-peer absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-center gap-2 rounded-2xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:flex"
+            onClick={() => jumpGroup(groupIdx - 1)}
+            aria-label={`View @${prevGroup.user.username}'s story`}
+          >
+            <span className="relative">
+              <Avatar
+                src={prevGroup.user.avatarUrl}
+                name={prevGroup.user.username}
+                size="md"
+                className="!h-14 !w-14 opacity-70 ring-2 ring-white/25"
+              />
+              <span className="absolute -left-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 backdrop-blur">
+                <ChevronIcon dir="left" />
               </span>
-              {keyPaused ? (
-                <span className="shrink-0 text-xs text-white/80" aria-live="polite">
+            </span>
+            <span className="max-w-[72px] truncate text-[11px] font-medium">
+              {prevGroup.user.username}
+            </span>
+          </button>
+        ) : null}
+
+        {/* Desktop: next person */}
+        {nextGroup ? (
+          <button
+            type="button"
+            className="z-story-peer absolute right-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-center gap-2 rounded-2xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:flex"
+            onClick={() => jumpGroup(groupIdx + 1)}
+            aria-label={`View @${nextGroup.user.username}'s story`}
+          >
+            <span className="relative">
+              <Avatar
+                src={nextGroup.user.avatarUrl}
+                name={nextGroup.user.username}
+                size="md"
+                className="!h-14 !w-14 opacity-70 ring-2 ring-white/25"
+              />
+              <span className="absolute -right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 backdrop-blur">
+                <ChevronIcon dir="right" />
+              </span>
+            </span>
+            <span className="max-w-[72px] truncate text-[11px] font-medium">
+              {nextGroup.user.username}
+            </span>
+          </button>
+        ) : null}
+
+        {/* Story frame */}
+        <div
+          className="relative z-10 flex h-[min(96dvh,900px)] w-full max-w-[min(100vw,420px)] flex-col overflow-hidden bg-black shadow-[0_0_80px_rgba(0,0,0,0.65)] sm:rounded-2xl sm:ring-1 sm:ring-white/10"
+          onPointerDown={onSwipeStart}
+          onPointerUp={onSwipeEnd}
+          onPointerCancel={() => {
+            swipeRef.current = null;
+          }}
+        >
+          {/* Top chrome */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 bg-gradient-to-b from-black/75 via-black/35 to-transparent px-3 pb-10 pt-3">
+            <div className="mb-2.5 flex gap-1">
+              {group.items.map((s, i) => (
+                <div
+                  key={s.id}
+                  className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/30"
+                >
+                  {i === itemIdx && !isVideo ? (
+                    <div
+                      key={`${item.id}-${barKey}`}
+                      className="z-story-progress h-full rounded-full bg-white"
+                      style={{
+                        animationDuration: `${barMs}ms`,
+                        animationPlayState: paused ? "paused" : "running",
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className={[
+                        "h-full rounded-full bg-white transition-[width] duration-150",
+                        i < itemIdx ? "w-full" : "w-0",
+                      ].join(" ")}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="pointer-events-auto flex items-center gap-2.5">
+              <Link
+                href={`/${group.user.username}`}
+                className="flex min-w-0 flex-1 items-center gap-2.5"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Avatar
+                  src={group.user.avatarUrl}
+                  name={group.user.username}
+                  size="sm"
+                  className="!h-8 !w-8 ring-2 ring-white/80"
+                />
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-semibold text-white">
+                    {group.user.username}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[11px] text-white/70">
+                    <span>{storyAge(item.createdAt)}</span>
+                    {item.closeFriendsOnly ? (
+                      <span className="rounded-full bg-emerald-600/90 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-white">
+                        Close friends
+                      </span>
+                    ) : null}
+                  </span>
+                </span>
+              </Link>
+
+              {paused && !overlayOpen ? (
+                <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
                   Paused
                 </span>
               ) : null}
-              {item.closeFriendsOnly ? (
-                <span
-                  className="shrink-0 rounded-full bg-[#0b7a2e] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
-                  title="Only close friends can see this"
-                >
-                  Close friends
-                </span>
-              ) : null}
-            </p>
-            <div className="flex items-center gap-1">
-              {!item.isOwn ? (
+
+              <div className="flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"
-                  aria-label="More options"
-                  className="px-2 text-lg leading-none"
+                  aria-label={keyPaused ? "Resume" : "Pause"}
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/15"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setSheet("more");
+                    setKeyPaused((p) => !p);
                   }}
                 >
-                  ⋯
+                  {keyPaused ? <PlayIcon /> : <PauseIcon />}
                 </button>
-              ) : null}
-              <button type="button" onClick={onClose} className="px-2 text-lg">
-                ×
-              </button>
+                {!item.isOwn ? (
+                  <button
+                    type="button"
+                    aria-label="More options"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/15"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSheet("more");
+                    }}
+                  >
+                    <MoreIcon />
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label="Close"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/15"
+                  onClick={onClose}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
             </div>
           </div>
-          </div>
+
+          {/* Media */}
           <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
             <MediaFrame
               key={item.id}
@@ -377,11 +527,37 @@ export function StoryViewer({
               muted
               loop={false}
               controls={false}
-              onEnded={isVideo && !paused ? goNext : undefined}
+              onEnded={isVideo && !paused ? () => goNext(false) : undefined}
+              className="z-story-media"
             />
+
+            {likeBurst ? (
+              <div className="pointer-events-none absolute inset-0 z-[8] flex items-center justify-center">
+                <span className="z-story-heart-burst text-[#ff3040]">
+                  <HeartIcon filled size={88} />
+                </span>
+              </div>
+            ) : null}
+
+            {keyPaused && !holding && !overlayOpen ? (
+              <button
+                type="button"
+                className="absolute inset-0 z-[5] flex items-center justify-center bg-black/25"
+                aria-label="Resume story"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setKeyPaused(false);
+                }}
+              >
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45 text-white shadow-lg backdrop-blur-md">
+                  <PlayIcon large />
+                </span>
+              </button>
+            ) : null}
+
             {storyMusic ? (
               <MusicChip
-                className="absolute inset-x-3 top-16 z-[6]"
+                className="absolute inset-x-3 top-[4.75rem] z-[6]"
                 title={storyMusic.title}
                 playing={song.playing}
                 soundOn={song.soundOn}
@@ -389,6 +565,7 @@ export function StoryViewer({
                 onToggleSound={song.toggleSound}
               />
             ) : null}
+
             {item.stickers?.length ? (
               <div className="pointer-events-none absolute inset-0 z-[4] flex flex-col items-center justify-center gap-2 p-6">
                 {item.stickers.map((s, i) => {
@@ -442,37 +619,68 @@ export function StoryViewer({
                 })}
               </div>
             ) : null}
-            <button
-              type="button"
-              className="absolute inset-y-0 left-0 w-1/3"
-              aria-label="Previous"
-              onPointerDown={() => setHolding(true)}
+
+            {/* Tap zones — left 30% previous, right 70% next (Instagram-like) */}
+            {!keyPaused ? (
+              <>
+                <button
+                  type="button"
+                  className="absolute inset-y-0 left-0 z-[3] w-[30%]"
+                  aria-label="Previous"
+                  onPointerDown={(e) => {
+                    if (e.pointerType !== "touch") return;
+                    setHolding(true);
+                  }}
+                  onPointerUp={() => setHolding(false)}
+                  onPointerLeave={() => setHolding(false)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goPrev();
+                  }}
+                />
+                <button
+                  type="button"
+                  className="absolute inset-y-0 right-0 z-[3] w-[70%]"
+                  aria-label="Next"
+                  onPointerDown={(e) => {
+                    if (e.pointerType !== "touch") return;
+                    setHolding(true);
+                  }}
+                  onPointerUp={() => setHolding(false)}
+                  onPointerLeave={() => setHolding(false)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goNext(true);
+                  }}
+                />
+              </>
+            ) : null}
+
+            {/* Hold anywhere (desktop) to pause */}
+            <div
+              className="absolute inset-0 z-[2]"
+              onPointerDown={(e) => {
+                if (e.pointerType === "touch") return;
+                if ((e.target as HTMLElement).closest("button, a, input, form"))
+                  return;
+                setHolding(true);
+              }}
               onPointerUp={() => setHolding(false)}
               onPointerLeave={() => setHolding(false)}
-              onClick={(e) => {
+              onDoubleClick={(e) => {
                 e.stopPropagation();
-                goPrev();
+                if (!item.isOwn) void toggleLike();
               }}
             />
-            <button
-              type="button"
-              className="absolute inset-y-0 right-0 w-1/3"
-              aria-label="Next"
-              onPointerDown={() => setHolding(true)}
-              onPointerUp={() => setHolding(false)}
-              onPointerLeave={() => setHolding(false)}
-              onClick={(e) => {
-                e.stopPropagation();
-                goNext();
-              }}
-            />
+
             {captionText ? (
-              <p className="pointer-events-none absolute inset-x-0 bottom-24 bg-gradient-to-t from-black/70 to-transparent px-4 pb-2 pt-8 text-sm text-white">
+              <p className="pointer-events-none absolute inset-x-0 bottom-[4.5rem] z-[5] bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-10 text-[14px] leading-snug text-white">
                 {captionText}
               </p>
             ) : null}
 
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-3 pt-10">
+            {/* Bottom actions */}
+            <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-12">
               {item.isOwn ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-3 text-sm text-white">
@@ -503,10 +711,10 @@ export function StoryViewer({
                       </button>
                     ) : null}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      className="rounded-full border border-white/40 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10"
+                      className="rounded-full border border-white/35 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm hover:bg-white/20"
                       onClick={(e) => {
                         e.stopPropagation();
                         setSheet("share");
@@ -516,7 +724,7 @@ export function StoryViewer({
                     </button>
                     <button
                       type="button"
-                      className="text-sm text-white/80 hover:text-white"
+                      className="rounded-full px-3 py-2 text-xs font-medium text-white/85 hover:bg-white/10 hover:text-white"
                       onClick={(e) => {
                         e.stopPropagation();
                         const name = window.prompt(
@@ -544,7 +752,7 @@ export function StoryViewer({
                     </button>
                     <button
                       type="button"
-                      className="text-sm text-white/80 hover:text-white"
+                      className="rounded-full px-3 py-2 text-xs font-medium text-red-300 hover:bg-red-500/20"
                       onClick={(e) => {
                         e.stopPropagation();
                         void api.deleteStory(item.id).then(() => {
@@ -575,7 +783,7 @@ export function StoryViewer({
                           ? "Reply sent"
                           : `Reply to @${group.user.username}…`
                       }
-                      className="h-10 min-w-0 flex-1 rounded-full border border-white/35 bg-transparent px-4 text-sm text-white placeholder:text-white/50 outline-none focus:border-white"
+                      className="h-11 min-w-0 flex-1 rounded-full border border-white/30 bg-white/10 px-4 text-sm text-white placeholder:text-white/55 outline-none backdrop-blur-md transition focus:border-white/60 focus:bg-white/15"
                       onFocus={() => setReplyFocused(true)}
                       onBlur={() => setReplyFocused(false)}
                       onChange={(e) => setReply(e.target.value)}
@@ -585,7 +793,7 @@ export function StoryViewer({
                       <button
                         type="submit"
                         disabled={replyBusy}
-                        className="shrink-0 text-sm font-semibold text-white disabled:opacity-50"
+                        className="shrink-0 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-black disabled:opacity-50"
                       >
                         {replyBusy ? "…" : "Send"}
                       </button>
@@ -596,7 +804,7 @@ export function StoryViewer({
                     aria-label={item.likedByViewer ? "Unlike" : "Like"}
                     disabled={likeBusy}
                     className={[
-                      "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90",
+                      "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 backdrop-blur-md transition active:scale-90",
                       item.likedByViewer ? "text-[#ff3040]" : "text-white",
                     ].join(" ")}
                     onClick={(e) => {
@@ -604,12 +812,12 @@ export function StoryViewer({
                       void toggleLike();
                     }}
                   >
-                    <HeartIcon filled={Boolean(item.likedByViewer)} size={26} />
+                    <HeartIcon filled={Boolean(item.likedByViewer)} size={24} />
                   </button>
                   <button
                     type="button"
                     aria-label="Send story"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSheet("share");
@@ -621,24 +829,58 @@ export function StoryViewer({
               )}
             </div>
           </div>
+
+          {/* Mobile peer skip chevrons */}
+          <div className="pointer-events-none absolute inset-y-0 left-0 right-0 z-[6] flex items-center justify-between px-1 lg:hidden">
+            {groupIdx > 0 || itemIdx > 0 ? (
+              <button
+                type="button"
+                className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white/90 backdrop-blur-sm"
+                aria-label="Previous"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goPrev();
+                }}
+              >
+                <ChevronIcon dir="left" />
+              </button>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white/90 backdrop-blur-sm"
+              aria-label="Next"
+              onClick={(e) => {
+                e.stopPropagation();
+                goNext(true);
+              }}
+            >
+              <ChevronIcon dir="right" />
+            </button>
+          </div>
         </div>
 
+        <p className="pointer-events-none absolute bottom-3 left-1/2 z-20 hidden -translate-x-1/2 text-[11px] text-white/40 md:block">
+          ← → navigate · Space pause · Esc close
+        </p>
+
         {toast ? (
-          <div className="pointer-events-none absolute bottom-8 left-1/2 z-20 -translate-x-1/2 rounded-full bg-white/95 px-4 py-2 text-sm font-medium text-black shadow-lg">
+          <div className="pointer-events-none absolute bottom-10 left-1/2 z-30 -translate-x-1/2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-black shadow-lg">
             {toast}
           </div>
         ) : null}
       </div>
 
       {sheet === "more" ? (
-        <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/50 p-3 sm:items-center">
+        <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/55 p-3 sm:items-center">
           <button
             type="button"
             className="absolute inset-0"
             aria-label="Close menu"
             onClick={() => setSheet(null)}
           />
-          <div className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl bg-[var(--z-surface)] text-[var(--z-text)] shadow-xl">
+          <div className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-text)] shadow-xl">
             <p className="border-b border-[var(--z-border)] px-4 py-3 text-center text-sm font-semibold">
               Story options
             </p>
@@ -708,20 +950,89 @@ export function StoryViewer({
   );
 }
 
+function ChevronIcon({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {dir === "left" ? (
+        <path d="M15 6 9 12l6 6" />
+      ) : (
+        <path d="m9 6 6 6-6 6" />
+      )}
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
+function MoreIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+      <circle cx="5" cy="12" r="1.6" />
+      <circle cx="12" cy="12" r="1.6" />
+      <circle cx="19" cy="12" r="1.6" />
+    </svg>
+  );
+}
+
+function PauseIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
+    </svg>
+  );
+}
+
+function PlayIcon({ large }: { large?: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className={large ? "h-8 w-8 translate-x-0.5" : "h-4 w-4 translate-x-px"}
+      fill="currentColor"
+    >
+      <path d="M8 5.5v13l11-6.5-11-6.5z" />
+    </svg>
+  );
+}
+
 function SendIcon() {
   return (
     <svg
       aria-hidden
       viewBox="0 0 24 24"
-      className="h-6 w-6"
+      className="h-5 w-5"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M22 2L11 13" />
-      <path d="M22 2L15 22l-4-9-9-4 20-7z" />
+      <path d="M22 2 11 13" />
+      <path d="M22 2 15 22l-4-9-9-4 20-7z" />
     </svg>
   );
 }
