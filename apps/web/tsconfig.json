@@ -16,5 +16,11 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    // FFmpeg vendor/public ship worker.d.ts with `no-default-lib` + webworker,
+    // which would replace DOM libs for the whole Next.js typecheck.
+    "vendor",
+    "public"
+  ]
 }
