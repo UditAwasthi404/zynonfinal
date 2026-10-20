@@ -22,6 +22,7 @@
     "@zynon/shared": "workspace:*",
     "ably": "^2.29.0",
     "fabric": "^7.4.0",
+    "framer-motion": "^14.4.0",
     "idb-keyval": "^6.3.0",
     "next": "16.4.0",
     "react": "19.3.0",

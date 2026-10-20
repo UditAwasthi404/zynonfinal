@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { ApiError, api } from "@/lib/api";
 import { postPath } from "@/lib/post-url";
 import { setPostNav } from "@/lib/post-nav";
@@ -251,13 +252,20 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
                 type="button"
                 onClick={() => setFilter(f)}
                 className={[
-                  "shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
+                  "relative shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
                   active
-                    ? "bg-[var(--z-text)] text-[var(--z-bg)]"
-                    : "bg-[var(--z-surface)] text-[var(--z-muted)] hover:text-[var(--z-text)]",
+                    ? "text-white"
+                    : "border border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-muted)] hover:border-[var(--z-border-strong)] hover:text-[var(--z-text)]",
                 ].join(" ")}
               >
-                {f}
+                {active ? (
+                  <motion.span
+                    layoutId="z-explore-filter-pill"
+                    transition={{ type: "spring", stiffness: 400, damping: 28 }}
+                    className="pointer-events-none absolute inset-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_6px_16px_-4px_rgba(215,25,33,0.45)]"
+                  />
+                ) : null}
+                <span className="relative z-10">{f}</span>
               </button>
             );
           })}

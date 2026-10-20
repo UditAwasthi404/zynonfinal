@@ -10,6 +10,7 @@ import { SettingsPage } from "@/components/settings/settings-page";
 import { CollectionCover } from "@/components/saved/collection-cover";
 import { SaveToCollectionSheet } from "@/components/saved/save-to-collection-sheet";
 import { BottomSheet, SheetItem } from "@/components/ui/bottom-sheet";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
 import { CheckIcon } from "@/components/ui/icons";
 
@@ -180,6 +181,7 @@ function CollectionView({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(collection?.name ?? "");
@@ -246,7 +248,6 @@ function CollectionView({
 
   async function remove() {
     if (!collection) return;
-    if (!window.confirm(`Delete “${collection.name}”? Posts stay in All posts.`)) return;
     try {
       await api.deleteCollection(collection.id);
       toast.success("Collection deleted");
@@ -415,12 +416,25 @@ function CollectionView({
           danger
           onClick={() => {
             setMenuOpen(false);
-            void remove();
+            setConfirmDeleteOpen(true);
           }}
         >
           Delete collection
         </SheetItem>
       </BottomSheet>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title={collection ? `Delete "${collection.name}"?` : "Delete collection?"}
+        description="Posts in this collection will stay in All posts."
+        confirmLabel="Delete"
+        contextPreview={collection?.name}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          void remove();
+        }}
+      />
     </SettingsPage>
   );
 }

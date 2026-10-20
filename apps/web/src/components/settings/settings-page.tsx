@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useT } from "@/lib/i18n";
+import { SpotlightCard, SplitTextReveal } from "@/components/ui/animmaster/animmaster-effects";
 
 export function SettingsPage({
   title,
@@ -26,7 +27,7 @@ export function SettingsPage({
       </Link>
       <header className="border-b border-[var(--z-border)] pb-5">
         <h1 className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--z-text)]">
-          {t(title)}
+          <SplitTextReveal text={t(title)} gradientLastWord />
         </h1>
         {description ? (
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-[var(--z-muted)]">
@@ -52,7 +53,7 @@ export function SettingsSection({
   return (
     <section>
       <div className="mb-2.5 px-0.5">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">
+        <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--z-muted)]">
           {t(title)}
         </h2>
         {description ? (
@@ -68,9 +69,9 @@ export function SettingsSection({
 
 export function SettingsCard({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)]">
+    <SpotlightCard className="overflow-hidden rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),var(--z-shadow-soft)]">
       {children}
-    </div>
+    </SpotlightCard>
   );
 }
 

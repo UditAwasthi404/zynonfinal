@@ -1,5 +1,7 @@
 "use client";
 
+import { motion } from "framer-motion";
+
 export function Toggle({
   checked,
   onChange,
@@ -20,14 +22,18 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={[
-        "relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50",
-        checked ? "bg-[var(--z-accent)]" : "bg-[var(--z-border)]",
+        "relative h-7 w-12 shrink-0 rounded-full p-0.5 transition-all duration-200 disabled:opacity-50",
+        checked
+          ? "bg-[image:var(--z-grad-primary)] shadow-[0_4px_12px_-2px_rgba(215,25,33,0.45)]"
+          : "border border-[var(--z-border)] bg-[var(--z-surface-high)]",
       ].join(" ")}
     >
-      <span
+      <motion.span
+        layout
+        transition={{ type: "spring", stiffness: 520, damping: 32 }}
         className={[
-          "absolute left-0 top-0.5 h-6 w-6 rounded-full bg-[var(--z-surface)] shadow transition-transform",
-          checked ? "translate-x-[22px]" : "translate-x-0.5",
+          "block h-6 w-6 rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.22)]",
+          checked ? "ml-auto" : "ml-0",
         ].join(" ")}
       />
     </button>

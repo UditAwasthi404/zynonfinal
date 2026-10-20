@@ -33,6 +33,7 @@ import { PostMenu } from "./post-menu";
 import { CommunityNoteBox } from "./community-notes";
 import { SaveToCollectionSheet } from "@/components/saved/save-to-collection-sheet";
 import { MusicIcon } from "@/components/ui/icons";
+import { Link000, Link003 } from "@/components/ui/skiper-ui/skiper40";
 
 function renderCaptionWithTags(text: string) {
   const parts = text.split(/(#[A-Za-z0-9_]{1,50})/g);
@@ -40,14 +41,14 @@ function renderCaptionWithTags(text: string) {
     if (/^#[A-Za-z0-9_]{1,50}$/.test(part)) {
       const name = part.slice(1);
       return (
-        <Link
+        <Link003
           key={`${name}-${i}`}
           href={`/tag/${encodeURIComponent(name)}`}
-          className="text-[var(--z-secondary)] hover:opacity-80"
+          className="font-medium text-[var(--z-accent)]"
           onClick={(e) => e.stopPropagation()}
         >
           {part}
-        </Link>
+        </Link003>
       );
     }
     return <span key={i}>{part}</span>;
@@ -415,13 +416,13 @@ export function FeedPostCard({
           <CommunityNoteBox postId={post.id} note={post.communityNote} />
         ) : null}
         {post.audioTitle ? (
-          <Link
+          <Link000
             href={`/audio/${encodeURIComponent(post.audioTitle)}${post.isReel ? `?from=${post.id}` : ""}`}
-            className="mb-2 inline-flex max-w-full items-center gap-1 truncate text-[12px] text-[var(--z-muted)] hover:text-[var(--z-text,inherit)] hover:underline"
+            className="mb-2 inline-flex max-w-full items-center gap-1 truncate text-[12px] text-[var(--z-muted)] hover:text-[var(--z-text,inherit)]"
           >
             <MusicIcon size={12} className="shrink-0" aria-hidden />
             {post.audioTitle}
-          </Link>
+          </Link000>
         ) : null}
 
         <div className="mb-2 mt-2 flex items-center justify-between">
@@ -516,12 +517,12 @@ export function FeedPostCard({
         {post.caption ? (
           <p className="text-[13px] leading-[18px]">
             {author ? (
-              <Link
+              <Link000
                 href={`/${author.username}`}
-                className="mr-1.5 font-bold hover:underline"
+                className="mr-1.5 font-bold"
               >
                 {author.username}
-              </Link>
+              </Link000>
             ) : null}
             <span className="whitespace-pre-wrap break-words text-[var(--z-text)]">
               {renderCaptionWithTags(captionText ?? "")}

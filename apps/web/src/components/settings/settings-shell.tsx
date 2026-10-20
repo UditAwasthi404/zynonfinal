@@ -11,10 +11,10 @@ import { useT } from "@/lib/i18n";
 
 function navClass(active: boolean) {
   return [
-    "block rounded-[10px] border border-transparent px-3 py-2 text-sm transition-colors",
+    "relative block rounded-[10px] border px-3 py-2 text-sm transition-all",
     active
-      ? "border-[var(--z-border-strong)] bg-transparent font-semibold text-[var(--z-text)]"
-      : "text-[var(--z-text)]/80 hover:border-[var(--z-border)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
+      ? "border-[var(--z-border-strong)] bg-[image:var(--z-grad-pill)] font-semibold text-[var(--z-text)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+      : "border-transparent text-[var(--z-text)]/80 hover:border-[var(--z-border)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
   ].join(" ");
 }
 

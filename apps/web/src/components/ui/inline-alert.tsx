@@ -7,19 +7,19 @@ type Tone = "error" | "warning" | "info" | "success";
 
 const toneClass: Record<Tone, string> = {
   error:
-    "border-[var(--z-danger)]/35 bg-[var(--z-danger-soft)] text-[var(--z-danger)]",
+    "border-[var(--z-danger)]/40 bg-[var(--z-danger-soft)] text-[var(--z-danger)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]",
   warning:
-    "border-[color-mix(in_srgb,var(--z-warning)_45%,transparent)] bg-[color-mix(in_srgb,var(--z-warning)_12%,transparent)] text-[var(--z-text)]",
-  info: "border-[var(--z-border)] bg-[var(--z-surface-soft)] text-[var(--z-text)]",
+    "border-[color-mix(in_srgb,var(--z-warning)_45%,transparent)] bg-[color-mix(in_srgb,var(--z-warning)_12%,transparent)] text-[var(--z-text)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]",
+  info: "border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-text)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.1),var(--z-shadow-soft)]",
   success:
-    "border-[color-mix(in_srgb,var(--z-success)_35%,transparent)] bg-[color-mix(in_srgb,var(--z-success)_10%,transparent)] text-[var(--z-success)]",
+    "border-[color-mix(in_srgb,var(--z-success)_35%,transparent)] bg-[color-mix(in_srgb,var(--z-success)_10%,transparent)] text-[var(--z-success)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]",
 };
 
 const icons: Record<Tone, ReactNode> = {
   error: <CloseIcon size={11} />,
   warning: <WarningIcon size={11} />,
   info: (
-    <span className="text-[11px] font-bold leading-none" aria-hidden>
+    <span className="text-[11px] font-bold leading-none text-[var(--z-accent)]" aria-hidden>
       i
     </span>
   ),
@@ -55,7 +55,7 @@ export function InlineAlert({
       ].join(" ")}
     >
       <span
-        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-black/8 text-[11px] font-bold"
+        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current/20 bg-black/5 text-[11px] font-bold"
         aria-hidden
       >
         {icons[tone]}

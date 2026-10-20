@@ -5,9 +5,8 @@ import { Portal } from "./portal";
 import { useEscapeLayer } from "@/lib/escape-stack";
 
 /**
- * Instagram-style action sheet: slides up from the bottom on phones, centred
- * card on larger screens. Escape / backdrop close, body scroll lock, focus
- * moves into the sheet and returns to the trigger on close.
+ * Action sheet: slides up from the bottom on phones, centred glassmorphic
+ * card on larger screens with specular top highlight.
  */
 export function BottomSheet({
   open,
@@ -51,7 +50,7 @@ export function BottomSheet({
       <div className="fixed inset-0 z-[240] flex items-end justify-center sm:items-center sm:p-4">
         <button
           type="button"
-          className="z-fade-in absolute inset-0 bg-black/50"
+          className="z-fade-in absolute inset-0 bg-black/55 backdrop-blur-[4px]"
           aria-label="Close"
           tabIndex={-1}
           onClick={onClose}
@@ -61,10 +60,14 @@ export function BottomSheet({
           role={role}
           aria-modal="true"
           aria-label={label}
-          className="z-sheet-up relative z-10 max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] pb-[env(safe-area-inset-bottom,0px)] shadow-[var(--z-shadow)] sm:rounded-[var(--z-radius)]"
+          className="z-sheet-up relative z-10 max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-[var(--z-radius-lg)] border border-[var(--z-border-strong)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] pb-[env(safe-area-inset-bottom,0px)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),var(--z-shadow)] sm:rounded-[var(--z-radius-lg)]"
         >
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-[image:var(--z-grad-primary)] opacity-80"
+          />
           <div className="flex justify-center pt-3 sm:hidden" aria-hidden>
-            <span className="h-1 w-10 rounded-full bg-[var(--z-border)]" />
+            <span className="h-1 w-10 rounded-full bg-[var(--z-border-strong)]" />
           </div>
           {children}
         </div>
@@ -75,7 +78,7 @@ export function BottomSheet({
 
 export function SheetSection({ children }: { children: ReactNode }) {
   return (
-    <p className="px-4 pb-1 pt-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+    <p className="px-4 pb-1 pt-3 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--z-muted)]">
       {children}
     </p>
   );
@@ -99,7 +102,7 @@ export function SheetItem({
       disabled={disabled}
       onClick={onClick}
       className={[
-        "block w-full px-4 py-3.5 text-center text-[15px] font-semibold transition-colors disabled:opacity-50",
+        "block w-full border-b border-[var(--z-border)]/50 px-4 py-3.5 text-center text-[14px] font-semibold transition-colors last:border-b-0 disabled:opacity-50",
         danger
           ? "text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
           : "text-[var(--z-text)] hover:bg-[var(--z-hover)]",

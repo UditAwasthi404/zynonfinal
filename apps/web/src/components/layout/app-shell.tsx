@@ -18,6 +18,8 @@ import { setLocale, useHtmlLang, useLocale, useT } from "@/lib/i18n";
 import { Avatar } from "@/components/profile/avatar";
 import { CreateFlow } from "@/components/create/create-flow";
 import { ZynonMark } from "@/components/ui/zynon-mark";
+import { Link002 } from "@/components/ui/skiper-ui/skiper40";
+import { MagneticWrap } from "@/components/ui/animmaster/animmaster-effects";
 
 type NavKey =
   | "home"
@@ -483,10 +485,14 @@ export function AppShell({
         className="z-rail"
         aria-label="Main"
         data-expanded={moreOpen || undefined}
+        data-compact={wide || undefined}
       >
         <Link href="/" className="z-rail-brand one-press" aria-label="Zynon home">
           <ZynonMark className="z-rail-brand-mark" />
-          <span className="z-rail-brand-full z-logo text-[22px]">Zynon</span>
+          <span className="z-rail-brand-full z-logo text-[21px] tracking-[-0.02em] normal-case">
+            <ZynonMark className="h-6 w-6 shrink-0" />
+            <span>Zynon</span>
+          </span>
         </Link>
 
         <nav className="z-rail-nav">
@@ -521,18 +527,20 @@ export function AppShell({
             );
           })}
 
-          <button
-            type="button"
-            onClick={launchCreate}
-            className="z-rail-create"
-            title={t("Create")}
-            aria-label={t("Create")}
-          >
-            <span className="z-rail-icon">
-              <NavIcon name="create" />
-            </span>
-            <span className="z-rail-label">{t("Create")}</span>
-          </button>
+          <MagneticWrap strength={0.22} className="w-full">
+            <button
+              type="button"
+              onClick={launchCreate}
+              className="z-rail-create w-full"
+              title={t("Create")}
+              aria-label={t("Create")}
+            >
+              <span className="z-rail-icon">
+                <NavIcon name="create" />
+              </span>
+              <span className="z-rail-label">{t("Create")}</span>
+            </button>
+          </MagneticWrap>
 
           <Link
             href={`/${user.username}`}
@@ -593,13 +601,15 @@ export function AppShell({
                         key={row.href}
                         href={row.href}
                         role="menuitem"
-                        className="flex items-center gap-3 px-4 py-2 text-[13px] font-medium hover:bg-[var(--z-hover)]"
+                        className="group/item flex items-center gap-3 px-4 py-2 text-[13px] font-medium hover:bg-[var(--z-hover)]"
                         onClick={() => setMoreOpen(false)}
                       >
-                        <span className="z-rail-icon">
+                        <span className="z-rail-icon text-[var(--z-accent)]">
                           <NavIcon name={row.key} />
                         </span>
-                        <span>{row.label}</span>
+                        <span className="relative before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:origin-right before:scale-x-0 before:bg-[image:var(--z-grad-primary)] before:transition-transform before:duration-300 group-hover/item:before:origin-left group-hover/item:before:scale-x-100">
+                          {row.label}
+                        </span>
                       </Link>
                     ))}
                   </div>

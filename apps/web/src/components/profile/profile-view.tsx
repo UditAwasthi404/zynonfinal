@@ -26,6 +26,12 @@ import { PostsGrid } from "./posts-grid";
 import { HandsIcon, MusicIcon } from "@/components/ui/icons";
 import { compactCount } from "@/lib/format";
 import { ProfileTabs, type ProfileTab } from "./profile-tabs";
+import {
+  AuroraShaderCanvas,
+  MagneticWrap,
+  SpotlightCard,
+  Tilt3DCard,
+} from "@/components/ui/animmaster/animmaster-effects";
 
 function profileKey(username: string) {
   return `profile:${username.toLowerCase()}`;
@@ -242,42 +248,51 @@ export function ProfileView({ username }: { username: string }) {
   return (
     <AppShell onCreate={() => setNewPostOpen(true)}>
       <main className="z-main-wide z-enter pb-20">
-        <section className="relative mb-8 overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-6 shadow-[var(--z-shadow-soft)] sm:p-8">
-          <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-28"
+        <SpotlightCard className="relative mb-8 overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border-strong)] bg-[var(--z-surface)] p-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),var(--z-shadow)] sm:p-8">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-36 overflow-hidden opacity-65">
+            <AuroraShaderCanvas intensity={0.7} />
+          </div>
+          <span
             aria-hidden
-            style={{
-              background:
-                "linear-gradient(135deg, color-mix(in srgb, var(--z-accent) 14%, transparent), transparent 70%)",
-            }}
+            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-[image:var(--z-grad-primary)] opacity-85"
           />
           <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-10 md:gap-14">
-            <div className="shrink-0">
+            <Tilt3DCard maxTilt={7} className="shrink-0">
               {profile.isOwnProfile ? (
                 <button
                   type="button"
                   onClick={() => setEditOpen(true)}
-                  className="group relative rounded-full focus-visible:outline-none"
+                  className="group relative rounded-full p-[3px] focus-visible:outline-none"
+                  style={{ background: "var(--z-story-grad)" }}
                   aria-label={t("Update profile photo")}
                   title={t("Update profile photo")}
                 >
-                  <Avatar
-                    src={profile.avatarUrl}
-                    name={profile.fullName || profile.username}
-                    size="lg"
-                  />
-                  <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="block rounded-full bg-[var(--z-surface)] p-[2px]">
+                    <Avatar
+                      src={profile.avatarUrl}
+                      name={profile.fullName || profile.username}
+                      size="lg"
+                    />
+                  </span>
+                  <span className="absolute inset-[3px] flex items-center justify-center rounded-full bg-black/45 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
                     {profile.avatarUrl ? t("Change") : t("Add photo")}
                   </span>
                 </button>
               ) : (
-                <Avatar
-                  src={profile.avatarUrl}
-                  name={profile.fullName || profile.username}
-                  size="lg"
-                />
+                <div
+                  className="rounded-full p-[3px]"
+                  style={{ background: "var(--z-story-grad)" }}
+                >
+                  <span className="block rounded-full bg-[var(--z-surface)] p-[2px]">
+                    <Avatar
+                      src={profile.avatarUrl}
+                      name={profile.fullName || profile.username}
+                      size="lg"
+                    />
+                  </span>
+                </div>
               )}
-            </div>
+            </Tilt3DCard>
 
             <div className="min-w-0 w-full flex-1 text-center sm:pt-1 sm:text-left">
               <p className="z-glyph mb-2">{t("Profile")}</p>
@@ -327,22 +342,24 @@ export function ProfileView({ username }: { username: string }) {
                     </>
                   ) : (
                     <>
-                      <Button
-                        variant={
-                          profile.isFollowing || profile.hasPendingRequest
-                            ? "secondary"
-                            : "primary"
-                        }
-                        className="h-9 min-w-[110px] px-4 text-sm"
-                        disabled={followBusy}
-                        onClick={() => void toggleFollow()}
-                      >
-                        {profile.isFollowing
-                          ? t("Following")
-                          : profile.hasPendingRequest
-                            ? t("Requested")
-                            : t("Follow")}
-                      </Button>
+                      <MagneticWrap strength={0.2}>
+                        <Button
+                          variant={
+                            profile.isFollowing || profile.hasPendingRequest
+                              ? "secondary"
+                              : "primary"
+                          }
+                          className="h-9 min-w-[110px] px-4 text-sm"
+                          disabled={followBusy}
+                          onClick={() => void toggleFollow()}
+                        >
+                          {profile.isFollowing
+                            ? t("Following")
+                            : profile.hasPendingRequest
+                              ? t("Requested")
+                              : t("Follow")}
+                        </Button>
+                      </MagneticWrap>
                       {!profile.isBlockedByViewer ? (
                         <Link
                           href={`/messages?to=${encodeURIComponent(profile.username)}`}
@@ -465,7 +482,7 @@ export function ProfileView({ username }: { username: string }) {
               />
             </div>
           </div>
-        </section>
+        </SpotlightCard>
 
         <div className="pt-1">
           {profile.canViewContent ? (

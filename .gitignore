@@ -10,7 +10,7 @@ build
 .turbo
 out
 *.tsbuildinfo
-
+videos/
 # env
 .env
 .env.*

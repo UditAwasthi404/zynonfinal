@@ -206,7 +206,7 @@ export function StoriesTray({
                 className="!h-16 !w-16"
               />
             </span>
-            <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--z-accent)] text-[12px] font-bold text-[var(--z-ink-fg)] ring-2 ring-[var(--z-surface)]">
+            <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[image:var(--z-grad-primary)] text-[12px] font-bold text-white ring-2 ring-[var(--z-surface)] shadow-[0_2px_8px_rgba(215,25,33,0.5)]">
               +
             </span>
           </span>
@@ -226,6 +226,26 @@ export function StoriesTray({
               </div>
             ))
           : null}
+
+        {!loading && others.length === 0 ? (
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface-soft)]/50 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold text-[var(--z-text)]">
+                {t("Share a moment")}
+              </p>
+              <p className="mt-0.5 truncate text-[12px] text-[var(--z-muted)]">
+                {t("Photos and videos disappear after 24 hours.")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="shrink-0 rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
+            >
+              {t("Add story")}
+            </button>
+          </div>
+        ) : null}
 
         {others.map((g) => {
           const idx = indexOf(g.user.id);

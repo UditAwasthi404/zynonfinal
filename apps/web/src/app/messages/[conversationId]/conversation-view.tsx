@@ -37,7 +37,13 @@ import {
 import { MediaFrame } from "@/components/media/media-frame";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  ConfirmDialog,
+  InlineConfirmButton,
+  PromptDialog,
+} from "@/components/ui/confirm-dialog";
 import { LockIcon } from "@/components/ui/icons";
+import { toast } from "@/components/ui/toaster";
 import { useCall } from "@/providers/call-provider";
 import { StreakBadge, StreakWarning } from "@/components/messages/streak-badge";
 import { PeerQuietBanner } from "@/components/wellbeing/peer-quiet-banner";
@@ -267,6 +273,20 @@ export function ConversationView({
     qrPayload?: string;
   } | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+
+  // Confirm & Prompt Dialog states (replaces browser window.confirm / window.prompt)
+  const [addMemberOpen, setAddMemberOpen] = useState(false);
+  const [renameGroupOpen, setRenameGroupOpen] = useState(false);
+  const [confirmLeaveGroup, setConfirmLeaveGroup] = useState(false);
+  const [confirmDeclineOpen, setConfirmDeclineOpen] = useState(false);
+  const [unsendTarget, setUnsendTarget] = useState<LocalMessage | null>(null);
+
+  // In-thread search & shared links inspector
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchMatchIdx, setSearchMatchIdx] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [sharedTab, setSharedTab] = useState<"media" | "links">("media");
   const [muted, setMuted] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [archived, setArchived] = useState(false);
@@ -1050,6 +1070,63 @@ export function ConversationView({
       (m.mediaUrl || m.sharedPost?.imageUrl),
   );
 
+  const sharedLinks = (() => {
+    const urlRegex = /https?:\/\/[^\s<>"']+/gi;
+    const found: { id: string; url: string; host: string; createdAt: string }[] = [];
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (!m || m.deletedForAll) continue;
+      const body = m.decryptedText ?? m.text;
+      if (!body) continue;
+      const matches = body.match(urlRegex);
+      if (!matches) continue;
+      for (const rawUrl of matches) {
+        const clean = rawUrl.replace(/[.,;!?)]+$/, "");
+        try {
+          const u = new URL(clean);
+          found.push({
+            id: `${m.id}-${clean}`,
+            url: clean,
+            host: u.hostname.replace(/^www\./, ""),
+            createdAt: m.createdAt,
+          });
+        } catch {
+          /* ignore malformed */
+        }
+      }
+    }
+    return found.slice(0, 20);
+  })();
+
+  const searchMatches = (() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [] as LocalMessage[];
+    return messages.filter((m) => {
+      if (m.deletedForAll) return false;
+      const body = (m.decryptedText ?? m.text ?? "").toLowerCase();
+      return body.includes(q);
+    });
+  })();
+
+  function jumpToMessageById(messageId: string) {
+    const el = document.getElementById(`msg-${messageId}`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.remove("z-msg-flash");
+    void el.offsetWidth;
+    el.classList.add("z-msg-flash");
+    window.setTimeout(() => el.classList.remove("z-msg-flash"), 1600);
+  }
+
+  function stepSearchMatch(delta: number) {
+    if (searchMatches.length === 0) return;
+    const nextIdx =
+      (searchMatchIdx + delta + searchMatches.length) % searchMatches.length;
+    setSearchMatchIdx(nextIdx);
+    const target = searchMatches[nextIdx];
+    if (target) jumpToMessageById(target.id);
+  }
+
   function retryFailed(m: LocalMessage) {
     if (!m.retryPayload || !m.failed) return;
     setMessages((prev) =>
@@ -1239,6 +1316,40 @@ export function ConversationView({
 
           <button
             type="button"
+            onClick={() => {
+              setSearchOpen((v) => {
+                const next = !v;
+                if (next) {
+                  window.setTimeout(() => searchInputRef.current?.focus(), 30);
+                } else {
+                  setSearchQuery("");
+                }
+                return next;
+              });
+            }}
+            className={[
+              "z-icon-btn !h-9 !w-9",
+              searchOpen ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent)]" : "",
+            ].join(" ")}
+            aria-label="Search in conversation"
+            aria-pressed={searchOpen}
+            title="Search in conversation"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+            >
+              <circle cx="11" cy="11" r="6.5" />
+              <path strokeLinecap="round" d="m16 16 4 4" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setDetailsOpen((v) => !v)}
             className="z-icon-btn !h-9 !w-9"
             aria-label="Conversation details"
@@ -1257,6 +1368,98 @@ export function ConversationView({
             </svg>
           </button>
         </header>
+
+        {searchOpen ? (
+          <div className="flex shrink-0 items-center gap-2 border-b border-[var(--z-border)] bg-[var(--z-surface)] px-3 py-2 z-enter">
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              className="h-4 w-4 shrink-0 text-[var(--z-muted)]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            >
+              <circle cx="11" cy="11" r="6.5" />
+              <path strokeLinecap="round" d="m16 16 4 4" />
+            </svg>
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSearchQuery(v);
+                setSearchMatchIdx(0);
+                const q = v.trim().toLowerCase();
+                if (q) {
+                  const first = messages.find(
+                    (m) =>
+                      !m.deletedForAll &&
+                      (m.decryptedText ?? m.text ?? "").toLowerCase().includes(q),
+                  );
+                  if (first) jumpToMessageById(first.id);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  stepSearchMatch(e.shiftKey ? -1 : 1);
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                }
+              }}
+              placeholder="Find in conversation…"
+              className="h-8 min-w-0 flex-1 bg-transparent text-sm text-[var(--z-text)] outline-none placeholder:text-[var(--z-muted)]"
+            />
+            {searchQuery.trim() ? (
+              <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--z-muted)]">
+                {searchMatches.length > 0
+                  ? `${Math.min(searchMatchIdx + 1, searchMatches.length)} / ${searchMatches.length}`
+                  : "0 matches"}
+              </span>
+            ) : null}
+            <div className="flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                disabled={searchMatches.length === 0}
+                onClick={() => stepSearchMatch(-1)}
+                aria-label="Previous match"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)] disabled:opacity-35"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m18 15-6-6-6 6" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                disabled={searchMatches.length === 0}
+                onClick={() => stepSearchMatch(1)}
+                aria-label="Next match"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)] disabled:opacity-35"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                }}
+                aria-label="Close search"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {shellCall?.conversationId === conversationId && callMinimized ? (
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/10 bg-[#31c452] px-3 py-2.5 text-[13px] font-semibold text-white">
@@ -1298,7 +1501,7 @@ export function ConversationView({
                 variant="secondary"
                 className="h-8 px-4 text-sm"
                 disabled={busy}
-                onClick={() => void onDecline()}
+                onClick={() => setConfirmDeclineOpen(true)}
               >
                 Decline
               </Button>
@@ -1590,45 +1793,14 @@ export function ConversationView({
                     <button
                       type="button"
                       className="block w-full rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
-                      onClick={() => {
-                        const username = window
-                          .prompt("Username to add")
-                          ?.trim()
-                          .replace(/^@/, "");
-                        if (!username) return;
-                        void api
-                          .addGroupMembers(conversationId, [username])
-                          .then((data) => setThread(data))
-                          .catch((err) =>
-                            setError(
-                              err instanceof ApiError
-                                ? err.message
-                                : "Could not add member",
-                            ),
-                          );
-                      }}
+                      onClick={() => setAddMemberOpen(true)}
                     >
                       Add member
                     </button>
                     <button
                       type="button"
                       className="block w-full rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-[var(--z-hover)]"
-                      onClick={() => {
-                        const title = window
-                          .prompt("Group name", thread.title ?? "")
-                          ?.trim();
-                        if (!title) return;
-                        void api
-                          .renameGroup(conversationId, title)
-                          .then((data) => setThread(data))
-                          .catch((err) =>
-                            setError(
-                              err instanceof ApiError
-                                ? err.message
-                                : "Could not rename",
-                            ),
-                          );
-                      }}
+                      onClick={() => setRenameGroupOpen(true)}
                     >
                       Rename group
                     </button>
@@ -1638,19 +1810,7 @@ export function ConversationView({
                   <button
                     type="button"
                     className="block w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-[var(--z-danger)] hover:bg-[var(--z-danger-soft)]"
-                    onClick={() => {
-                      if (!window.confirm("Leave this group?")) return;
-                      void api
-                        .leaveGroup(conversationId)
-                        .then(() => router.push("/messages"))
-                        .catch((err) =>
-                          setError(
-                            err instanceof ApiError
-                              ? err.message
-                              : "Could not leave group",
-                          ),
-                        );
-                    }}
+                    onClick={() => setConfirmLeaveGroup(true)}
                   >
                     Leave group
                   </button>
@@ -1665,38 +1825,94 @@ export function ConversationView({
                 ) : null}
               </div>
 
-              {sharedMedia.length > 0 ? (
+              {sharedMedia.length > 0 || sharedLinks.length > 0 ? (
                 <div className="border-t border-[var(--z-border)] px-3 py-3">
-                  <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
-                    Shared media
-                  </p>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {sharedMedia.slice(-12).reverse().map((m) => {
-                      const src =
-                        m.type === "POST_SHARE"
-                          ? m.sharedPost?.imageUrl
-                          : m.mediaUrl;
-                      if (!src) return null;
-                      return (
-                        <div
-                          key={m.id}
-                          className="relative aspect-square overflow-hidden rounded-lg bg-[var(--z-surface-soft)]"
-                        >
-                          <MediaFrame
-                            src={src}
-                            mediaType={
-                              m.type === "POST_SHARE"
-                                ? m.sharedPost?.mediaType
-                                : undefined
-                            }
-                            alt=""
-                            mode="thumb"
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                      );
-                    })}
+                  <div className="mb-2.5 flex items-center justify-between px-1">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+                      Shared content
+                    </p>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setSharedTab("media")}
+                        className="z-chip !px-2.5 !py-0.5 !text-[11px]"
+                        data-active={sharedTab === "media"}
+                      >
+                        Media ({sharedMedia.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSharedTab("links")}
+                        className="z-chip !px-2.5 !py-0.5 !text-[11px]"
+                        data-active={sharedTab === "links"}
+                      >
+                        Links ({sharedLinks.length})
+                      </button>
+                    </div>
                   </div>
+
+                  {sharedTab === "media" ? (
+                    sharedMedia.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-[var(--z-muted)]">
+                        No photos or posts shared yet
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {sharedMedia.slice(-12).reverse().map((m) => {
+                          const src =
+                            m.type === "POST_SHARE"
+                              ? m.sharedPost?.imageUrl
+                              : m.mediaUrl;
+                          if (!src) return null;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => jumpToMessageById(m.id)}
+                              title="Jump to message"
+                              className="relative aspect-square overflow-hidden rounded-lg bg-[var(--z-surface-soft)] transition-opacity hover:opacity-85"
+                            >
+                              <MediaFrame
+                                src={src}
+                                mediaType={
+                                  m.type === "POST_SHARE"
+                                    ? m.sharedPost?.mediaType
+                                    : undefined
+                                }
+                                alt=""
+                                mode="thumb"
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )
+                  ) : sharedLinks.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-[var(--z-muted)]">
+                      No links shared in this conversation
+                    </p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {sharedLinks.map((item) => (
+                        <li key={item.id}>
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block rounded-[10px] border border-[var(--z-border)] bg-[var(--z-surface-soft)] px-2.5 py-2 transition-colors hover:border-[var(--z-border-strong)]"
+                          >
+                            <p className="truncate font-mono text-[10px] uppercase tracking-wider text-[var(--z-muted)]">
+                              {item.host}
+                            </p>
+                            <p className="mt-0.5 truncate text-xs font-medium text-[var(--z-text)]">
+                              {item.url}
+                            </p>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ) : null}
 
@@ -1734,23 +1950,20 @@ export function ConversationView({
                             </div>
                           </Link>
                           {canManageGroup && m.id !== user.id ? (
-                            <button
-                              type="button"
-                              className="shrink-0 text-xs font-medium text-[var(--z-danger)]"
-                              onClick={() => {
-                                if (
-                                  !window.confirm(
-                                    `Remove @${m.username} from the group?`,
-                                  )
-                                ) {
-                                  return;
-                                }
+                            <InlineConfirmButton
+                              label="Remove"
+                              confirmLabel="Remove"
+                              tone="danger"
+                              onConfirm={() => {
                                 void api
                                   .removeGroupMember(
                                     conversationId,
                                     m.username,
                                   )
-                                  .then(() => void load({ silent: true }))
+                                  .then(() => {
+                                    toast.message(`Removed @${m.username}`);
+                                    void load({ silent: true });
+                                  })
                                   .catch((err) =>
                                     setError(
                                       err instanceof ApiError
@@ -1759,9 +1972,7 @@ export function ConversationView({
                                     ),
                                   );
                               }}
-                            >
-                              Remove
-                            </button>
+                            />
                           ) : null}
                         </div>
                       </li>
@@ -1782,32 +1993,13 @@ export function ConversationView({
           onReply={() => startReply(actionMsg)}
           onCopy={() => {
             const text = actionMsg.decryptedText ?? actionMsg.text;
-            if (text) void navigator.clipboard.writeText(text);
+            if (text) {
+              void navigator.clipboard.writeText(text);
+              toast.copy("Message copied");
+            }
           }}
           onUnsend={() => {
-            if (!window.confirm("Unsend this message for everyone?")) return;
-            void api
-              .unsendMessage(actionMsg.id)
-              .then(() => {
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === actionMsg.id
-                      ? {
-                          ...m,
-                          deletedForAll: true,
-                          text: null,
-                          mediaUrl: null,
-                          decryptedText: undefined,
-                        }
-                      : m,
-                  ),
-                );
-              })
-              .catch((err) =>
-                setError(
-                  err instanceof ApiError ? err.message : "Could not unsend",
-                ),
-              );
+            setUnsendTarget(actionMsg);
           }}
           onForward={() => {
             void openForwardPicker();
@@ -1815,6 +2007,138 @@ export function ConversationView({
           onInfo={() => setInfoMsg(actionMsg)}
         />
       ) : null}
+
+      <PromptDialog
+        open={addMemberOpen}
+        title="Add member to group"
+        description="Enter the username of the person you want to add."
+        placeholder="username"
+        maxLength={40}
+        confirmLabel="Add member"
+        onCancel={() => setAddMemberOpen(false)}
+        onConfirm={(val) => {
+          const username = val.trim().replace(/^@/, "");
+          if (!username) return;
+          setAddMemberOpen(false);
+          void api
+            .addGroupMembers(conversationId, [username])
+            .then((data) => {
+              setThread(data);
+              toast.message(`Added @${username}`);
+            })
+            .catch((err) =>
+              setError(
+                err instanceof ApiError ? err.message : "Could not add member",
+              ),
+            );
+        }}
+      />
+
+      <PromptDialog
+        open={renameGroupOpen}
+        title="Rename group"
+        description="Choose a clear name for everyone in this conversation."
+        initialValue={thread.title ?? ""}
+        placeholder="Group name"
+        maxLength={80}
+        confirmLabel="Save name"
+        onCancel={() => setRenameGroupOpen(false)}
+        onConfirm={(title) => {
+          setRenameGroupOpen(false);
+          void api
+            .renameGroup(conversationId, title)
+            .then((data) => {
+              setThread(data);
+              toast.message("Group renamed");
+            })
+            .catch((err) =>
+              setError(
+                err instanceof ApiError ? err.message : "Could not rename",
+              ),
+            );
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmLeaveGroup}
+        title="Leave this group?"
+        description="You won't receive new messages from this group unless someone adds you back."
+        contextPreview={thread.title || "Group conversation"}
+        confirmLabel="Leave group"
+        cancelLabel="Stay"
+        tone="danger"
+        onCancel={() => setConfirmLeaveGroup(false)}
+        onConfirm={() => {
+          setConfirmLeaveGroup(false);
+          void api
+            .leaveGroup(conversationId)
+            .then(() => router.push("/messages"))
+            .catch((err) =>
+              setError(
+                err instanceof ApiError ? err.message : "Could not leave group",
+              ),
+            );
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmDeclineOpen}
+        title="Decline message request?"
+        description="This conversation will be removed from your requests."
+        contextPreview={
+          thread.otherUser ? `@${thread.otherUser.username}` : undefined
+        }
+        confirmLabel="Decline"
+        cancelLabel="Cancel"
+        tone="danger"
+        busy={busy}
+        onCancel={() => setConfirmDeclineOpen(false)}
+        onConfirm={() => {
+          setConfirmDeclineOpen(false);
+          void onDecline();
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(unsendTarget)}
+        title="Unsend message for everyone?"
+        description="This message will be permanently removed for all people in the chat."
+        contextPreview={
+          unsendTarget ? replyPreviewText(unsendTarget) : undefined
+        }
+        confirmLabel="Unsend"
+        cancelLabel="Keep message"
+        tone="danger"
+        onCancel={() => setUnsendTarget(null)}
+        onConfirm={() => {
+          const target = unsendTarget;
+          setUnsendTarget(null);
+          if (!target) return;
+          void api
+            .unsendMessage(target.id)
+            .then(() => {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === target.id
+                    ? {
+                        ...m,
+                        deletedForAll: true,
+                        text: null,
+                        mediaUrl: null,
+                        decryptedText: undefined,
+                      }
+                    : m,
+                ),
+              );
+              toast.message("Message unsent");
+            })
+            .catch((err) =>
+              setError(
+                err instanceof ApiError ? err.message : "Could not unsend",
+              ),
+            );
+        }}
+      />
 
       {infoMsg ? (
         <div className="fixed inset-0 z-[250] flex items-end justify-center sm:items-center sm:p-4">

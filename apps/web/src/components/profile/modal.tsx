@@ -54,7 +54,7 @@ export function Modal({
       >
         <button
           type="button"
-          className="absolute inset-0 bg-[rgba(32,33,36,0.55)] z-fade backdrop-blur-[2px]"
+          className="z-fade absolute inset-0 bg-black/55 backdrop-blur-[4px]"
           aria-label="Close"
           onClick={onClose}
         />
@@ -63,20 +63,23 @@ export function Modal({
           aria-modal="true"
           aria-label={title}
           className={[
-            "relative z-10 flex w-full flex-col overflow-hidden rounded-t-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] z-enter sm:rounded-[var(--z-radius)]",
-            // Hard height cap so content never pushes the page off-screen
+            "z-enter relative z-10 flex w-full flex-col overflow-hidden rounded-t-[var(--z-radius-lg)] border border-[var(--z-border-strong)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),var(--z-shadow)] sm:rounded-[var(--z-radius-lg)]",
             "h-[min(94dvh,820px)] max-h-[min(94dvh,820px)]",
             maxW,
           ].join(" ")}
         >
-          <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--z-border)] px-4 sm:px-5">
-            <h2 className="font-display text-base font-semibold tracking-[-0.02em]">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-[image:var(--z-grad-primary)] opacity-85"
+          />
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--z-border)] bg-[color-mix(in_srgb,var(--z-surface)_80%,transparent)] px-4 sm:px-5">
+            <h2 className="font-display text-base font-semibold tracking-[-0.02em] text-[var(--z-text)]">
               {title}
             </h2>
             <button
               type="button"
               onClick={onClose}
-              className="z-icon-btn !h-9 !w-9 text-xl leading-none"
+              className="z-icon-btn !h-8 !w-8 border border-transparent text-lg leading-none hover:border-[var(--z-border)]"
               aria-label="Close dialog"
             >
               ×

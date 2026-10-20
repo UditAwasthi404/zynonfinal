@@ -19,6 +19,10 @@ import { NotificationRowSkeleton } from "@/components/ui/skeleton";
 import { InfiniteSentinel } from "@/components/ui/infinite-sentinel";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { CollabInvites } from "@/components/notifications/collab-invites";
+import {
+  SpotlightCard,
+  SplitTextReveal,
+} from "@/components/ui/animmaster/animmaster-effects";
 import type { ReactNode } from "react";
 import {
   BlendIcon,
@@ -189,7 +193,9 @@ export default function NotificationsPage() {
       <main className="z-main z-enter">
         <header className="z-page-header">
           <div>
-            <h1 className="z-page-title">{t("Notifications")}</h1>
+            <h1 className="z-page-title">
+              <SplitTextReveal text={t("Notifications")} gradientLastWord />
+            </h1>
             <p className="z-page-sub">{t("Likes, comments, follows and invites")}</p>
           </div>
           {items.some((n) => !n.readAt) ? (
@@ -234,15 +240,18 @@ export default function NotificationsPage() {
           <div className="space-y-5">
             {groupByAge(items).map((section) => (
               <section key={section.label} aria-label={t(section.label)}>
-                <h2 className="mb-2 px-1 text-[15px] font-bold">{t(section.label)}</h2>
-                <ul className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)]">
+                <h2 className="mb-2 px-1 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--z-muted)]">
+                  {t(section.label)}
+                </h2>
+                <SpotlightCard className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),var(--z-shadow-soft)]">
+                  <ul>
                   {section.items.map((n) => (
                     <li key={n.id}>
                       <Link
                         href={notificationHref(n)}
                         className={[
                           "flex items-start gap-3 border-b border-[var(--z-border)] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--z-hover)]",
-                          n.readAt ? "bg-[var(--z-surface)]" : "bg-[var(--z-accent-soft)]/55",
+                          n.readAt ? "" : "bg-[var(--z-accent-soft)]/50",
                         ].join(" ")}
                       >
                         <span className="relative shrink-0">
@@ -288,12 +297,13 @@ export default function NotificationsPage() {
                           </p>
                         </div>
                         {!n.readAt ? (
-                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--z-accent)]" />
+                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_0_8px_rgba(215,25,33,0.65)]" />
                         ) : null}
                       </Link>
                     </li>
                   ))}
-                </ul>
+                  </ul>
+                </SpotlightCard>
               </section>
             ))}
           </div>

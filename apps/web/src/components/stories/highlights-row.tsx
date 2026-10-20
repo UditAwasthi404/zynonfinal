@@ -6,6 +6,7 @@ import { mediaUrl } from "@/lib/media-url";
 import type { StoryHighlight, StoryItem } from "@/lib/types";
 import { Modal } from "@/components/profile/modal";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MediaFrame } from "@/components/media/media-frame";
 
 export function HighlightsRow({
@@ -23,6 +24,7 @@ export function HighlightsRow({
   } | null>(null);
   const [slide, setSlide] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -205,16 +207,7 @@ export function HighlightsRow({
                 <Button
                   variant="secondary"
                   className="mt-3 w-full"
-                  onClick={() => {
-                    if (!window.confirm("Delete this highlight?")) return;
-                    void api
-                      .deleteHighlight(openId)
-                      .then(() => {
-                        setOpenId(null);
-                        return load();
-                      })
-                      .catch(() => undefined);
-                  }}
+                  onClick={() => setConfirmDeleteOpen(true)}
                 >
                   Delete highlight
                 </Button>
@@ -223,6 +216,26 @@ export function HighlightsRow({
           )}
         </div>
       </Modal>
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="Delete highlight?"
+        description="This removes the highlight from your profile. Your archived stories stay safe."
+        confirmLabel="Delete"
+        contextPreview={detail?.title}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          const targetId = openId;
+          setConfirmDeleteOpen(false);
+          if (!targetId) return;
+          void api
+            .deleteHighlight(targetId)
+            .then(() => {
+              setOpenId(null);
+              return load();
+            })
+            .catch(() => undefined);
+        }}
+      />
     </div>
   );
 }

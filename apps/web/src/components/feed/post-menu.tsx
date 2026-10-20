@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { postAbsoluteUrl } from "@/lib/post-url";
 import type { PostItem } from "@/lib/types";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ConfirmDialog, PromptDialog } from "@/components/ui/confirm-dialog";
 import { BottomSheet, SheetItem, SheetSection } from "@/components/ui/bottom-sheet";
 import { toast } from "@/components/ui/toaster";
 import { MoreIcon } from "./post-icons";
@@ -32,6 +32,9 @@ export function PostMenu({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmLeaveCollab, setConfirmLeaveCollab] = useState(false);
+  const [editCaptionOpen, setEditCaptionOpen] = useState(false);
+  const [editAltOpen, setEditAltOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const isOwn = Boolean(post.isOwn);
   const { user } = useAuth();
@@ -161,16 +164,16 @@ export function PostMenu({
     }
   }
 
-  async function editCaption() {
+  async function submitEditCaption(next: string) {
     if (!isOwn || busy) return;
-    const next = window.prompt(t("Edit caption"), post.caption ?? "");
-    if (next === null) return;
     setBusy(true);
     setError(null);
     try {
       const updated = await api.updatePost(post.id, { caption: next });
+      setEditCaptionOpen(false);
       setOpen(false);
       onUpdated?.(updated);
+      toast.message(t("Caption updated"));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("Could not update"));
     } finally {
@@ -178,21 +181,18 @@ export function PostMenu({
     }
   }
 
-  async function editAltText() {
+  async function submitEditAltText(next: string) {
     if (!isOwn || busy) return;
-    const next = window.prompt(
-      t("Alt text (for accessibility)"),
-      post.altText ?? "",
-    );
-    if (next === null) return;
     setBusy(true);
     setError(null);
     try {
       const updated = await api.updatePost(post.id, {
         altText: next.trim() || null,
       });
+      setEditAltOpen(false);
       setOpen(false);
       onUpdated?.(updated);
+      toast.message(t("Alt text saved"));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("Could not update"));
     } finally {
@@ -202,11 +202,11 @@ export function PostMenu({
 
   async function leaveCollab() {
     if (busy) return;
-    if (!window.confirm(t("Remove yourself as a collaborator? The post will leave your profile."))) return;
     setBusy(true);
     setError(null);
     try {
       await api.respondCollab(post.id, false);
+      setConfirmLeaveCollab(false);
       setOpen(false);
       onUpdated?.({
         ...post,
@@ -250,16 +250,34 @@ export function PostMenu({
                 {t("Community notes")}
               </SheetItem>
               {post.isCollaborator ? (
-                <SheetItem onClick={() => void leaveCollab()} disabled={busy}>
+                <SheetItem
+                  onClick={() => {
+                    setOpen(false);
+                    setConfirmLeaveCollab(true);
+                  }}
+                  disabled={busy}
+                >
                   {t("Remove me as collaborator")}
                 </SheetItem>
               ) : null}
               {isOwn ? (
                 <>
-                  <SheetItem onClick={() => void editCaption()} disabled={busy}>
-                    {t(t("Edit caption"))}
+                  <SheetItem
+                    onClick={() => {
+                      setOpen(false);
+                      setEditCaptionOpen(true);
+                    }}
+                    disabled={busy}
+                  >
+                    {t("Edit caption")}
                   </SheetItem>
-                  <SheetItem onClick={() => void editAltText()} disabled={busy}>
+                  <SheetItem
+                    onClick={() => {
+                      setOpen(false);
+                      setEditAltOpen(true);
+                    }}
+                    disabled={busy}
+                  >
                     {t("Edit alt text")}
                   </SheetItem>
                   <SheetItem onClick={() => void archive()} disabled={busy}>
@@ -339,12 +357,57 @@ export function PostMenu({
         open={confirmDelete}
         title={t("Delete this post?")}
         description={t("This can’t be undone. The post will be removed from your profile and the feed.")}
+        contextPreview={
+          post.caption ? (
+            <span className="line-clamp-2">{post.caption}</span>
+          ) : undefined
+        }
         confirmLabel={t("Delete")}
         cancelLabel={t("Keep post")}
         tone="danger"
         busy={busy}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => void remove()}
+      />
+      <ConfirmDialog
+        open={confirmLeaveCollab}
+        title={t("Remove yourself as a collaborator?")}
+        description={t("The post will no longer appear on your profile grid.")}
+        confirmLabel={t("Remove")}
+        cancelLabel={t("Cancel")}
+        tone="warning"
+        busy={busy}
+        onCancel={() => setConfirmLeaveCollab(false)}
+        onConfirm={() => void leaveCollab()}
+      />
+      <PromptDialog
+        open={editCaptionOpen}
+        title={t("Edit caption")}
+        initialValue={post.caption ?? ""}
+        placeholder={t("Write a caption…")}
+        multiline
+        maxLength={2200}
+        allowEmpty
+        busy={busy}
+        confirmLabel={t("Save")}
+        cancelLabel={t("Cancel")}
+        onCancel={() => setEditCaptionOpen(false)}
+        onConfirm={(val) => void submitEditCaption(val)}
+      />
+      <PromptDialog
+        open={editAltOpen}
+        title={t("Edit alt text")}
+        description={t("Describe this media for screen readers and accessibility.")}
+        initialValue={post.altText ?? ""}
+        placeholder={t("Describe what is in the photo…")}
+        multiline
+        maxLength={500}
+        allowEmpty
+        busy={busy}
+        confirmLabel={t("Save")}
+        cancelLabel={t("Cancel")}
+        onCancel={() => setEditAltOpen(false)}
+        onConfirm={(val) => void submitEditAltText(val)}
       />
     </>
   );

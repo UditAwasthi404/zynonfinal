@@ -40,6 +40,7 @@ import { EmptyIcon } from "@/components/ui/empty-icon";
 import { useCall } from "@/providers/call-provider";
 import { InboxMapWidget } from "@/components/messages/inbox-map-widget";
 import { InboxNotesWidget } from "@/components/messages/inbox-notes-widget";
+import { toast } from "@/components/ui/toaster";
 import { StreakBadge } from "./streak-badge";
 
 function formatTime(iso: string) {
@@ -207,6 +208,26 @@ function SearchIcon({ className = "" }: { className?: string }) {
   );
 }
 
+function ArchiveIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      className={className}
+    >
+      <rect x="3" y="4" width="18" height="4" rx="1" />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"
+      />
+    </svg>
+  );
+}
+
 function InboxSkeleton() {
   return (
     <ul className="space-y-0.5 px-2 py-1" aria-hidden>
@@ -283,8 +304,9 @@ export function MessagesShell({
   const { user } = useAuth();
   const t = useT();
   const [tab, setTab] = useState<"inbox" | "requests">("inbox");
-  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "pinned" | "groups">("all");
   const [query, setQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [threads, setThreads] = useState<InboxThread[]>([]);
   const [requestCount, setRequestCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -632,6 +654,97 @@ export function MessagesShell({
 
   const openGroup = useCallback(() => setGroupOpen(true), []);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+      if (inInput) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const toggleThreadPin = useCallback(
+    (thread: InboxThread) => {
+      const nextPinned = !Boolean(thread.pinnedAt);
+      const pinnedAt = nextPinned ? new Date().toISOString() : null;
+      setThreads((prev) => {
+        const next = sortInboxThreads(
+          prev.map((row) =>
+            row.id === thread.id ? { ...row, pinnedAt } : row,
+          ),
+        );
+        if (tabRef.current === "inbox") setCachedInbox(next);
+        return next;
+      });
+      void api
+        .updateThreadPrefs(thread.id, { pinned: nextPinned })
+        .then(() => {
+          toast.message(nextPinned ? "Conversation pinned" : "Conversation unpinned", 2200);
+        })
+        .catch(() => {
+          void loadRef.current({ silent: true });
+        });
+    },
+    [],
+  );
+
+  const toggleThreadMute = useCallback(
+    (thread: InboxThread) => {
+      const currentlyMuted = isMuted(thread.mutedUntil);
+      const mutedUntil = currentlyMuted
+        ? null
+        : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      setThreads((prev) => {
+        const next = prev.map((row) =>
+          row.id === thread.id ? { ...row, mutedUntil } : row,
+        );
+        if (tabRef.current === "inbox") setCachedInbox(next);
+        return next;
+      });
+      void api
+        .updateThreadPrefs(thread.id, { mutedUntil })
+        .then(() => {
+          toast.message(currentlyMuted ? "Notifications unmuted" : "Muted for 7 days", 2200);
+        })
+        .catch(() => {
+          void loadRef.current({ silent: true });
+        });
+    },
+    [],
+  );
+
+  const archiveThread = useCallback(
+    (thread: InboxThread) => {
+      setThreads((prev) => {
+        const next = prev.filter((row) => row.id !== thread.id);
+        if (tabRef.current === "inbox") setCachedInbox(next);
+        return next;
+      });
+      void api
+        .updateThreadPrefs(thread.id, { archived: true })
+        .then(() => {
+          toast.undo("Conversation archived", () => {
+            void api
+              .updateThreadPrefs(thread.id, { archived: false })
+              .then(() => void loadRef.current({ silent: true }));
+          });
+        })
+        .catch(() => {
+          void loadRef.current({ silent: true });
+        });
+    },
+    [],
+  );
+
   const {
     call,
     startCall,
@@ -686,6 +799,12 @@ export function MessagesShell({
     const q = query.trim().toLowerCase();
     const list = threads.filter((t) => {
       if (filter === "unread" && !t.unread && !(t.unreadCount > 0)) {
+        return false;
+      }
+      if (filter === "pinned" && !t.pinnedAt) {
+        return false;
+      }
+      if (filter === "groups" && t.kind !== "GROUP") {
         return false;
       }
       if (!q) return true;
@@ -751,28 +870,89 @@ export function MessagesShell({
               <label className="relative block">
                 <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--z-muted)]" />
                 <input
+                  ref={searchInputRef}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && query) {
+                      e.preventDefault();
+                      setQuery("");
+                    }
+                  }}
                   placeholder={t("Search messages")}
-                  className="h-10 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface-soft)] pl-9 pr-3 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-[var(--z-muted)] focus:border-[var(--z-accent)] focus:bg-[var(--z-surface)] focus:shadow-[0_0_0_3px_var(--z-ring)]"
+                  className="h-10 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface-soft)] pl-9 pr-9 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-[var(--z-muted)] focus:border-[var(--z-accent)] focus:bg-[var(--z-surface)] focus:shadow-[0_0_0_3px_var(--z-ring)]"
                   aria-label={t("Search conversations")}
                 />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--z-border)] text-[11px] font-bold text-[var(--z-text)] hover:bg-[var(--z-border-strong)]"
+                  >
+                    ×
+                  </button>
+                ) : (
+                  <kbd
+                    aria-hidden
+                    className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-[var(--z-border)] bg-[var(--z-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--z-muted)] sm:inline-block"
+                  >
+                    /
+                  </kbd>
+                )}
               </label>
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pb-3 pt-1">
+            <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto px-3 pb-3 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
-                onClick={() => setTab("inbox")}
-                className="z-chip"
-                data-active={tab === "inbox"}
+                onClick={() => {
+                  setTab("inbox");
+                  setFilter("all");
+                }}
+                className="z-chip shrink-0"
+                data-active={tab === "inbox" && filter === "all"}
               >
                 {t("Primary")}
               </button>
+              {tab === "inbox" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFilter((f) => (f === "unread" ? "all" : "unread"))
+                    }
+                    className="z-chip shrink-0"
+                    data-active={filter === "unread"}
+                  >
+                    {t("Unread")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFilter((f) => (f === "pinned" ? "all" : "pinned"))
+                    }
+                    className="z-chip shrink-0"
+                    data-active={filter === "pinned"}
+                  >
+                    Pinned
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFilter((f) => (f === "groups" ? "all" : "groups"))
+                    }
+                    className="z-chip shrink-0"
+                    data-active={filter === "groups"}
+                  >
+                    Groups
+                  </button>
+                </>
+              ) : null}
               <button
                 type="button"
                 onClick={() => setTab("requests")}
-                className="z-chip"
+                className="z-chip ml-auto shrink-0"
                 data-active={tab === "requests"}
               >
                 {t("Requests")}
@@ -782,18 +962,6 @@ export function MessagesShell({
                   </span>
                 ) : null}
               </button>
-              {tab === "inbox" ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFilter((f) => (f === "all" ? "unread" : "all"))
-                  }
-                  className="z-chip ml-auto"
-                  data-active={filter === "unread"}
-                >
-                  {t("Unread")}
-                </button>
-              ) : null}
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto pb-16 md:pb-0">
@@ -875,7 +1043,7 @@ export function MessagesShell({
                     const pinned = Boolean(t.pinnedAt);
 
                     return (
-                      <li key={t.id}>
+                      <li key={t.id} className="group relative">
                         <Link
                           href={`/messages/${t.id}`}
                           prefetch
@@ -931,7 +1099,7 @@ export function MessagesShell({
                               {time ? (
                                 <span
                                   className={[
-                                    "shrink-0 text-[11px]",
+                                    "shrink-0 text-[11px] transition-opacity md:group-hover:opacity-0",
                                     unread
                                       ? "font-medium text-[var(--z-accent)]"
                                       : "text-[var(--z-muted)]",
@@ -965,6 +1133,60 @@ export function MessagesShell({
                             </div>
                           </div>
                         </Link>
+
+                        {tab === "inbox" ? (
+                          <div className="pointer-events-none absolute right-2 top-2 hidden items-center gap-0.5 rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] p-0.5 opacity-0 shadow-[var(--z-shadow-soft)] transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 md:flex md:group-hover:pointer-events-auto md:group-hover:opacity-100">
+                            <button
+                              type="button"
+                              title={pinned ? "Unpin" : "Pin"}
+                              aria-label={pinned ? "Unpin conversation" : "Pin conversation"}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                toggleThreadPin(t);
+                              }}
+                              className={[
+                                "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
+                                pinned
+                                  ? "bg-[var(--z-accent-soft)] text-[var(--z-text)]"
+                                  : "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
+                              ].join(" ")}
+                            >
+                              <PinIcon className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              title={muted ? "Unmute" : "Mute"}
+                              aria-label={muted ? "Unmute conversation" : "Mute conversation"}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                toggleThreadMute(t);
+                              }}
+                              className={[
+                                "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
+                                muted
+                                  ? "bg-[var(--z-accent-soft)] text-[var(--z-text)]"
+                                  : "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
+                              ].join(" ")}
+                            >
+                              <MuteIcon className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Archive"
+                              aria-label="Archive conversation"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                archiveThread(t);
+                              }}
+                              className="flex h-6 w-6 items-center justify-center rounded-full text-[var(--z-muted)] transition-colors hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]"
+                            >
+                              <ArchiveIcon className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ) : null}
                       </li>
                     );
                   })}

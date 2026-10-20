@@ -30,6 +30,12 @@ import { ProgressBar, Spinner } from "@/components/ui/spinner";
 import { FeedPostCard } from "./feed-post-card";
 import { FollowSuggestions } from "./follow-suggestions";
 import { PullToRefresh } from "./pull-to-refresh";
+import { Link000, Link001, Link004 } from "@/components/ui/skiper-ui/skiper40";
+import {
+  ScrollRevealItem,
+  SpotlightCard,
+  Tilt3DCard,
+} from "@/components/ui/animmaster/animmaster-effects";
 
 const FEED_MODE_KEY = "zynon.feedMode";
 
@@ -203,12 +209,12 @@ export function HomeFeed() {
         <LegacyPostRedirect />
       </Suspense>
 
-      <div className="flex w-full justify-center gap-10 px-4 py-6 md:px-6">
-        <main className="relative flex w-full max-w-[640px] shrink-0 flex-col gap-6">
+      <div className="mx-auto grid w-full max-w-[1060px] grid-cols-1 gap-8 px-4 py-6 md:px-6 xl:grid-cols-[minmax(0,620px)_340px] xl:items-start xl:justify-center">
+        <main className="relative mx-auto flex w-full max-w-[620px] flex-col gap-5">
           <PullToRefresh onRefresh={softRefresh} disabled={refreshing} />
 
           {newPosts.fresh.length > 0 ? (
-            <div className="pointer-events-none sticky top-[calc(env(safe-area-inset-top)+64px)] z-30 -mb-6 flex h-0 justify-center lg:top-6">
+            <div className="pointer-events-none sticky top-[calc(env(safe-area-inset-top)+64px)] z-30 -mb-5 flex h-0 justify-center lg:top-6">
               <button
                 type="button"
                 onClick={showNewPosts}
@@ -295,28 +301,32 @@ export function HomeFeed() {
           ) : (
             <div className="flex flex-col gap-6 z-stagger">
               {items.map((post, index) => (
-                <div
+                <ScrollRevealItem
                   key={post.id}
-                  onMouseEnter={() => onPostPressIn(post)}
-                  onFocus={() => onPostPressIn(post)}
+                  delay={Math.min(index, 3) * 0.04}
                 >
-                  {index === Math.max(0, items.length - 3) ? (
-                    <PrefetchSentinel onVisible={() => onNearEnd(index)} />
-                  ) : null}
-                  <FeedPostCard
-                    post={post}
-                    onUpdated={(next) => {
-                      patchPostInFeeds(client, next.id, next);
-                    }}
-                    onRemoved={(id) => {
-                      client.setQueryData(
-                        queryKeys.feed.home(mode),
-                        (data: FeedInfiniteData | undefined) =>
-                          removePostFromFeed(data, id),
-                      );
-                    }}
-                  />
-                </div>
+                  <div
+                    onMouseEnter={() => onPostPressIn(post)}
+                    onFocus={() => onPostPressIn(post)}
+                  >
+                    {index === Math.max(0, items.length - 3) ? (
+                      <PrefetchSentinel onVisible={() => onNearEnd(index)} />
+                    ) : null}
+                    <FeedPostCard
+                      post={post}
+                      onUpdated={(next) => {
+                        patchPostInFeeds(client, next.id, next);
+                      }}
+                      onRemoved={(id) => {
+                        client.setQueryData(
+                          queryKeys.feed.home(mode),
+                          (data: FeedInfiniteData | undefined) =>
+                            removePostFromFeed(data, id),
+                        );
+                      }}
+                    />
+                  </div>
+                </ScrollRevealItem>
               ))}
 
               {!hasNextPage && !isLoading ? (
@@ -374,45 +384,75 @@ export function HomeFeed() {
         </main>
 
         <aside className="hidden w-[340px] shrink-0 xl:block">
-          <div className="sticky top-20 flex flex-col gap-6">
-            <div className="flex items-center justify-between rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] p-3">
-              <div className="flex items-center gap-3">
-                <Link href={`/${user.username}`} className="one-press">
-                  <Avatar
-                    src={user.avatarUrl}
-                    name={user.username}
-                    size="md"
-                    className="!h-11 !w-11 ring-2 ring-[var(--z-like)]"
-                  />
-                </Link>
-                <div className="min-w-0">
-                  <Link
-                    href={`/${user.username}`}
-                    className="block truncate text-[12px] font-semibold"
+          <div className="sticky top-6 flex flex-col gap-5">
+            <Tilt3DCard maxTilt={5}>
+              <SpotlightCard className="p-4 shadow-[var(--z-shadow-soft)]">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Link href={`/${user.username}`} className="one-press shrink-0">
+                      <Avatar
+                        src={user.avatarUrl}
+                        name={user.username}
+                        size="md"
+                        className="!h-12 !w-12 ring-2 ring-[var(--z-accent)]"
+                      />
+                    </Link>
+                    <div className="min-w-0 flex-1">
+                      <Link000
+                        href={`/${user.username}`}
+                        className="truncate text-[14px] font-semibold"
+                      >
+                        {user.username}
+                      </Link000>
+                      <p className="truncate text-[12px] text-[var(--z-muted)]">
+                        {user.fullName || t("Your profile")}
+                      </p>
+                    </div>
+                  </div>
+                  <Link004
+                    href="/settings"
+                    className="shrink-0 text-[12px] font-semibold text-[var(--z-accent)]"
                   >
-                    {user.username}
-                  </Link>
-                  <p className="truncate text-[13px] text-[var(--z-muted)]">
-                    {user.fullName || t("Your profile")}
-                  </p>
+                    {t("Switch")}
+                  </Link004>
                 </div>
-              </div>
-              <Link
-                href="/settings"
-                className="text-[11px] font-bold text-[var(--z-accent)] hover:opacity-80"
-              >
-                {t("Switch")}
-              </Link>
-            </div>
+                <div className="mt-3.5 grid grid-cols-3 gap-1.5 border-t border-[var(--z-border)] pt-3">
+                  {[
+                    { label: t("Profile"), href: `/${user.username}` },
+                    { label: t("Saved"), href: "/settings/saved" },
+                    { label: t("Insights"), href: "/settings/insights" },
+                  ].map((shortcut) => (
+                    <Link
+                      key={shortcut.href}
+                      href={shortcut.href}
+                      className="flex items-center justify-center rounded-[10px] border border-[var(--z-border)] bg-[var(--z-surface-soft)]/60 py-1.5 text-[11px] font-semibold text-[var(--z-muted)] transition-colors hover:border-[var(--z-border-strong)] hover:text-[var(--z-text)]"
+                    >
+                      {shortcut.label}
+                    </Link>
+                  ))}
+                </div>
+              </SpotlightCard>
+            </Tilt3DCard>
 
-            <div className="rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] p-4">
+            <SpotlightCard className="p-4 shadow-[var(--z-shadow-soft)]">
               <FollowSuggestions />
-            </div>
+            </SpotlightCard>
 
             <footer className="flex flex-col gap-2 px-1 text-[11px] text-[var(--z-muted)]">
-              <div className="flex flex-wrap gap-x-2 gap-y-1">
-                {["About", "Help", "Privacy", "Terms"].map((l) => (
-                  <span key={l}>{l}</span>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                {[
+                  { label: "About", href: "/settings/about" },
+                  { label: "Help", href: "/settings/help" },
+                  { label: "Roadmap", href: "/roadmap" },
+                  { label: "Settings", href: "/settings" },
+                ].map((item) => (
+                  <Link001
+                    key={item.label}
+                    href={item.href}
+                    className="text-[11px] text-[var(--z-muted)] hover:text-[var(--z-text)]"
+                  >
+                    {item.label}
+                  </Link001>
                 ))}
               </div>
               <span>© {new Date().getFullYear()} Zynon</span>

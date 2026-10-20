@@ -82,25 +82,28 @@ export function HomeNotes({
   if (loading && notes.length === 0) return null;
 
   return (
-    <section className="relative z-20 -mx-1 z-enter" aria-label="Notes">
-      <div className="mb-2 flex items-baseline justify-between px-1">
-        <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+    <section
+      className="relative z-20 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),var(--z-shadow-soft)] z-enter"
+      aria-label="Notes"
+    >
+      <div className="mb-3 flex items-center justify-between">
+        <p className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--z-text)]">
           Notes
         </p>
         <button
           type="button"
           onClick={openComposer}
-          className="text-[12px] font-semibold text-[var(--z-accent)] hover:opacity-80"
+          className="rounded-full bg-[var(--z-surface-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:bg-[var(--z-hover)] hover:text-[var(--z-accent)]"
         >
-          New
+          New note
         </button>
       </div>
 
-      <div className="flex gap-4 overflow-x-auto overflow-y-visible px-1 pb-1 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex items-center gap-4 overflow-x-auto overflow-y-visible pb-1 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={openComposer}
-          className="flex w-[72px] shrink-0 flex-col items-center gap-1.5 one-press"
+          className="flex w-[76px] shrink-0 flex-col items-center gap-1.5 one-press"
           aria-label="Share your note"
         >
           <span className="relative flex h-[72px] w-[72px] items-end justify-center">
@@ -152,9 +155,23 @@ export function HomeNotes({
         ))}
 
         {notes.length === 0 ? (
-          <p className="flex min-h-[72px] items-center text-[13px] text-[var(--z-muted)]">
-            No notes yet — leave one.
-          </p>
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface-soft)]/50 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold text-[var(--z-text)]">
+                Share a quick thought
+              </p>
+              <p className="mt-0.5 truncate text-[12px] text-[var(--z-muted)]">
+                Post a short status or attach a song for 24 hours.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openComposer}
+              className="shrink-0 rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
+            >
+              Write note
+            </button>
+          </div>
         ) : null}
       </div>
 

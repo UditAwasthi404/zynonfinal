@@ -1,4 +1,5 @@
 "use client";
+import { motion } from "framer-motion";
 import { useT } from "@/lib/i18n";
 
 export type ProfileTab = "posts" | "reels" | "tagged" | "saved";
@@ -17,7 +18,7 @@ const ICONS: Record<ProfileTab, string> = {
   saved: "M6 3h12v18l-6-4-6 4z",
 };
 
-/** Instagram-style icon tabs under the profile header. */
+/** Icon tabs under the profile header with spring-animated gradient top bar. */
 export function ProfileTabs({
   tab,
   onChange,
@@ -37,7 +38,6 @@ export function ProfileTabs({
       aria-label={tr("Profile content")}
       className="mt-2 flex border-t border-[var(--z-border)]"
       onKeyDown={(e) => {
-        // WAI-ARIA tabs: arrows move between tabs, Home/End jump.
         const i = tabs.indexOf(tab);
         const next =
           e.key === "ArrowRight"
@@ -69,15 +69,25 @@ export function ProfileTabs({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(t)}
             className={[
-              "-mt-px flex flex-1 items-center justify-center gap-1.5 border-t-2 py-3 text-[12px] font-semibold uppercase tracking-[0.08em] transition-colors",
+              "relative -mt-px flex flex-1 items-center justify-center gap-1.5 py-3.5 text-[12px] font-semibold uppercase tracking-[0.08em] transition-colors",
               active
-                ? "border-[var(--z-text)] text-[var(--z-text)]"
-                : "border-transparent text-[var(--z-muted)] hover:text-[var(--z-text)]",
+                ? "text-[var(--z-text)]"
+                : "text-[var(--z-muted)] hover:text-[var(--z-text)]",
             ].join(" ")}
           >
+            {active ? (
+              <motion.span
+                layoutId="z-profile-tab-indicator"
+                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                className="pointer-events-none absolute inset-x-4 top-0 h-[2.5px] rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_2px_10px_rgba(215,25,33,0.5)]"
+              />
+            ) : null}
             <svg
               viewBox="0 0 24 24"
-              className="h-4 w-4"
+              className={[
+                "h-4 w-4 transition-colors",
+                active ? "text-[var(--z-accent)]" : "",
+              ].join(" ")}
               fill={t === "posts" ? "currentColor" : "none"}
               stroke="currentColor"
               strokeWidth={t === "posts" ? 0 : 1.8}

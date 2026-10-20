@@ -152,7 +152,7 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
         type="submit"
         className={
           editorial
-            ? "!mt-2 !h-12 !w-full !rounded-none !text-[13px] !font-semibold !tracking-[0.08em] !uppercase"
+            ? "!mt-2 !h-12 !w-full !rounded-xl !bg-[image:var(--z-grad-primary)] !text-[13px] !font-semibold !tracking-[0.06em] !uppercase !text-white !shadow-[0_10px_28px_-6px_rgba(215,25,33,0.55)]"
             : "w-full"
         }
         disabled={pending}

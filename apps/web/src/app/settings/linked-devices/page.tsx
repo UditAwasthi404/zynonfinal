@@ -10,6 +10,7 @@ import {
   SettingsPage,
 } from "@/components/settings/settings-page";
 import { Button } from "@/components/ui/button";
+import { InlineConfirmButton } from "@/components/ui/confirm-dialog";
 
 type LinkedDevice = {
   id: string;
@@ -83,7 +84,6 @@ export default function LinkedDevicesPage() {
   }
 
   async function revoke(id: string) {
-    if (!window.confirm("Revoke this linked device?")) return;
     setBusy(true);
     setError(null);
     try {
@@ -153,19 +153,22 @@ export default function LinkedDevicesPage() {
                     {formatActive(d.lastActiveAt)}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={busy || d.deviceKey === thisDeviceKey}
-                  className="shrink-0 text-sm font-medium text-[var(--z-danger)] disabled:opacity-50"
-                  onClick={() => void revoke(d.id)}
-                  title={
-                    d.deviceKey === thisDeviceKey
-                      ? "Current device stays registered"
-                      : undefined
-                  }
-                >
-                  {t("Revoke")}
-                </button>
+                {d.deviceKey === thisDeviceKey ? (
+                  <span
+                    className="shrink-0 text-xs text-[var(--z-muted)]"
+                    title="Current device stays registered"
+                  >
+                    Active
+                  </span>
+                ) : (
+                  <InlineConfirmButton
+                    label={t("Revoke")}
+                    confirmLabel={t("Confirm")}
+                    disabled={busy}
+                    onConfirm={() => void revoke(d.id)}
+                    className="shrink-0 text-sm font-medium text-[var(--z-danger)] hover:underline disabled:opacity-50"
+                  />
+                )}
               </li>
             ))}
           </ul>

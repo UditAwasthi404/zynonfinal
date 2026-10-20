@@ -330,6 +330,10 @@ export function ChatComposer({
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewProgress, setPreviewProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [stagedImage, setStagedImage] = useState<{
+    file: File;
+    previewUrl: string;
+  } | null>(null);
   const [recError, setRecError] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -598,7 +602,19 @@ export function ChatComposer({
     setMusicItems([]);
   }
 
+  function clearStagedImage() {
+    setStagedImage((prev) => {
+      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
   function submitText() {
+    if (stagedImage) {
+      void sendStagedImage();
+      return;
+    }
     const value = text.trim();
     if (!value || disabled) return;
     setText("");
@@ -621,16 +637,42 @@ export function ChatComposer({
     });
   }
 
-  async function onPickImage(file: File | undefined) {
+  function onPickImage(file: File | undefined) {
     if (!file || disabled) return;
+    setRecError(null);
+    setStagedImage((prev) => {
+      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+      return {
+        file,
+        previewUrl: URL.createObjectURL(file),
+      };
+    });
+    if (fileRef.current) fileRef.current.value = "";
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  async function sendStagedImage() {
+    if (!stagedImage || disabled || uploading) return;
+    const { file } = stagedImage;
+    const caption = text.trim();
     setRecError(null);
     setUploading(true);
     try {
       const res = await api.uploadMessageMedia(conversationId, file);
       const isGif = file.type === "image/gif";
+      clearStagedImage();
+      if (caption) {
+        setText("");
+        try {
+          window.localStorage.removeItem(draftKey);
+        } catch {
+          /* ignore */
+        }
+      }
       onSend({
         type: isGif ? "GIF" : "IMAGE",
         mediaUrl: res.url,
+        text: caption || undefined,
         vanishMode: vanishMode || undefined,
       });
     } catch (err) {
@@ -639,7 +681,6 @@ export function ChatComposer({
       );
     } finally {
       setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
     }
   }
 
@@ -783,7 +824,7 @@ export function ChatComposer({
     requestAnimationFrame(resizeInput);
   }
 
-  const canSend = Boolean(text.trim()) && !disabled && !uploading;
+  const canSend = (Boolean(text.trim()) || Boolean(stagedImage)) && !disabled && !uploading;
   const busy = disabled || uploading || voicePhase === "uploading";
   const activeEmojis =
     EMOJI_CATEGORIES.find((c) => c.id === emojiCat)?.emojis ??
@@ -1114,6 +1155,45 @@ export function ChatComposer({
         </div>
       ) : null}
 
+      {stagedImage && !inVoiceUi ? (
+        <div className="mb-2 flex items-center justify-between gap-3 rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface-soft)] px-3 py-2 z-enter">
+          <div className="flex min-w-0 items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={stagedImage.previewUrl}
+              alt="Staged attachment"
+              className="h-11 w-11 shrink-0 rounded-lg border border-[var(--z-border)] object-cover"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[var(--z-text)]">
+                {stagedImage.file.name || "Image attachment"}
+              </p>
+              <p className="truncate text-[11px] text-[var(--z-muted)]">
+                {Math.max(1, Math.round(stagedImage.file.size / 1024))} KB · Ready to send
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={clearStagedImage}
+              className="rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-2.5 py-1 text-xs font-medium text-[var(--z-muted)] hover:text-[var(--z-text)] disabled:opacity-50"
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => void sendStagedImage()}
+              className="rounded-full bg-[var(--z-accent)] px-3 py-1 text-xs font-semibold text-[var(--z-ink-fg)] hover:bg-[var(--z-accent-hover)] disabled:opacity-50"
+            >
+              {uploading ? "Sending…" : "Send photo"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {vanishMode && !inVoiceUi ? (
         <p className="mb-2 text-center text-[11px] font-medium text-[var(--z-muted)]">
           Vanish mode on — new messages may disappear after viewing
@@ -1269,24 +1349,49 @@ export function ChatComposer({
                 setPanel("none");
               }
             }}
+            onPaste={(e) => {
+              const items = e.clipboardData?.items;
+              if (!items) return;
+              for (const item of Array.from(items)) {
+                if (item.type.startsWith("image/")) {
+                  const file = item.getAsFile();
+                  if (file) {
+                    e.preventDefault();
+                    onPickImage(file);
+                    break;
+                  }
+                }
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 submitText();
+              }
+              if (e.key === "Escape" && stagedImage) {
+                e.preventDefault();
+                clearStagedImage();
+                return;
               }
               if (e.key === "Escape" && panel !== "none") {
                 setPanel("none");
               }
             }}
             maxLength={2200}
-            placeholder={uploading ? "Uploading…" : "Message…"}
+            placeholder={
+              uploading
+                ? "Uploading…"
+                : stagedImage
+                  ? "Add a caption…"
+                  : "Message…"
+            }
             autoComplete="off"
             disabled={busy}
             className="max-h-[120px] min-h-[36px] min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-sm leading-5 outline-none placeholder:text-[var(--z-muted)] disabled:opacity-50"
           />
 
           <div className="flex shrink-0 items-center gap-0.5 pb-0.5">
-            {!text.trim() ? (
+            {!canSend ? (
               <>
                 <button
                   type="button"

@@ -3,6 +3,10 @@
 import type { ReactNode } from "react";
 import { LOCALES, setLocale, useLocale, useT } from "@/lib/i18n";
 import { ZynonMark } from "@/components/ui/zynon-mark";
+import {
+  AuroraShaderCanvas,
+  SplitTextReveal,
+} from "@/components/ui/animmaster/animmaster-effects";
 
 /** English / हिन्दी switch for signed-out pages. */
 export function AuthLocaleSwitch() {
@@ -49,22 +53,29 @@ export function AuthStage({
   return (
     <main className="z-auth-stage">
       <section className="z-auth-brand" aria-hidden>
-        <div>
-          <ZynonMark className="h-14 w-14 text-white" />
+        <AuroraShaderCanvas intensity={1.2} />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_75%_55%_at_18%_22%,rgba(215,25,33,0.34),transparent_65%),radial-gradient(ellipse_65%_50%_at_82%_78%,rgba(255,40,49,0.22),transparent_65%)]"
+        />
+        <div className="relative z-10">
+          <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.04] shadow-[0_8px_28px_-6px_rgba(215,25,33,0.45)] backdrop-blur-md">
+            <ZynonMark className="h-11 w-11 text-[var(--z-accent)]" />
+          </div>
           <p className="z-auth-kicker-label mt-8 !text-white/70">{t("Modern Networking")}</p>
           <h2 className="mt-6 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-bold uppercase leading-[1.02] tracking-[-0.04em] text-white">
-            {t("Connect and")}
+            <SplitTextReveal text={t("Connect and")} />
             <br />
-            {t("Collaborate")}
+            <SplitTextReveal text={t("Collaborate")} gradientLastWord />
           </h2>
-          <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-white/50">{t(brandLede)}</p>
+          <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-white/65">{t(brandLede)}</p>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="h-px flex-1 bg-white/15" />
-          <p className="text-[11px] font-medium tracking-[0.14em] text-white/55 uppercase">
+        <div className="relative z-10 flex items-center gap-3">
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--z-accent)]/50 to-white/15" />
+          <p className="text-[11px] font-medium tracking-[0.14em] text-white/65 uppercase">
             {t("Zynon · Feed · Messages · People")}
           </p>
-          <span className="h-px flex-1 bg-white/15" />
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent via-[var(--z-accent)]/50 to-white/15" />
         </div>
       </section>
 
@@ -79,9 +90,9 @@ export function AuthStage({
           <div className="mt-10 md:mt-14">
             <p className="z-auth-eyebrow">{t(eyebrow)}</p>
             <h1 className="z-auth-title">
-              {t(titleTop)}
+              <SplitTextReveal text={t(titleTop)} />
               <br />
-              {t(titleBottom)}
+              <SplitTextReveal text={t(titleBottom)} gradientLastWord />
             </h1>
             <p className="z-auth-lede">{t(lede)}</p>
           </div>

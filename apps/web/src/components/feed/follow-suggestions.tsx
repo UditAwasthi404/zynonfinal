@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { ProfileListUser } from "@/lib/types";
 import { Avatar } from "@/components/profile/avatar";
+import { Link000, Link001 } from "@/components/ui/skiper-ui/skiper40";
 
 const SUGGESTIONS_KEY = "suggestions:home";
 
@@ -26,21 +27,32 @@ export function FollowSuggestions() {
       .catch(() => setItems((prev) => prev));
   }, []);
 
-  if (items.length === 0) return null;
-
   return (
     <section className="z-enter">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-[12px] font-semibold text-[var(--z-muted)]">
+        <p className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--z-text)]">
           {t("Suggested for you")}
         </p>
-        <Link
+        <Link001
           href="/suggestions"
-          className="text-[11px] font-semibold text-[var(--z-text)] hover:text-[var(--z-accent)]"
+          className="text-[12px] font-semibold text-[var(--z-muted)] hover:text-[var(--z-text)]"
         >
           {t("See All")}
-        </Link>
+        </Link001>
       </div>
+      {items.length === 0 ? (
+        <div className="rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface-soft)]/50 p-3.5 text-center">
+          <p className="text-[12px] text-[var(--z-muted)]">
+            {t("Discover creators, friends, and communities across Zynon.")}
+          </p>
+          <Link
+            href="/search"
+            className="mt-2.5 inline-flex rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
+          >
+            {t("Explore")}
+          </Link>
+        </div>
+      ) : (
       <ul className="flex flex-col gap-3">
         {items.slice(0, 5).map((u) => (
           <li key={u.id} className="flex items-center justify-between gap-2">
@@ -54,12 +66,12 @@ export function FollowSuggestions() {
                 />
               </Link>
               <div className="min-w-0">
-                <Link
+                <Link000
                   href={`/${u.username}`}
-                  className="block truncate text-[12px] font-semibold"
+                  className="truncate text-[12px] font-semibold"
                 >
                   {u.username}
-                </Link>
+                </Link000>
                 <p className="truncate text-[11px] text-[var(--z-muted)]">
                   {u.fullName || t("Suggested for you")}
                 </p>
@@ -68,7 +80,7 @@ export function FollowSuggestions() {
             <button
               type="button"
               disabled={busy === u.username || u.isFollowing}
-              className="shrink-0 text-[11px] font-bold text-[var(--z-accent)] hover:opacity-80 disabled:opacity-50"
+              className="shrink-0 rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface-soft)] px-3.5 py-1 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:bg-[var(--z-accent)] hover:text-white disabled:opacity-50"
               onClick={() => {
                 if (u.isFollowing) return;
                 setItems((list) =>
@@ -94,6 +106,7 @@ export function FollowSuggestions() {
           </li>
         ))}
       </ul>
+      )}
     </section>
   );
 }

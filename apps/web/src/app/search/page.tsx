@@ -18,6 +18,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { GridSkeleton, UserRowSkeleton } from "@/components/ui/skeleton";
 import { ExploreFeed } from "@/components/explore/explore-feed";
+import { motion } from "framer-motion";
+import {
+  SpotlightCard,
+  SplitTextReveal,
+} from "@/components/ui/animmaster/animmaster-effects";
+import { Link000 } from "@/components/ui/skiper-ui/skiper40";
 
 type Tab = "top" | "accounts" | "tags" | "posts";
 
@@ -211,7 +217,7 @@ export default function SearchPage() {
         ) : null}
 
         {term.length > 0 ? (
-          <div className="mb-4 flex gap-1 overflow-x-auto pb-1">
+          <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
             {(
               [
                 ["top", "Top"],
@@ -219,21 +225,31 @@ export default function SearchPage() {
                 ["tags", "Tags"],
                 ["posts", "Posts"],
               ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={[
-                  "rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
-                  tab === id
-                    ? "bg-[var(--z-accent-soft)] text-[var(--z-accent)]"
-                    : "border border-[var(--z-border)] text-[var(--z-muted)]",
-                ].join(" ")}
-              >
-                {t(label)}
-              </button>
-            ))}
+            ).map(([id, label]) => {
+              const active = tab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTab(id)}
+                  className={[
+                    "relative rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
+                    active
+                      ? "text-white"
+                      : "border border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-muted)] hover:text-[var(--z-text)]",
+                  ].join(" ")}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="z-search-tab-pill"
+                      transition={{ type: "spring", stiffness: 400, damping: 28 }}
+                      className="pointer-events-none absolute inset-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_6px_16px_-4px_rgba(215,25,33,0.45)]"
+                    />
+                  ) : null}
+                  <span className="relative z-10">{t(label)}</span>
+                </button>
+              );
+            })}
           </div>
         ) : null}
 
@@ -245,38 +261,40 @@ export default function SearchPage() {
           <div className="space-y-6">
             <header className="pt-2 md:pt-4">
               <h1 className="text-[24px] font-bold tracking-[-0.02em] text-[var(--z-text)] md:text-[30px]">
-                {t("Search & Explore")}
+                <SplitTextReveal text={t("Search & Explore")} gradientLastWord />
               </h1>
               <p className="mt-1 max-w-xl text-[13px] text-[var(--z-muted)]">
                 {t("Find people and tags, or browse what’s trending.")}
               </p>
             </header>
 
-            <div className="relative">
-              <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--z-muted)]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="m16.5 16.5 4 4" />
-              </svg>
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && q.trim()) remember(q.trim());
-                }}
-                placeholder={t("Search people, tags, posts…")}
-                className="h-12 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] pl-11 pr-4 text-[14px] outline-none placeholder:text-[var(--z-muted)] focus:shadow-[0_0_0_2px_var(--z-ring)]"
-                aria-label={t("Search")}
-              />
-            </div>
+            <SpotlightCard className="rounded-full p-0.5 shadow-[var(--z-shadow-soft)]">
+              <div className="relative">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--z-accent)]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  aria-hidden
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m16.5 16.5 4 4" />
+                </svg>
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && q.trim()) remember(q.trim());
+                  }}
+                  placeholder={t("Search people, tags, posts…")}
+                  className="h-12 w-full rounded-full bg-transparent pl-11 pr-4 text-[14px] outline-none placeholder:text-[var(--z-muted)]"
+                  aria-label={t("Search")}
+                />
+              </div>
+            </SpotlightCard>
 
             {recent.length > 0 ? (
               <section>
@@ -391,11 +409,11 @@ export default function SearchPage() {
                 {tab === "top" ? (
                   <p className="mb-2 text-sm font-semibold">Accounts</p>
                 ) : null}
-                <ul className="divide-y divide-[var(--z-border)] rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)]">
+                <ul className="divide-y divide-[var(--z-border)] overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),var(--z-shadow-soft)]">
                   {people.map((u) => (
                     <li
                       key={u.id}
-                      className="flex items-center gap-3 px-3 py-2.5"
+                      className="flex items-center gap-3 px-3.5 py-3 transition-colors hover:bg-[var(--z-hover)]"
                     >
                       <Link
                         href={`/${u.username}`}
@@ -406,7 +424,7 @@ export default function SearchPage() {
                           src={u.avatarUrl}
                           name={u.fullName || u.username}
                           size="sm"
-                          className="!h-10 !w-10"
+                          className="!h-10 !w-10 ring-1 ring-[var(--z-border-strong)]"
                         />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-semibold">

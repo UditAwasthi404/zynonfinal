@@ -134,19 +134,18 @@ export function PostsGrid({
                 mode="grid"
                 className="transition duration-200 group-hover:scale-[1.02]"
               />
-              {/* Instagram desktop hover: dim + like/comment counts. */}
-              {!selectMode ? (
+              { !selectMode ? (
                 <div
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center gap-5 bg-black/35 text-[15px] font-bold text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center gap-5 bg-gradient-to-t from-black/65 via-black/35 to-black/20 text-[15px] font-bold text-white opacity-0 backdrop-blur-[1.5px] transition-all duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
                   aria-hidden
                 >
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5 drop-shadow">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
                       <path d="M12 21s-7.5-4.6-9.3-9.2C1.4 8.4 3.6 5 7 5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 16.4 12 21 12 21z" />
                     </svg>
                     {compactCount(post.likesCount ?? 0)}
                   </span>
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5 drop-shadow">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
                       <path d="M12 3a9 9 0 0 1 7.8 13.5L21 21l-4.6-1.2A9 9 0 1 1 12 3z" />
                     </svg>
@@ -157,9 +156,9 @@ export function PostsGrid({
               {selectMode ? (
                 <span
                   className={[
-                    "absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border-2 text-[10px] font-bold text-white",
+                    "absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full border-2 text-[10px] font-bold text-white shadow-sm",
                     isSelected
-                      ? "border-[var(--z-accent)] bg-[var(--z-accent)]"
+                      ? "border-transparent bg-[image:var(--z-grad-primary)]"
                       : "border-white/80 bg-black/35",
                   ].join(" ")}
                 >

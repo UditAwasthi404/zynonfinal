@@ -16,6 +16,7 @@ import { HeartIcon } from "@/components/feed/post-icons";
 import { MediaFrame } from "@/components/media/media-frame";
 import { MusicChip } from "@/components/music/music-chip";
 import { Avatar } from "@/components/profile/avatar";
+import { PromptDialog } from "@/components/ui/confirm-dialog";
 import { Portal } from "@/components/ui/portal";
 import { useAutoMusic } from "@/hooks/use-auto-music";
 import { storyCaptionText } from "@/lib/media-aspect";
@@ -65,6 +66,7 @@ export function StoryViewer({
   const [barMs, setBarMs] = useState(IMAGE_STORY_MS);
   const [barKey, setBarKey] = useState(0);
   const [likeBurst, setLikeBurst] = useState(false);
+  const [highlightPromptOpen, setHighlightPromptOpen] = useState(false);
   /** Video-only stories: native audio starts muted until the user taps unmute. */
   const [videoMuted, setVideoMuted] = useState(true);
   const onCloseRef = useRef(onClose);
@@ -79,7 +81,7 @@ export function StoryViewer({
     ? (localItems[baseItem.id] ?? baseItem)
     : undefined;
   const isVideo = item?.mediaType === "VIDEO";
-  const overlayOpen = sheet !== null;
+  const overlayOpen = sheet !== null || highlightPromptOpen;
   const paused =
     overlayOpen ||
     holding ||
@@ -764,25 +766,7 @@ export function StoryViewer({
                       className="rounded-full px-3 py-2 text-xs font-medium text-white/85 hover:bg-white/10 hover:text-white"
                       onClick={(e) => {
                         e.stopPropagation();
-                        const name = window.prompt(
-                          "Highlight title (new or existing name)",
-                          "Highlights",
-                        );
-                        if (!name?.trim()) return;
-                        void (async () => {
-                          const list = await api.listHighlights();
-                          let highlight =
-                            list.find(
-                              (h) =>
-                                h.title.toLowerCase() ===
-                                name.trim().toLowerCase(),
-                            ) ?? null;
-                          if (!highlight) {
-                            highlight = await api.createHighlight(name.trim());
-                          }
-                          await api.addStoryToHighlight(highlight.id, item.id);
-                          showToast("Added to highlight");
-                        })().catch(() => showToast("Could not add highlight"));
+                        setHighlightPromptOpen(true);
                       }}
                     >
                       Highlight
@@ -982,6 +966,32 @@ export function StoryViewer({
         onClose={() => setSheet(null)}
         load={() => api.storyLikers(item.id)}
         layer="story"
+      />
+      <PromptDialog
+        open={highlightPromptOpen}
+        title="Add to highlight"
+        description="Enter a new or existing highlight title."
+        placeholder="Highlights"
+        initialValue="Highlights"
+        maxLength={40}
+        confirmLabel="Save"
+        onCancel={() => setHighlightPromptOpen(false)}
+        onConfirm={(name) => {
+          setHighlightPromptOpen(false);
+          if (!name.trim()) return;
+          void (async () => {
+            const list = await api.listHighlights();
+            let highlight =
+              list.find(
+                (h) => h.title.toLowerCase() === name.trim().toLowerCase(),
+              ) ?? null;
+            if (!highlight) {
+              highlight = await api.createHighlight(name.trim());
+            }
+            await api.addStoryToHighlight(highlight.id, item.id);
+            showToast("Added to highlight");
+          })().catch(() => showToast("Could not add highlight"));
+        }}
       />
     </Portal>
   );

@@ -5,6 +5,7 @@ import { ApiError, api } from "@/lib/api";
 import type { CommunityNoteShown, CommunityNotesList } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { InlineConfirmButton } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
 import { ThumbsDownIcon, ThumbsUpIcon } from "@/components/ui/icons";
 
@@ -145,7 +146,7 @@ export function CommunityNotesSheet({
   }
 
   async function remove(noteId: string) {
-    if (busy || !window.confirm(t("Delete your note?"))) return;
+    if (busy) return;
     setBusy(true);
     try {
       await api.deleteCommunityNote(noteId);
@@ -202,9 +203,13 @@ export function CommunityNotesSheet({
                         {statusLabel(n.status)}
                       </span>
                       {n.isMine ? (
-                        <button type="button" onClick={() => void remove(n.id)} className="text-[11px] font-semibold text-[var(--z-danger)] hover:underline">
-                          {t("Delete")}
-                        </button>
+                        <InlineConfirmButton
+                          label={t("Delete")}
+                          confirmLabel={t("Confirm")}
+                          disabled={busy}
+                          onConfirm={() => void remove(n.id)}
+                          className="text-[11px] font-semibold text-[var(--z-danger)] hover:underline"
+                        />
                       ) : null}
                     </div>
                     <p className="whitespace-pre-line text-[13px] leading-snug">{n.text}</p>
