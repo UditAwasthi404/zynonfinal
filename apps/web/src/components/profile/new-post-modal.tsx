@@ -13,6 +13,7 @@ import {
   MediaEditStage,
   type MediaTag,
 } from "@/components/create/media-edit-stage";
+import { MediaStudio } from "@/components/create/media-studio";
 import { PostPreviewCard } from "@/components/create/post-preview-card";
 import { useAuth } from "@/providers/auth-provider";
 import { MediaDropzone } from "@/components/create/media-dropzone";
@@ -104,6 +105,7 @@ export function NewPostModal({
   const [aspect, setAspect] = useState<"original" | "1:1" | "4:5" | "16:9">(
     "original",
   );
+  const [canvasDone, setCanvasDone] = useState(false);
   const [audience, setAudience] = useState<"public" | "followers">("public");
   const [draftBanner, setDraftBanner] = useState<string | null>(null);
   const [draftPrompt, setDraftPrompt] = useState<{
@@ -167,6 +169,7 @@ export function NewPostModal({
     setStickerChips([]);
     setCustomSticker("");
     setPhotoTags([]);
+    setCanvasDone(false);
     setAspect("original");
     setAudience("public");
     setDraftBanner(null);
@@ -317,6 +320,7 @@ export function NewPostModal({
       }
       setFiles(prepared);
       setPhotoTags([]);
+      setCanvasDone(false);
       if (saved > 0) {
         setPrepNote(`Optimized locally — saved ${formatBytes(saved)}`);
       }
@@ -449,6 +453,11 @@ export function NewPostModal({
         onNext={() => {
           if (step < STEPS.length - 1) {
             if (!validateStep(step)) return;
+            // First Next on Edit applies/skips canvas, then shows tag tools.
+            if (step === 1 && !canvasDone) {
+              setCanvasDone(true);
+              return;
+            }
             setStep((s) => s + 1);
             return;
           }
@@ -583,7 +592,20 @@ export function NewPostModal({
             </div>
           ) : null}
 
-          {step === 1 && preview ? (
+          {step === 1 && preview && files[0] && !canvasDone ? (
+            <MediaStudio
+              file={files[0]}
+              onDone={(next) => {
+                setFiles((prev) => [next, ...prev.slice(1)]);
+                // Crop/filter already baked into the file.
+                setAspect("original");
+                setCanvasDone(true);
+              }}
+              onSkip={() => setCanvasDone(true)}
+            />
+          ) : null}
+
+          {step === 1 && preview && canvasDone ? (
             <MediaEditStage
               previewUrl={preview}
               isVideo={previewIsVideo}

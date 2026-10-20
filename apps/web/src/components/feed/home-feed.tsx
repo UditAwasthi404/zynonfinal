@@ -16,7 +16,7 @@ import { useNewPosts } from "@/hooks/use-new-posts";
 import { usePrefersReducedMotion } from "@/lib/use-media-query";
 import { patchPostInFeeds } from "@/lib/feed-cache";
 import { AppShell } from "@/components/layout/app-shell";
-import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
+import { openCreate } from "@/components/create/create-flow";
 import { StoriesTray } from "@/components/stories/stories-tray";
 import { HomeComposer } from "@/components/home/home-composer";
 import { HomeFeedModes } from "@/components/home/home-feed-modes";
@@ -122,7 +122,6 @@ export function HomeFeed() {
   const t = useT();
   const client = useQueryClient();
   const { user, loading: authLoading } = useAuth();
-  const [newPostOpen, setNewPostOpen] = useState(false);
   const [mode, setMode] = useState<FeedMode>(() => {
     if (typeof window === "undefined") return "FOLLOWING";
     return readCachedFeedMode() ?? "FOLLOWING";
@@ -199,7 +198,7 @@ export function HomeFeed() {
     error instanceof Error ? error.message : error ? "Failed to load feed" : null;
 
   return (
-    <AppShell onCreate={() => setNewPostOpen(true)}>
+    <AppShell>
       <Suspense fallback={null}>
         <LegacyPostRedirect />
       </Suspense>
@@ -254,7 +253,7 @@ export function HomeFeed() {
           <HomeComposer
             username={user.username}
             avatarUrl={user.avatarUrl}
-            onOpen={() => setNewPostOpen(true)}
+            onOpen={() => openCreate("chooser")}
           />
 
           <HomeFeedModes mode={mode} onChange={setMode} />
@@ -422,11 +421,6 @@ export function HomeFeed() {
         </aside>
       </div>
 
-      <NewPostModal
-        open={newPostOpen}
-        onClose={() => setNewPostOpen(false)}
-        onQueued={() => setNewPostOpen(false)}
-      />
     </AppShell>
   );
 }

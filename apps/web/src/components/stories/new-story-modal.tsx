@@ -12,6 +12,7 @@ import {
   trackLabel,
   type MusicTrack,
 } from "@/components/create/music-search-picker";
+import { MediaStudio } from "@/components/create/media-studio";
 import {
   formatBytes,
   prepareMediaFile,
@@ -33,6 +34,7 @@ const TTL_OPTIONS = [
 
 const STEPS = [
   { id: "media", label: "Media" },
+  { id: "edit", label: "Edit" },
   { id: "details", label: "Details" },
   { id: "share", label: "Share" },
 ];
@@ -72,6 +74,7 @@ export function NewStoryModal({
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [canvasDone, setCanvasDone] = useState(false);
 
   const dirty =
     Boolean(file) ||
@@ -117,6 +120,7 @@ export function NewStoryModal({
     setError(null);
     setFieldError(null);
     setUploadPct(null);
+    setCanvasDone(false);
   }
 
   async function pickFile(f: File | null) {
@@ -151,8 +155,10 @@ export function NewStoryModal({
     setPreparing(true);
     try {
       const result = await prepareMediaFile(f);
+      if (preview) URL.revokeObjectURL(preview);
       setFile(result.file);
       setPreview(URL.createObjectURL(result.file));
+      setCanvasDone(false);
       if (result.compressed) {
         setPrepNote(
           `${t("Optimized")} — ${formatBytes(result.originalBytes)} → ${formatBytes(result.resultBytes)}`,
@@ -260,6 +266,10 @@ export function NewStoryModal({
       onNext={() => {
         if (step < STEPS.length - 1) {
           if (!validate(step)) return;
+          if (step === 1 && !canvasDone) {
+            setCanvasDone(true);
+            return;
+          }
           setStep((s) => s + 1);
           return;
         }
@@ -367,7 +377,57 @@ export function NewStoryModal({
           )
         ) : null}
 
-        {step === 1 ? (
+        {step === 1 && file && !canvasDone ? (
+          <MediaStudio
+            file={file}
+            storyAspect
+            onDone={(next) => {
+              if (preview) URL.revokeObjectURL(preview);
+              setFile(next);
+              setPreview(URL.createObjectURL(next));
+              setCanvasDone(true);
+            }}
+            onSkip={() => setCanvasDone(true)}
+          />
+        ) : null}
+
+        {step === 1 && canvasDone ? (
+          <div className="rounded-[12px] border border-[var(--z-border)] bg-[var(--z-surface)] p-4 text-[13px] text-[var(--z-muted)]">
+            <p className="font-semibold text-[var(--z-text)]">{t("Looking good")}</p>
+            <p className="mt-1">
+              {t("Tap Next to add caption, music, stickers, and audience.")}
+            </p>
+            {preview ? (
+              <div className="mt-3 overflow-hidden rounded-xl bg-black">
+                {isVideo ? (
+                  <video
+                    src={preview}
+                    className="mx-auto max-h-[40dvh] w-full object-contain"
+                    muted
+                    playsInline
+                    controls
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={preview}
+                    alt=""
+                    className="mx-auto max-h-[40dvh] w-full object-contain"
+                  />
+                )}
+              </div>
+            ) : null}
+            <button
+              type="button"
+              className="mt-3 text-[12px] font-semibold text-[var(--z-text)] underline"
+              onClick={() => setCanvasDone(false)}
+            >
+              {t("Edit again")}
+            </button>
+          </div>
+        ) : null}
+
+        {step === 2 ? (
           <div className="space-y-4">
             <Field label={t("Caption")}>
               <CaptionComposer
@@ -487,7 +547,7 @@ export function NewStoryModal({
           </div>
         ) : null}
 
-        {step === 2 ? (
+        {step === 3 ? (
           <div className="space-y-4">
             <fieldset className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4">
               <legend className="px-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">

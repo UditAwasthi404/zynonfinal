@@ -16,7 +16,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { setLocale, useHtmlLang, useLocale, useT } from "@/lib/i18n";
 import { Avatar } from "@/components/profile/avatar";
-import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
+import { CreateFlow } from "@/components/create/create-flow";
 import { ZynonMark } from "@/components/ui/zynon-mark";
 
 type NavKey =
@@ -369,7 +369,7 @@ export function AppShell({
 
   if (!user) return <>{children}</>;
 
-  const openCreate = () => {
+  const launchCreate = () => {
     if (onCreate) onCreate();
     else setCreateOpen(true);
   };
@@ -447,7 +447,7 @@ export function AppShell({
   const mobileItems: NavItem[] = [
     { key: "home", href: "/", label: t("Home"), exact: true },
     { key: "search", href: "/search", label: t("Search") },
-    { key: "create", label: t("Create"), action: openCreate },
+    { key: "create", label: t("Create"), action: launchCreate },
     { key: "reels", href: "/reels", label: t("Reels") },
     { key: "profile", href: `/${user.username}`, label: t("You"), exact: true },
   ];
@@ -523,7 +523,7 @@ export function AppShell({
 
           <button
             type="button"
-            onClick={openCreate}
+            onClick={launchCreate}
             className="z-rail-create"
             title={t("Create")}
             aria-label={t("Create")}
@@ -755,11 +755,7 @@ export function AppShell({
       </nav>
 
       {!onCreate ? (
-        <NewPostModal
-          open={createOpen}
-          onClose={() => setCreateOpen(false)}
-          onQueued={() => setCreateOpen(false)}
-        />
+        <CreateFlow open={createOpen} onClose={() => setCreateOpen(false)} />
       ) : null}
     </div>
   );
