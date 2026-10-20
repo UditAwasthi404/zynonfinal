@@ -17,6 +17,7 @@ import { useTheme } from "@/providers/theme-provider";
 import { setLocale, useHtmlLang, useLocale, useT } from "@/lib/i18n";
 import { Avatar } from "@/components/profile/avatar";
 import { LazyNewPostModal as NewPostModal } from "@/components/lazy-modals";
+import { ZynonMark } from "@/components/ui/zynon-mark";
 
 type NavKey =
   | "home"
@@ -484,9 +485,7 @@ export function AppShell({
         data-expanded={moreOpen || undefined}
       >
         <Link href="/" className="z-rail-brand one-press" aria-label="Zynon home">
-          <span className="z-rail-brand-mark" aria-hidden>
-            Z
-          </span>
+          <ZynonMark className="z-rail-brand-mark" />
           <span className="z-rail-brand-full z-logo text-[22px]">Zynon</span>
         </Link>
 
@@ -659,8 +658,13 @@ export function AppShell({
       >
         {pathname === "/" ? (
           <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-[var(--z-border)] bg-[color-mix(in_srgb,var(--z-bg)_88%,transparent)] px-4 backdrop-blur-md md:hidden">
-            <Link href="/" className="z-logo text-[22px]" aria-label="Zynon home">
-              Zynon
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-[var(--z-text)]"
+              aria-label="Zynon home"
+            >
+              <ZynonMark className="h-7 w-7 shrink-0" />
+              <span className="z-logo text-[22px]">Zynon</span>
             </Link>
             <div className="flex items-center gap-1">
               {(
@@ -707,7 +711,7 @@ export function AppShell({
                 className="flex flex-1 items-center justify-center"
               >
                 <span
-                  className="flex h-9 w-11 items-center justify-center rounded-[12px] text-[var(--z-bg)] shadow-md transition-transform active:scale-90"
+                  className="flex h-9 w-11 items-center justify-center rounded-[12px] border border-[var(--z-border-strong)] text-[var(--z-bg)] transition-transform active:scale-90"
                   style={{ background: "var(--z-create-grad)" }}
                 >
                   <NavIcon name="create" />

@@ -1,13 +1,13 @@
+import { ZynonMark } from "@/components/ui/zynon-mark";
+
 export function LoadingScreen({ label = "Loading…" }: { label?: string }) {
   return (
     <div
-      className="flex min-h-dvh flex-col items-center justify-center gap-3 text-[var(--z-muted)]"
+      className="flex min-h-dvh flex-col items-center justify-center gap-4 text-[var(--z-muted)]"
       role="status"
       aria-live="polite"
     >
-      <span className="z-logo text-[28px]" aria-hidden>
-        Zynon
-      </span>
+      <ZynonMark className="h-12 w-12 text-[var(--z-text)]" aria-hidden />
       <p className="text-sm font-medium">{label}</p>
     </div>
   );

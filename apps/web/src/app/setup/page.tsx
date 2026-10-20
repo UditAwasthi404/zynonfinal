@@ -8,6 +8,7 @@ import { AvatarUploader } from "@/components/profile/avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { LoadingScreen } from "@/components/ui/loading-screen";
+import { ZynonMark } from "@/components/ui/zynon-mark";
 
 export default function SetupPage() {
   const router = useRouter();
@@ -59,7 +60,8 @@ export default function SetupPage() {
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-12">
       <div className="relative w-full max-w-lg z-enter">
         <div className="mb-8">
-          <div className="mb-4">
+          <div className="mb-4 inline-flex items-center gap-2.5 text-[var(--z-text)]">
+            <ZynonMark className="h-8 w-8 shrink-0" />
             <span className="z-logo text-[28px]">Zynon</span>
           </div>
           <p className="z-glyph mb-2">Profile setup</p>

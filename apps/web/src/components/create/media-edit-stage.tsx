@@ -135,7 +135,7 @@ export function MediaEditStage({
             className={[
               "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
               aspect === a.id
-                ? "text-white shadow-sm"
+                ? "text-[var(--z-bg)]"
                 : "border border-[var(--z-border)] text-[var(--z-muted)] hover:bg-[var(--z-hover)]",
             ].join(" ")}
             style={
@@ -249,7 +249,7 @@ export function MediaEditStage({
                     onClick={() => addTag(h.username)}
                   >
                     <span
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-[var(--z-bg)]"
                       style={{ background: "var(--z-create-grad)" }}
                       aria-hidden
                     >

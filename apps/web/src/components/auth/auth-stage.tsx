@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { LOCALES, setLocale, useLocale, useT } from "@/lib/i18n";
+import { ZynonMark } from "@/components/ui/zynon-mark";
 
 /** English / हिन्दी switch for signed-out pages. */
 export function AuthLocaleSwitch() {
@@ -49,17 +50,22 @@ export function AuthStage({
     <main className="z-auth-stage">
       <section className="z-auth-brand" aria-hidden>
         <div>
-          <p className="z-auth-kicker-label !text-white/90">{t("Modern Networking")}</p>
-          <h2 className="mt-10 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-bold uppercase leading-[1.05] tracking-[-0.03em] text-white">
+          <ZynonMark className="h-14 w-14 text-white" />
+          <p className="z-auth-kicker-label mt-8 !text-white/70">{t("Modern Networking")}</p>
+          <h2 className="mt-6 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-bold uppercase leading-[1.02] tracking-[-0.04em] text-white">
             {t("Connect and")}
             <br />
             {t("Collaborate")}
           </h2>
-          <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-white/55">{t(brandLede)}</p>
+          <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-white/50">{t(brandLede)}</p>
         </div>
-        <p className="text-[12px] font-medium tracking-[0.08em] text-white/65 uppercase">
-          {t("Zynon · Feed · Messages · People")}
-        </p>
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-white/15" />
+          <p className="text-[11px] font-medium tracking-[0.14em] text-white/55 uppercase">
+            {t("Zynon · Feed · Messages · People")}
+          </p>
+          <span className="h-px flex-1 bg-white/15" />
+        </div>
       </section>
 
       <section className="z-auth-panel">

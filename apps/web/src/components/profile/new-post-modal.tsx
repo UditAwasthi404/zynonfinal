@@ -516,7 +516,7 @@ export function NewPostModal({
                     </p>
                   </div>
                   <span
-                    className="mt-1 inline-flex h-10 items-center rounded-full px-5 text-[13px] font-bold text-white shadow-md"
+                    className="mt-1 inline-flex h-10 items-center rounded-[10px] px-5 text-[13px] font-bold text-[var(--z-bg)]"
                     style={{ background: "var(--z-create-grad)" }}
                   >
                     {t("Select from computer")}
@@ -650,7 +650,7 @@ export function NewPostModal({
                       className={[
                         "rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
                         on
-                          ? "text-white shadow-sm"
+                          ? "text-[var(--z-bg)]"
                           : "border border-[var(--z-border)] text-[var(--z-muted)] hover:bg-[var(--z-hover)]",
                       ].join(" ")}
                       style={
@@ -705,7 +705,7 @@ export function NewPostModal({
                               }}
                             >
                               <span
-                                className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                                className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-[var(--z-bg)]"
                                 style={{ background: "var(--z-create-grad)" }}
                               >
                                 {h.username.slice(0, 1).toUpperCase()}
@@ -778,7 +778,7 @@ export function NewPostModal({
                       />
                       <button
                         type="button"
-                        className="shrink-0 rounded-full px-3 text-[12px] font-bold text-white"
+                        className="shrink-0 rounded-full px-3 text-[12px] font-bold text-[var(--z-bg)]"
                         style={{ background: "var(--z-create-grad)" }}
                         onClick={() => {
                           const v = customSticker.trim();

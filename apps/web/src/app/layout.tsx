@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { DM_Sans, JetBrains_Mono, Playfair_Display } from "next/font/google";
+import { Space_Grotesk, Space_Mono } from "next/font/google";
 import { AuthProvider } from "@/providers/auth-provider";
 import { CallProvider } from "@/providers/call-provider";
 import { QueryProvider } from "@/providers/query-provider";
@@ -11,27 +11,35 @@ import { UsageTracker } from "@/components/wellbeing/usage-tracker";
 import { prefsBootScript } from "@/lib/prefs";
 import "./globals.css";
 
-const dmSans = DM_Sans({
+const spaceGrotesk = Space_Grotesk({
   variable: "--font-body",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
 
-const playfair = Playfair_Display({
+const spaceDisplay = Space_Grotesk({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["500", "600", "700"],
 });
 
-const mono = JetBrains_Mono({
+const spaceMono = Space_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "700"],
 });
 
 export const metadata: Metadata = {
   title: "Zynon",
   description: "Posts, people, and messages.",
+  icons: {
+    icon: [
+      { url: "/icon.png", type: "image/png", sizes: "1024x1024" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
 
 const themeBootScript = `
@@ -55,7 +63,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${playfair.variable} ${mono.variable} h-full`}
+      className={`${spaceGrotesk.variable} ${spaceDisplay.variable} ${spaceMono.variable} h-full`}
       suppressHydrationWarning
     >
       <head>

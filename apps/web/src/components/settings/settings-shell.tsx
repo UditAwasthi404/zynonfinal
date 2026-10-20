@@ -11,10 +11,10 @@ import { useT } from "@/lib/i18n";
 
 function navClass(active: boolean) {
   return [
-    "block rounded-[10px] px-3 py-2 text-sm transition-colors",
+    "block rounded-[10px] border border-transparent px-3 py-2 text-sm transition-colors",
     active
-      ? "bg-[var(--z-accent-soft)] font-semibold text-[var(--z-accent)]"
-      : "text-[var(--z-text)]/80 hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
+      ? "border-[var(--z-border-strong)] bg-transparent font-semibold text-[var(--z-text)]"
+      : "text-[var(--z-text)]/80 hover:border-[var(--z-border)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
   ].join(" ");
 }
 
@@ -30,7 +30,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
           <aside className="hidden border-r border-[var(--z-border)] bg-[var(--z-surface-soft)]/40 lg:block">
             <div className="sticky top-0 max-h-dvh overflow-y-auto px-3 py-6">
               <div className="mb-5 px-2">
-                <p className="font-display text-lg font-semibold tracking-[-0.02em]">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em]">
                   {t("Settings")}
                 </p>
                 <p className="mt-1 text-xs leading-snug text-[var(--z-muted)]">

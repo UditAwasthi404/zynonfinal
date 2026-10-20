@@ -43,7 +43,7 @@ export function HomeQuickActions({
             className={[
               "flex flex-col items-start gap-1 border-[1.5px] border-[var(--z-border-strong)] px-2.5 py-2.5 text-left transition-[transform,box-shadow] duration-[var(--z-dur-press)] active:translate-x-[1px] active:translate-y-[1px]",
               a.accent
-                ? "bg-[var(--z-accent)] text-[var(--z-accent-ink)] shadow-[2px_2px_0_var(--z-text)]"
+                ? "bg-[var(--z-text)] text-[var(--z-bg)] border border-[var(--z-text)]"
                 : "bg-[var(--z-bg)] text-[var(--z-text)] hover:bg-[var(--z-hover)]",
             ].join(" ")}
           >

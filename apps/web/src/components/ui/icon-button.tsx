@@ -9,9 +9,9 @@ type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variants = {
   ghost: "text-[var(--z-text)] hover:bg-[var(--z-hover)]",
-  soft: "bg-[var(--z-surface-soft)] text-[var(--z-text)] hover:bg-[var(--z-accent)] hover:text-[var(--z-accent-ink)]",
+  soft: "bg-[var(--z-surface-soft)] text-[var(--z-text)] border border-[var(--z-border)] hover:border-[var(--z-border-strong)]",
   solid:
-    "bg-[var(--z-accent)] text-[var(--z-accent-ink)] border-[1.5px] border-[var(--z-border-strong)] shadow-[var(--z-shadow-soft)] hover:brightness-95",
+    "bg-[var(--z-text)] text-[var(--z-bg)] border border-[var(--z-text)] hover:opacity-90",
 };
 
 export function IconButton({

@@ -67,7 +67,7 @@ export function MediaDropzone({
       className={[
         "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center transition-[background-color,border-color,transform] duration-[var(--z-dur-fast)]",
         dragging
-          ? "border-[var(--z-like)] bg-[var(--z-accent-soft)] scale-[1.01]"
+          ? "border-[var(--z-text)] bg-[var(--z-hover)] scale-[1.01]"
           : "border-[var(--z-border)] bg-[var(--z-surface)] hover:bg-[var(--z-hover)]",
         disabled ? "pointer-events-none opacity-50" : "",
         className,

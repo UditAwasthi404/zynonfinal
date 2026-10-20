@@ -307,7 +307,7 @@ export function NewStoryModal({
               hint={t("Stories · images 8MB · video 50MB")}
             >
               <span
-                className="flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg"
+                className="flex h-14 w-14 items-center justify-center rounded-2xl text-[var(--z-bg)]"
                 style={{ background: "var(--z-create-grad)" }}
               >
                 <svg
@@ -386,7 +386,7 @@ export function NewStoryModal({
                 className={[
                   "rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
                   showMusic
-                    ? "text-white"
+                    ? "text-[var(--z-bg)]"
                     : "border border-[var(--z-border)] text-[var(--z-muted)]",
                 ].join(" ")}
                 style={
@@ -422,7 +422,7 @@ export function NewStoryModal({
                     className={[
                       "rounded-full px-3 py-1 text-[12px] font-semibold",
                       ttlHours === o.hours
-                        ? "text-white"
+                        ? "text-[var(--z-bg)]"
                         : "border border-[var(--z-border)] text-[var(--z-muted)]",
                     ].join(" ")}
                     style={
