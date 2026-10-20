@@ -45,12 +45,17 @@ export function useAutoMusic(
   }, [owner, src, active]);
 
   const mine = state.owner === owner;
+  const blocked = mine && state.blocked;
   return {
     hasMusic: Boolean(src),
     playing: mine && state.playing,
     soundOn: state.soundOn,
-    blocked: mine && state.blocked,
-    toggleSound: () => setAutoMusicSound(!state.soundOn),
+    blocked,
+    /** Tap-for-sound / unmute when blocked; otherwise flip mute. */
+    toggleSound: () => {
+      if (blocked || !state.soundOn) setAutoMusicSound(true);
+      else setAutoMusicSound(false);
+    },
     enableSound: () => setAutoMusicSound(true),
   };
 }

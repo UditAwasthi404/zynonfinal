@@ -56,16 +56,17 @@ export function MusicChip({
   return (
     <div
       className={[
-        "pointer-events-none flex items-end justify-between gap-2",
+        "pointer-events-none relative z-[12] flex items-end justify-between gap-2",
         className,
       ].join(" ")}
     >
       <button
         type="button"
         onClick={onClick}
+        onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
         className="pointer-events-auto flex min-w-0 max-w-[75%] items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm"
-        aria-label={`Song: ${title}`}
+        aria-label={muted ? `Play ${title}` : `Song: ${title}`}
       >
         <span aria-hidden className={playing && !muted ? "z-music-bounce" : ""}>
           <MusicIcon size={12} />
@@ -80,10 +81,11 @@ export function MusicChip({
       <button
         type="button"
         onClick={onClick}
+        onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
-        aria-label={muted ? "Turn sound on" : "Mute"}
+        aria-label={muted ? "Unmute" : "Mute"}
         aria-pressed={!muted}
-        className="pointer-events-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"
+        className="pointer-events-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"
       >
         <SpeakerIcon muted={muted} />
       </button>

@@ -65,6 +65,8 @@ export function StoryViewer({
   const [barMs, setBarMs] = useState(IMAGE_STORY_MS);
   const [barKey, setBarKey] = useState(0);
   const [likeBurst, setLikeBurst] = useState(false);
+  /** Video-only stories: native audio starts muted until the user taps unmute. */
+  const [videoMuted, setVideoMuted] = useState(true);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const remainingRef = useRef(IMAGE_STORY_MS);
@@ -87,12 +89,30 @@ export function StoryViewer({
   const storyMusic = item?.stickers?.find(
     (s): s is Extract<StorySticker, { type: "music" }> => s.type === "music",
   );
+  const musicUrl = storyMusic?.url?.trim() || null;
   const captionText = storyCaptionText(item?.caption, storyMusic?.title);
   const song = useAutoMusic(
     `story:${item?.id ?? "none"}`,
-    storyMusic?.url ?? null,
-    Boolean(item) && !paused,
+    musicUrl,
+    Boolean(item) && Boolean(musicUrl) && !paused,
   );
+  const hasPlayableMusic = Boolean(musicUrl);
+  const showSoundToggle = hasPlayableMusic || isVideo;
+  const soundMuted = hasPlayableMusic
+    ? !song.soundOn || song.blocked
+    : videoMuted;
+
+  useEffect(() => {
+    setVideoMuted(true);
+  }, [item?.id]);
+
+  function toggleStorySound() {
+    if (hasPlayableMusic) {
+      song.toggleSound();
+      return;
+    }
+    if (isVideo) setVideoMuted((m) => !m);
+  }
 
   const prevGroup = groupIdx > 0 ? groups[groupIdx - 1] : null;
   const nextGroup =
@@ -479,6 +499,20 @@ export function StoryViewer({
               ) : null}
 
               <div className="flex shrink-0 items-center gap-0.5">
+                {showSoundToggle ? (
+                  <button
+                    type="button"
+                    aria-label={soundMuted ? "Unmute" : "Mute"}
+                    aria-pressed={!soundMuted}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/15"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleStorySound();
+                    }}
+                  >
+                    <SoundIcon muted={soundMuted} />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   aria-label={keyPaused ? "Resume" : "Pause"}
@@ -524,7 +558,8 @@ export function StoryViewer({
               alt={item.caption ?? "Story"}
               mode="story"
               autoPlay={!paused}
-              muted
+              /* Music overlay owns audio — keep video silent. Otherwise honor unmute. */
+              muted={hasPlayableMusic ? true : videoMuted}
               loop={false}
               controls={false}
               onEnded={isVideo && !paused ? () => goNext(false) : undefined}
@@ -557,12 +592,14 @@ export function StoryViewer({
 
             {storyMusic ? (
               <MusicChip
-                className="absolute inset-x-3 top-[4.75rem] z-[6]"
+                className="absolute inset-x-3 top-[4.75rem] z-[12]"
                 title={storyMusic.title}
                 playing={song.playing}
-                soundOn={song.soundOn}
-                blocked={song.blocked}
-                onToggleSound={song.toggleSound}
+                soundOn={hasPlayableMusic ? song.soundOn : false}
+                blocked={hasPlayableMusic ? song.blocked : true}
+                onToggleSound={
+                  hasPlayableMusic ? toggleStorySound : () => undefined
+                }
               />
             ) : null}
 
@@ -1002,6 +1039,29 @@ function PauseIcon() {
     <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
       <rect x="6" y="5" width="4" height="14" rx="1" />
       <rect x="14" y="5" width="4" height="14" rx="1" />
+    </svg>
+  );
+}
+
+function SoundIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden>
+      <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
+      {muted ? (
+        <path
+          d="M16 9l5 5m0-5l-5 5"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      ) : (
+        <path
+          d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      )}
     </svg>
   );
 }

@@ -245,8 +245,10 @@ export function setAutoMusicSound(on: boolean) {
   setAuto({ soundOn: on, blocked: false });
   if (!auto) return;
   auto.muted = !on;
-  if (on && autoState.owner && auto.paused) {
-    claimPlayback(auto);
+  if (!on) return;
+  // Unmute mid-playback (was playing muted after autoplay block) or resume.
+  claimPlayback(auto);
+  if (autoState.owner) {
     void auto.play().catch(() => undefined);
   }
 }
