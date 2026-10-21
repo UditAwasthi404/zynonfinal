@@ -11,7 +11,8 @@ import {
 import { router, Stack, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api, ApiError } from "@/lib/api";
-import { colors, radius, space } from "@/lib/theme";
+import { radius, space } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { Avatar, Button, Empty, Field, Loading } from "@/components/ui";
 import { useAuth } from "@/providers/auth-provider";
 import { toast } from "@/lib/toast";
@@ -19,6 +20,8 @@ import { toast } from "@/lib/toast";
 type LiveRow = Awaited<ReturnType<typeof api.listLive>>[number];
 
 export default function LiveLobbyScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const [lives, setLives] = useState<LiveRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -171,53 +174,55 @@ export default function LiveLobbyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  hostCard: {
-    margin: space.lg,
-    padding: space.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    gap: 10,
-  },
-  hostTitle: { fontSize: 17, fontWeight: "700", color: colors.text },
-  hostSub: { fontSize: 13, color: colors.muted, lineHeight: 18 },
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  switchLabel: { fontSize: 14, color: colors.text, fontWeight: "500" },
-  section: {
-    paddingHorizontal: space.lg,
-    marginBottom: 8,
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.muted,
-    letterSpacing: 0.3,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: space.lg,
-    paddingVertical: 12,
-    backgroundColor: colors.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  name: { fontSize: 15, fontWeight: "700", color: colors.text },
-  meta: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  livePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.accent,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  livePillText: { color: "#fff", fontSize: 10, fontWeight: "800" },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    hostCard: {
+      margin: space.lg,
+      padding: space.lg,
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      gap: 10,
+    },
+    hostTitle: { fontSize: 17, fontWeight: "700", color: colors.text },
+    hostSub: { fontSize: 13, color: colors.muted, lineHeight: 18 },
+    switchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    switchLabel: { fontSize: 14, color: colors.text, fontWeight: "500" },
+    section: {
+      paddingHorizontal: space.lg,
+      marginBottom: 8,
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.muted,
+      letterSpacing: 0.3,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: space.lg,
+      paddingVertical: 12,
+      backgroundColor: colors.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    name: { fontSize: 15, fontWeight: "700", color: colors.text },
+    meta: { fontSize: 12, color: colors.muted, marginTop: 2 },
+    livePill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: colors.accent,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+    },
+    livePillText: { color: "#fff", fontSize: 10, fontWeight: "800" },
+  }),
+);

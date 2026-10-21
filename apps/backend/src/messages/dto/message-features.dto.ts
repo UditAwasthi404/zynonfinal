@@ -39,11 +39,23 @@ export class ForwardDto {
   @IsString({ each: true })
   messageIds!: string[];
 
+  @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(5)
+  @ArrayMaxSize(20)
   @IsString({ each: true })
-  conversationIds!: string[];
+  conversationIds?: string[];
+
+  /** People without an existing chat; a DM is opened for each. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  usernames?: string[];
+
+  /** messageId → decrypted text, for end-to-end encrypted messages. */
+  @IsOptional()
+  @IsObject()
+  plainTexts?: Record<string, string>;
 }
 
 export class ThreadPrefsDto {

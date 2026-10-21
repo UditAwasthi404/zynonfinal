@@ -7,7 +7,8 @@ import {
 } from "react-native";
 import { Stack } from "expo-router";
 import { api } from "@/lib/api";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Button, Empty, Field, Loading } from "@/components/ui";
 import { toast } from "@/lib/toast";
 
@@ -20,6 +21,7 @@ type Product = {
 };
 
 export default function ShopScreen() {
+  const styles = useStyles();
   const [items, setItems] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState("");
@@ -100,15 +102,17 @@ export default function ShopScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg, padding: space.md },
-  hint: { color: colors.muted, marginBottom: 12, lineHeight: 20 },
-  row: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 16 },
-  card: {
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.soft,
-  },
-  title: { color: colors.text, fontWeight: "600" },
-  price: { color: colors.muted, marginTop: 2 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg, padding: space.md },
+    hint: { color: colors.muted, marginBottom: 12, lineHeight: 20 },
+    row: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 16 },
+    card: {
+      paddingVertical: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.soft,
+    },
+    title: { color: colors.text, fontWeight: "600" },
+    price: { color: colors.muted, marginTop: 2 },
+  }),
+);

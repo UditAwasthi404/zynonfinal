@@ -42,6 +42,12 @@ export function MessageActionsSheet({
 
   const own = message.isOwn;
   const text = message.decryptedText ?? message.text;
+  const canForward =
+    message.type !== "SNAP" &&
+    message.type !== "SYSTEM" &&
+    message.type !== "CALL" &&
+    !message.pending &&
+    !message.failed;
 
   return createPortal(
     <div className="fixed inset-0 z-[240] flex items-end justify-center sm:items-center sm:p-4">
@@ -89,16 +95,18 @@ export function MessageActionsSheet({
             Copy
           </button>
         ) : null}
-        <button
-          type="button"
-          className="block w-full border-b border-[var(--z-border)] px-4 py-3.5 text-center text-[15px] font-semibold hover:bg-[var(--z-hover)]"
-          onClick={() => {
-            onForward?.();
-            onClose();
-          }}
-        >
-          Forward
-        </button>
+        {canForward ? (
+          <button
+            type="button"
+            className="block w-full border-b border-[var(--z-border)] px-4 py-3.5 text-center text-[15px] font-semibold hover:bg-[var(--z-hover)]"
+            onClick={() => {
+              onForward?.();
+              onClose();
+            }}
+          >
+            Forward
+          </button>
+        ) : null}
         {own ? (
           <button
             type="button"

@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { api } from "@/lib/api";
-import { colors, radius, space } from "@/lib/theme";
+import { radius, space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Empty, Loading } from "@/components/ui";
 
 type Insights = Awaited<ReturnType<typeof api.getInsights>>;
 
 export default function InsightsScreen() {
+  const styles = useStyles();
   const [data, setData] = useState<Insights | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -45,6 +47,7 @@ export default function InsightsScreen() {
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       <Text style={styles.value}>{value.toLocaleString()}</Text>
@@ -53,29 +56,31 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  grid: {
-    padding: space.lg,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-  },
-  sub: {
-    width: "100%",
-    fontSize: 13,
-    color: colors.muted,
-    marginBottom: 4,
-    fontWeight: "600",
-  },
-  card: {
-    width: "47%",
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: space.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  value: { fontSize: 24, fontWeight: "800", color: colors.text },
-  label: { marginTop: 4, fontSize: 13, color: colors.muted, fontWeight: "500" },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    grid: {
+      padding: space.lg,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 12,
+    },
+    sub: {
+      width: "100%",
+      fontSize: 13,
+      color: colors.muted,
+      marginBottom: 4,
+      fontWeight: "600",
+    },
+    card: {
+      width: "47%",
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      padding: space.lg,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+    },
+    value: { fontSize: 24, fontWeight: "800", color: colors.text },
+    label: { marginTop: 4, fontSize: 13, color: colors.muted, fontWeight: "500" },
+  }),
+);

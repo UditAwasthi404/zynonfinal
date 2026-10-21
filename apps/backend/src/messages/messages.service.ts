@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  GoneException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -66,6 +67,7 @@ const messageSelect = {
   clientId: true,
   replyToId: true,
   forwardedFromId: true,
+  snapOpenedAt: true,
   deletedAt: true,
   deletedForAll: true,
   editedAt: true,
@@ -100,6 +102,29 @@ export type AppendMessageInput = {
   vanishMode?: boolean;
   forwardedFromId?: string | null;
 };
+
+const SNAP_DEFAULT_MS = 5000;
+const SNAP_MIN_MS = 1000;
+const SNAP_MAX_MS = 10000;
+
+const NOT_FORWARDABLE = new Set<MessageType>([
+  MessageType.SYSTEM,
+  MessageType.CALL,
+  MessageType.SNAP,
+]);
+
+const ALLOWED_MEDIA_TYPES = new Set([
+  'audio/webm',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/wav',
+  'audio/x-wav',
+  'image/gif',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
 
 @Injectable()
 export class MessagesService {
@@ -603,6 +628,229 @@ export class MessagesService {
     return { shared: results.length, messages: results };
   }
 
+  /** Send one snap (view-once photo) to each selected person as a DM. */
+  async sendSnap(
+    userId: string,
+    input: {
+      mediaUrl: string;
+      text?: string;
+      durationMs?: number;
+      usernames: string[];
+    },
+  ) {
+    const mediaUrl = input.mediaUrl.trim();
+    if (!mediaUrl) throw new BadRequestException('mediaUrl required');
+
+    const usernames = [
+      ...new Set(
+        input.usernames.map((u) => u.trim().replace(/^@/, '').toLowerCase()),
+      ),
+    ].filter(Boolean);
+    if (usernames.length === 0) {
+      throw new BadRequestException('Select at least one recipient');
+    }
+
+    const durationMs = Math.min(
+      SNAP_MAX_MS,
+      Math.max(SNAP_MIN_MS, Math.round(input.durationMs ?? SNAP_DEFAULT_MS)),
+    );
+
+    const messages = [];
+    const failed: string[] = [];
+    let firstError: unknown = null;
+    for (const username of usernames) {
+      try {
+        const conv = await this.ensureDirectConversation(userId, username);
+        messages.push(
+          await this.appendMessage(userId, conv.id, {
+            type: MessageType.SNAP,
+            text: input.text?.trim() || null,
+            mediaUrl,
+            durationMs,
+          }),
+        );
+      } catch (err) {
+        firstError ??= err;
+        failed.push(username);
+      }
+    }
+    if (messages.length === 0) throw firstError;
+
+    return { sent: messages.length, failed, messages };
+  }
+
+  /**
+   * Recipient opens a snap: hands back the media once, then clears it so the
+   * snap can never be viewed again.
+   */
+  async openSnap(userId: string, messageId: string) {
+    const snap = await this.prisma.message.findUnique({
+      where: { id: messageId },
+      select: {
+        id: true,
+        conversationId: true,
+        type: true,
+        senderId: true,
+        text: true,
+        mediaUrl: true,
+        durationMs: true,
+        snapOpenedAt: true,
+        deletedAt: true,
+      },
+    });
+    if (!snap || snap.type !== MessageType.SNAP || snap.deletedAt) {
+      throw new NotFoundException('Snap not found');
+    }
+    await this.requireParticipant(userId, snap.conversationId);
+    if (snap.senderId === userId) {
+      throw new ForbiddenException('You cannot open your own snap');
+    }
+    if (snap.snapOpenedAt || !snap.mediaUrl) {
+      throw new GoneException('This snap was already opened');
+    }
+
+    const openedAt = new Date();
+    const claimed = await this.prisma.message.updateMany({
+      where: { id: snap.id, snapOpenedAt: null },
+      data: { snapOpenedAt: openedAt, mediaUrl: null, text: null },
+    });
+    if (claimed.count === 0) {
+      throw new GoneException('This snap was already opened');
+    }
+
+    const updated = await this.prisma.message.findUniqueOrThrow({
+      where: { id: snap.id },
+      select: messageSelect,
+    });
+    for (const peerId of await this.participantIds(snap.conversationId)) {
+      this.realtime.emitMessageUpdated(peerId, {
+        conversationId: snap.conversationId,
+        message: this.toMessageDto(updated, peerId),
+      });
+    }
+
+    return {
+      id: snap.id,
+      mediaUrl: snap.mediaUrl,
+      text: snap.text,
+      durationMs: snap.durationMs ?? SNAP_DEFAULT_MS,
+      openedAt,
+    };
+  }
+
+  /**
+   * Re-send messages into other chats through the normal send path, so
+   * blocks, message requests, streaks and realtime all behave like a send.
+   * `plainTexts` carries client-decrypted text for end-to-end encrypted
+   * messages, whose stored ciphertext is unreadable in another chat.
+   */
+  async forwardMessages(
+    userId: string,
+    input: {
+      messageIds: string[];
+      conversationIds?: string[];
+      usernames?: string[];
+      plainTexts?: Record<string, string>;
+    },
+  ) {
+    const ids = [...new Set(input.messageIds)].filter(Boolean);
+    const usernames = [
+      ...new Set(
+        (input.usernames ?? []).map((u) =>
+          u.trim().replace(/^@/, '').toLowerCase(),
+        ),
+      ),
+    ].filter(Boolean);
+    if (
+      ids.length === 0 ||
+      (usernames.length === 0 && !input.conversationIds?.length)
+    ) {
+      throw new BadRequestException('Select at least one recipient');
+    }
+
+    const sources = await this.prisma.message.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: {
+        id: true,
+        conversationId: true,
+        type: true,
+        text: true,
+        mediaUrl: true,
+        durationMs: true,
+        sharedPostId: true,
+        sharedStoryId: true,
+      },
+    });
+    if (sources.length !== ids.length) {
+      throw new NotFoundException('One or more messages not found');
+    }
+    for (const conversationId of new Set(sources.map((s) => s.conversationId))) {
+      await this.requireParticipant(userId, conversationId);
+    }
+
+    const byId = new Map(sources.map((m) => [m.id, m]));
+    const ordered = ids
+      .map((id) => byId.get(id)!)
+      .filter((m) => !NOT_FORWARDABLE.has(m.type));
+    if (ordered.length === 0) {
+      throw new BadRequestException('These messages cannot be forwarded');
+    }
+
+    const targets = new Set((input.conversationIds ?? []).filter(Boolean));
+    let firstError: unknown = null;
+    let unreachable = 0;
+    for (const username of usernames) {
+      try {
+        targets.add((await this.ensureDirectConversation(userId, username)).id);
+      } catch (err) {
+        firstError ??= err;
+        unreachable += 1;
+      }
+    }
+
+    const messages = [];
+    for (const conversationId of targets) {
+      for (const src of ordered) {
+        const raw = input.plainTexts?.[src.id];
+        const plain = typeof raw === 'string' ? raw.trim().slice(0, 2200) : '';
+        const text =
+          plain && (src.type === MessageType.TEXT || src.type === MessageType.STORY_REPLY)
+            ? plain
+            : src.text;
+        // A story reply only makes sense in the story owner's chat.
+        const payload: AppendMessageInput =
+          src.type === MessageType.STORY_REPLY
+            ? { type: MessageType.TEXT, text }
+            : {
+                type: src.type,
+                text,
+                mediaUrl: src.mediaUrl,
+                durationMs: src.durationMs,
+                sharedPostId: src.sharedPostId,
+                sharedStoryId: src.sharedStoryId,
+              };
+        try {
+          messages.push(
+            await this.sendInConversation(userId, conversationId, {
+              ...payload,
+              forwardedFromId: src.id,
+            }),
+          );
+        } catch (err) {
+          firstError ??= err;
+        }
+      }
+    }
+    if (messages.length === 0) throw firstError;
+
+    return {
+      forwarded: messages.length,
+      failed:
+        (targets.size + unreachable) * ordered.length - messages.length,
+      messages,
+    };
+  }
+
   async replyToStory(userId: string, storyId: string, text: string) {
     const trimmed = text.trim();
     if (!trimmed) throw new BadRequestException('Reply cannot be empty');
@@ -692,6 +940,12 @@ export class MessagesService {
         'Accept the message request before replying',
       );
     }
+    if (
+      payload.type === MessageType.SNAP &&
+      conversation.kind !== ConversationKind.DIRECT
+    ) {
+      throw new BadRequestException('Snaps can only be sent to people');
+    }
 
     if (conversation.kind === ConversationKind.DIRECT) {
       const otherId =
@@ -710,22 +964,25 @@ export class MessagesService {
     file: Express.Multer.File | undefined,
   ) {
     await this.requireParticipant(userId, conversationId);
+    return this.storeMessageMedia(userId, file);
+  }
+
+  /** Snap photos go to several chats, so they upload before any chat exists. */
+  async uploadSnapMedia(userId: string, file: Express.Multer.File | undefined) {
+    if (file && !file.mimetype.startsWith('image/')) {
+      throw new BadRequestException('Snaps must be photos');
+    }
+    return this.storeMessageMedia(userId, file);
+  }
+
+  private async storeMessageMedia(
+    userId: string,
+    file: Express.Multer.File | undefined,
+  ) {
     if (!file?.buffer?.length) {
       throw new BadRequestException('File required');
     }
-    const allowed = new Set([
-      'audio/webm',
-      'audio/ogg',
-      'audio/mpeg',
-      'audio/mp4',
-      'audio/wav',
-      'audio/x-wav',
-      'image/gif',
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-    ]);
-    if (!allowed.has(file.mimetype)) {
+    if (!ALLOWED_MEDIA_TYPES.has(file.mimetype)) {
       throw new BadRequestException('Unsupported media type');
     }
     if (file.size > 12 * 1024 * 1024) {
@@ -1020,7 +1277,8 @@ export class MessagesService {
       (type === MessageType.VOICE ||
         type === MessageType.GIF ||
         type === MessageType.IMAGE ||
-        type === MessageType.MUSIC) &&
+        type === MessageType.MUSIC ||
+        type === MessageType.SNAP) &&
       !mediaUrl
     ) {
       throw new BadRequestException('mediaUrl required');
@@ -1154,6 +1412,7 @@ export class MessagesService {
       clientId?: string | null;
       replyToId?: string | null;
       forwardedFromId?: string | null;
+      snapOpenedAt?: Date | null;
       deletedAt?: Date | null;
       deletedForAll?: boolean;
       editedAt?: Date | null;
@@ -1217,6 +1476,7 @@ export class MessagesService {
     viewerId: string,
   ) {
     const deleted = Boolean(m.deletedForAll || m.deletedAt);
+    const isSnap = m.type === MessageType.SNAP;
     const storyPreview = m.sharedStory
       ? {
           id: m.sharedStory.id,
@@ -1239,11 +1499,16 @@ export class MessagesService {
           }
         : null;
 
+    const replyHidden = Boolean(
+      m.replyTo &&
+        (m.replyTo.deletedForAll || m.replyTo.type === MessageType.SNAP),
+    );
+
     return {
       id: m.id,
       type: m.type,
-      text: deleted ? null : m.text,
-      mediaUrl: deleted ? null : m.mediaUrl,
+      text: deleted || isSnap ? null : m.text,
+      mediaUrl: deleted || isSnap ? null : m.mediaUrl,
       durationMs: m.durationMs,
       clientId: m.clientId ?? null,
       replyToId: m.replyToId ?? null,
@@ -1251,15 +1516,19 @@ export class MessagesService {
         ? {
             id: m.replyTo.id,
             type: m.replyTo.type,
-            text: m.replyTo.deletedForAll
-              ? null
-              : m.replyTo.text,
-            mediaUrl: m.replyTo.deletedForAll ? null : m.replyTo.mediaUrl,
+            text: replyHidden ? null : m.replyTo.text,
+            mediaUrl: replyHidden ? null : m.replyTo.mediaUrl,
             unavailable: m.replyTo.deletedForAll,
             sender: m.replyTo.sender,
           }
         : null,
       forwardedFromId: m.forwardedFromId ?? null,
+      snap: isSnap
+        ? {
+            openedAt: m.snapOpenedAt ?? null,
+            durationMs: m.durationMs ?? SNAP_DEFAULT_MS,
+          }
+        : null,
       deletedForAll: deleted,
       editedAt: m.editedAt ?? null,
       expiresAt: m.expiresAt ?? null,
@@ -1313,6 +1582,8 @@ export class MessagesService {
         return m.text?.trim() || 'GIF';
       case MessageType.IMAGE:
         return m.text?.trim() || 'Photo';
+      case MessageType.SNAP:
+        return 'Sent a snap';
       case MessageType.MUSIC: {
         const raw = m.text?.trim();
         if (!raw) return 'Music';

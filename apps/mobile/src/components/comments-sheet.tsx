@@ -15,7 +15,8 @@ import {
   cachedQuery,
 } from "@/lib/query-cache";
 import type { CommentItem } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar, Button, Empty, Loading } from "./ui";
 import { MentionField } from "./mention-field";
@@ -93,6 +94,7 @@ export function CommentsSheet({
   onClose: () => void;
   onCountChange?: (count: number) => void;
 }) {
+  const styles = useStyles();
   const { user } = useAuth();
   const [items, setItems] = useState<CommentItem[]>(
     () => cachePeek<CommentItem[]>(keyFor(postId)) ?? [],
@@ -352,41 +354,43 @@ export function CommentsSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  title: { fontSize: 17, fontWeight: "600", color: colors.text },
-  close: { color: colors.accent, fontWeight: "600", fontSize: 15 },
-  list: { padding: space.lg, paddingBottom: 24 },
-  row: { flexDirection: "row", gap: 10, marginBottom: 16 },
-  user: { fontWeight: "600", fontSize: 13, color: colors.text },
-  body: { fontWeight: "400", fontSize: 14, color: colors.text, lineHeight: 20 },
-  meta: { flexDirection: "row", gap: 14, marginTop: 6 },
-  metaBtn: { fontSize: 12, fontWeight: "600", color: colors.muted },
-  liked: { color: colors.accent },
-  danger: { color: colors.danger },
-  composer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: space.lg,
-    gap: 8,
-  },
-  composerRow: { flexDirection: "row", gap: 8, alignItems: "center" },
-  replyBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  replyText: { fontSize: 12, color: colors.muted },
-  error: { color: colors.danger, fontSize: 13 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    title: { fontSize: 17, fontWeight: "600", color: colors.text },
+    close: { color: colors.accent, fontWeight: "600", fontSize: 15 },
+    list: { padding: space.lg, paddingBottom: 24 },
+    row: { flexDirection: "row", gap: 10, marginBottom: 16 },
+    user: { fontWeight: "600", fontSize: 13, color: colors.text },
+    body: { fontWeight: "400", fontSize: 14, color: colors.text, lineHeight: 20 },
+    meta: { flexDirection: "row", gap: 14, marginTop: 6 },
+    metaBtn: { fontSize: 12, fontWeight: "600", color: colors.muted },
+    liked: { color: colors.accent },
+    danger: { color: colors.danger },
+    composer: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: space.lg,
+      gap: 8,
+    },
+    composerRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+    replyBar: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    replyText: { fontSize: 12, color: colors.muted },
+    error: { color: colors.danger, fontSize: 13 },
+  }),
+);

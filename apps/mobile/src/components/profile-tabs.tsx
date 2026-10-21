@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
-import { colors } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { haptics } from "@/lib/haptics";
 
 export type ProfileTab = "posts" | "reels" | "tagged" | "saved";
@@ -88,6 +88,8 @@ export function ProfileTabBar({
   onChange: (t: ProfileTab) => void;
   showSaved: boolean;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const tabs: ProfileTab[] = showSaved
     ? ["posts", "reels", "tagged", "saved"]
     : ["posts", "reels", "tagged"];
@@ -120,19 +122,21 @@ export function ProfileTabBar({
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    flexDirection: "row",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    marginTop: 8,
-  },
-  tab: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: 10,
-    borderBottomWidth: 1.5,
-    borderBottomColor: "transparent",
-  },
-  tabActive: { borderBottomColor: colors.text },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    bar: {
+      flexDirection: "row",
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      marginTop: 8,
+    },
+    tab: {
+      flex: 1,
+      alignItems: "center",
+      paddingVertical: 10,
+      borderBottomWidth: 1.5,
+      borderBottomColor: "transparent",
+    },
+    tabActive: { borderBottomColor: colors.accent },
+  }),
+);

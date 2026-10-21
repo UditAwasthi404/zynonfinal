@@ -11,7 +11,8 @@ import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiError } from "@/lib/api";
 import type { ChatUser } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Avatar } from "./ui";
 
 type Person = ChatUser & { likedAt?: string; viewedAt?: string };
@@ -27,6 +28,7 @@ export function PeopleSheet({
   onClose: () => void;
   load: () => Promise<{ items: Person[] }>;
 }) {
+  const styles = useStyles();
   const [items, setItems] = useState<Person[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,39 +84,41 @@ export function PeopleSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  title: { fontSize: 17, fontWeight: "700", color: colors.text },
-  close: { color: colors.accent, fontWeight: "600", fontSize: 16 },
-  list: { padding: space.md, gap: 4 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 10,
-  },
-  meta: { flex: 1 },
-  username: { fontWeight: "600", color: colors.text },
-  name: { color: colors.muted, fontSize: 13, marginTop: 1 },
-  muted: {
-    textAlign: "center",
-    color: colors.muted,
-    marginTop: 40,
-    paddingHorizontal: space.md,
-  },
-  error: {
-    color: colors.danger,
-    textAlign: "center",
-    marginTop: 12,
-    paddingHorizontal: space.md,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    title: { fontSize: 17, fontWeight: "700", color: colors.text },
+    close: { color: colors.accent, fontWeight: "600", fontSize: 16 },
+    list: { padding: space.md, gap: 4 },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 10,
+    },
+    meta: { flex: 1 },
+    username: { fontWeight: "600", color: colors.text },
+    name: { color: colors.muted, fontSize: 13, marginTop: 1 },
+    muted: {
+      textAlign: "center",
+      color: colors.muted,
+      marginTop: 40,
+      paddingHorizontal: space.md,
+    },
+    error: {
+      color: colors.danger,
+      textAlign: "center",
+      marginTop: 12,
+      paddingHorizontal: space.md,
+    },
+  }),
+);

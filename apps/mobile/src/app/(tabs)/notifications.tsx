@@ -10,7 +10,8 @@ import {
 import { router } from "expo-router";
 import { api } from "@/lib/api";
 import type { NotificationItem } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { fonts, space, type } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { Avatar, Empty } from "@/components/ui";
 import { RowSkeleton } from "@/components/skeleton";
 
@@ -53,6 +54,8 @@ function copy(n: NotificationItem) {
 }
 
 export default function NotificationsScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -118,19 +121,36 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingBottom: 40 },
-  row: {
-    flexDirection: "row",
-    gap: 12,
-    paddingHorizontal: space.lg,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  unread: { backgroundColor: colors.accentSoft },
-  text: { fontSize: 14, color: colors.text, lineHeight: 20 },
-  time: { marginTop: 4, fontSize: 12, color: colors.muted },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    list: { paddingBottom: 40, paddingHorizontal: space.sm, paddingTop: space.sm },
+    row: {
+      flexDirection: "row",
+      gap: 12,
+      paddingHorizontal: space.lg,
+      paddingVertical: 14,
+      marginBottom: 8,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    unread: {
+      backgroundColor: colors.accentTint,
+      borderColor: colors.accentSoft,
+    },
+    text: {
+      fontSize: 14,
+      fontFamily: fonts.body,
+      color: colors.text,
+      lineHeight: 20,
+    },
+    time: {
+      marginTop: 4,
+      ...type.overline,
+      fontSize: 10,
+      color: colors.muted,
+    },
+  }),
+);

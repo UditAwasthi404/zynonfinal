@@ -10,7 +10,8 @@ import {
 import { router, Stack, useLocalSearchParams, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api, ApiError } from "@/lib/api";
-import { colors, radius, space } from "@/lib/theme";
+import { radius, space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Avatar, Button, Empty, Field, Loading } from "@/components/ui";
 import { useAuth } from "@/providers/auth-provider";
 import { toast } from "@/lib/toast";
@@ -18,6 +19,7 @@ import { toast } from "@/lib/toast";
 type LiveDetail = Awaited<ReturnType<typeof api.getLive>>;
 
 export default function LiveRoomScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const [live, setLive] = useState<LiveDetail | null>(null);
@@ -164,54 +166,56 @@ export default function LiveRoomScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  stage: {
-    height: 220,
-    backgroundColor: "#111",
-    justifyContent: "flex-end",
-  },
-  stageInner: {
-    ...StyleSheet.absoluteFill,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  stageHint: { color: "#ffffff88", fontSize: 13, textAlign: "center" },
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: space.md,
-    backgroundColor: "rgba(0,0,0,0.35)",
-  },
-  host: { color: "#fff", fontWeight: "700" },
-  viewers: { color: "#ffffffaa", fontSize: 11 },
-  livePill: {
-    backgroundColor: colors.accent,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  livePillText: { color: "#fff", fontSize: 10, fontWeight: "800" },
-  comments: { padding: space.lg, paddingBottom: 8, flexGrow: 1 },
-  comment: {
-    backgroundColor: colors.soft,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-    marginBottom: 8,
-    alignSelf: "flex-start",
-    maxWidth: "90%",
-  },
-  commentText: { color: colors.text, fontSize: 14 },
-  composer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    padding: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    stage: {
+      height: 220,
+      backgroundColor: "#111",
+      justifyContent: "flex-end",
+    },
+    stageInner: {
+      ...StyleSheet.absoluteFill,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+    },
+    stageHint: { color: "#ffffff88", fontSize: 13, textAlign: "center" },
+    topBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      padding: space.md,
+      backgroundColor: "rgba(0,0,0,0.35)",
+    },
+    host: { color: "#fff", fontWeight: "700" },
+    viewers: { color: "#ffffffaa", fontSize: 11 },
+    livePill: {
+      backgroundColor: colors.accent,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+    },
+    livePillText: { color: "#fff", fontSize: 10, fontWeight: "800" },
+    comments: { padding: space.lg, paddingBottom: 8, flexGrow: 1 },
+    comment: {
+      backgroundColor: colors.soft,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.md,
+      marginBottom: 8,
+      alignSelf: "flex-start",
+      maxWidth: "90%",
+    },
+    commentText: { color: colors.text, fontSize: 14 },
+    composer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      padding: space.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+  }),
+);

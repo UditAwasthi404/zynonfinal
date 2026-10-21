@@ -21,7 +21,8 @@ import {
 } from "@/lib/query-cache";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import type { ChatMessage, InboxThread } from "@/lib/types";
-import { colors, radius, space } from "@/lib/theme";
+import { fonts, radius, space } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { Avatar, Button, Empty, Field } from "@/components/ui";
 import { RowSkeleton } from "@/components/skeleton";
 import { toast } from "@/lib/toast";
@@ -52,7 +53,9 @@ function patchFromMessage(
             : "Replied to your story"
           : message.type === "STORY_SHARE"
             ? message.text?.trim() || "Shared a story"
-            : message.text?.trim() ||
+            : message.type === "SNAP"
+              ? "Sent a snap"
+              : message.text?.trim() ||
               (message.type === "GIF"
                 ? "GIF"
                 : message.type === "IMAGE"
@@ -79,6 +82,8 @@ function patchFromMessage(
 }
 
 export default function MessagesInboxScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [tab, setTab] = useState<Tab>("inbox");
   const [threads, setThreads] = useState<InboxThread[]>([]);
   const [requests, setRequests] = useState<InboxThread[]>([]);
@@ -200,13 +205,23 @@ export default function MessagesInboxScreen() {
         options={{
           title: "Messages",
           headerRight: () => (
-            <Pressable
-              onPress={() => setGroupOpen(true)}
-              hitSlop={10}
-              style={{ marginRight: 4 }}
-            >
-              <Ionicons name="people-outline" size={22} color={colors.text} />
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={() => router.push("/snap")}
+                hitSlop={10}
+                accessibilityLabel="New snap"
+              >
+                <Ionicons name="camera-outline" size={23} color={colors.text} />
+              </Pressable>
+              <Pressable
+                onPress={() => setGroupOpen(true)}
+                hitSlop={10}
+                style={{ marginRight: 4 }}
+                accessibilityLabel="New group"
+              >
+                <Ionicons name="people-outline" size={22} color={colors.text} />
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -346,71 +361,100 @@ export default function MessagesInboxScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  tabs: {
-    flexDirection: "row",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: space.lg,
-  },
-  tab: {
-    paddingVertical: 14,
-    paddingHorizontal: 4,
-    marginRight: 20,
-  },
-  tabActive: {
-    borderBottomWidth: 2,
-    borderBottomColor: colors.text,
-  },
-  tabText: { fontSize: 15, fontWeight: "500", color: colors.muted },
-  tabTextActive: { color: colors.text, fontWeight: "700" },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: space.lg,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  name: { fontSize: 15, fontWeight: "600", color: colors.text },
-  unread: { fontWeight: "800" },
-  preview: { marginTop: 3, fontSize: 13, color: colors.muted, lineHeight: 18 },
-  badge: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.accent,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 6,
-  },
-  badgeText: { color: "#fff", fontSize: 11, fontWeight: "700" },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "flex-end",
-  },
-  modalSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: space.lg,
-    paddingBottom: space.xl,
-    gap: 4,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
-    marginBottom: 12,
-  },
-  modalActions: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 16,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    headerActions: { flexDirection: "row", alignItems: "center", gap: 18 },
+    tabs: {
+      flexDirection: "row",
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.bg,
+      paddingHorizontal: space.lg,
+    },
+    tab: {
+      paddingVertical: 14,
+      paddingHorizontal: 4,
+      marginRight: 20,
+    },
+    tabActive: {
+      borderBottomWidth: 2,
+      borderBottomColor: colors.accent,
+    },
+    tabText: {
+      fontSize: 13,
+      fontFamily: fonts.bodyMedium,
+      fontWeight: "500",
+      color: colors.muted,
+    },
+    tabTextActive: {
+      color: colors.text,
+      fontFamily: fonts.bodyBold,
+      fontWeight: "700",
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginHorizontal: space.sm,
+      marginTop: 8,
+      paddingHorizontal: space.lg,
+      paddingVertical: 14,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    name: {
+      fontSize: 15,
+      fontFamily: fonts.bodySemi,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    unread: { fontFamily: fonts.bodyBold, fontWeight: "800" },
+    preview: {
+      marginTop: 3,
+      fontSize: 13,
+      fontFamily: fonts.body,
+      color: colors.muted,
+      lineHeight: 18,
+    },
+    badge: {
+      minWidth: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: colors.like,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 6,
+    },
+    badgeText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: "flex-end",
+    },
+    modalSheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
+      borderTopWidth: 2,
+      borderTopColor: colors.accent,
+      padding: space.lg,
+      paddingBottom: space.xl,
+      gap: 4,
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontFamily: fonts.display,
+      fontWeight: "700",
+      color: colors.text,
+      marginBottom: 12,
+    },
+    modalActions: {
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 16,
+    },
+  }),
+);

@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -120,6 +121,31 @@ export class ShareStoryDto {
   @IsString()
   @MaxLength(2200)
   text?: string;
+}
+
+export class SendSnapDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  mediaUrl!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(250)
+  text?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  @Max(10_000)
+  durationMs?: number;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  usernames!: string[];
 }
 
 export class CreateGroupDto {

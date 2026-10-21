@@ -14,7 +14,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
 import type { PostItem, PublicProfile, StoryHighlight } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { fonts, space, type } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar, Button, Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
@@ -26,6 +27,8 @@ import {
 } from "@/components/profile-tabs";
 
 export default function ProfileScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { user, logout } = useAuth();
   const { width } = useWindowDimensions();
   const tile = (width - 2) / 3;
@@ -174,6 +177,7 @@ export default function ProfileScreen() {
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
+  const styles = useStyles();
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
@@ -182,68 +186,87 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    alignItems: "center",
-    padding: space.xl,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    marginBottom: 2,
-  },
-  name: {
-    marginTop: 12,
-    fontSize: 20,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  bio: {
-    marginTop: 6,
-    fontSize: 14,
-    color: colors.muted,
-    textAlign: "center",
-  },
-  stats: {
-    flexDirection: "row",
-    gap: 28,
-    marginTop: 18,
-  },
-  stat: { alignItems: "center" },
-  statValue: { fontSize: 17, fontWeight: "700", color: colors.text },
-  statLabel: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  actions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 18,
-  },
-  highlights: {
-    gap: 12,
-    marginTop: 16,
-    paddingHorizontal: 4,
-    alignItems: "flex-start",
-  },
-  highlightItem: { width: 72, alignItems: "center" },
-  highlightCover: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
-  highlightEmpty: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.soft,
-  },
-  highlightLabel: {
-    marginTop: 4,
-    fontSize: 11,
-    color: colors.text,
-    fontWeight: "500",
-    maxWidth: 72,
-    textAlign: "center",
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      alignItems: "center",
+      padding: space.xl,
+      marginHorizontal: space.sm,
+      marginTop: space.sm,
+      marginBottom: space.sm,
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    name: {
+      marginTop: 12,
+      fontFamily: fonts.display,
+      fontSize: 22,
+      fontWeight: "700",
+      letterSpacing: -0.6,
+      color: colors.text,
+    },
+    bio: {
+      marginTop: 6,
+      fontFamily: fonts.body,
+      fontSize: 14,
+      color: colors.muted,
+      textAlign: "center",
+    },
+    stats: {
+      flexDirection: "row",
+      gap: 28,
+      marginTop: 18,
+    },
+    stat: { alignItems: "center" },
+    statValue: {
+      fontFamily: fonts.display,
+      fontSize: 20,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    statLabel: {
+      ...type.overline,
+      fontSize: 10,
+      color: colors.muted,
+      marginTop: 2,
+    },
+    actions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      gap: 8,
+      marginTop: 18,
+    },
+    highlights: {
+      gap: 12,
+      marginTop: 16,
+      paddingHorizontal: 4,
+      alignItems: "flex-start",
+    },
+    highlightItem: { width: 72, alignItems: "center" },
+    highlightCover: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      borderWidth: 2,
+      borderColor: colors.borderStrong,
+    },
+    highlightEmpty: {
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.soft,
+    },
+    highlightLabel: {
+      marginTop: 4,
+      fontSize: 11,
+      fontFamily: fonts.bodyMedium,
+      color: colors.text,
+      fontWeight: "500",
+      maxWidth: 72,
+      textAlign: "center",
+    },
+  }),
+);

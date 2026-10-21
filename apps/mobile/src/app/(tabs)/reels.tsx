@@ -21,7 +21,8 @@ import { HeartBurst } from "@/components/heart-burst";
 import { mediaUrl } from "@/lib/config";
 import { getExpoAv } from "@/lib/safe-native";
 import type { PostItem } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { Avatar, Empty } from "@/components/ui";
 import { ReelSkeleton } from "@/components/skeleton";
 
@@ -81,6 +82,7 @@ function RailButton({
   color?: string;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -107,6 +109,8 @@ function ReelSlide({
   preload?: boolean;
   onUpdate: (next: PostItem) => void;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const likeBusy = useRef(false);
 
@@ -335,6 +339,7 @@ function ReelSlide({
 }
 
 export default function ReelsScreen() {
+  const styles = useStyles();
   const [rail, setRail] = useState<Rail>("foryou");
   const [items, setItems] = useState<PostItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -491,98 +496,100 @@ export default function ReelsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#000" },
-  rails: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 5,
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 16,
-    paddingBottom: 10,
-  },
-  railBtn: { paddingHorizontal: 8 },
-  railLabel: {
-    color: "#ffffff99",
-    fontWeight: "700",
-    fontSize: 15,
-    textShadowColor: "rgba(0,0,0,0.5)",
-    textShadowRadius: 6,
-  },
-  railLabelActive: { color: "#fff" },
-  slide: {
-    flex: 1,
-    backgroundColor: "#000",
-    justifyContent: "flex-end",
-  },
-  pauseBadge: {
-    position: "absolute",
-    alignSelf: "center",
-    top: "45%",
-    backgroundColor: "rgba(0,0,0,0.35)",
-    borderRadius: 999,
-    padding: 16,
-  },
-  rail: {
-    position: "absolute",
-    right: 8,
-    bottom: space.lg,
-    alignItems: "center",
-    gap: 18,
-  },
-  railItem: { alignItems: "center", gap: 2 },
-  railIcon: {
-    textShadowColor: "rgba(0,0,0,0.45)",
-    textShadowRadius: 6,
-  },
-  railCount: { color: "#fff", fontSize: 12, fontWeight: "700" },
-  disc: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: "#fff",
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#222",
-  },
-  discImg: { width: "100%", height: "100%" },
-  meta: {
-    paddingRight: 72,
-    padding: space.md,
-    paddingBottom: space.lg,
-    backgroundColor: "transparent",
-  },
-  authorRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
-  author: { color: "#fff", fontWeight: "700" },
-  remix: { color: "#ffffff99", fontSize: 11, marginBottom: 4, fontWeight: "600" },
-  audio: { color: "#ffffffcc", fontSize: 12, marginBottom: 4 },
-  caption: { color: "#fff", fontSize: 14, lineHeight: 20 },
-  remixBtn: {
-    marginTop: 10,
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-  },
-  remixBtnText: { color: "#fff", fontWeight: "700", fontSize: 13 },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: space.xl,
-    backgroundColor: "#000",
-    gap: 8,
-  },
-  focusTitle: { fontSize: 20, fontWeight: "700", color: "#fff" },
-  focusSub: { color: "#ffffff99", textAlign: "center" },
-  focusCta: { marginTop: 8, color: colors.accent, fontWeight: "700" },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: "#000" },
+    rails: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 5,
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 16,
+      paddingBottom: 10,
+    },
+    railBtn: { paddingHorizontal: 8 },
+    railLabel: {
+      color: "#ffffff99",
+      fontWeight: "700",
+      fontSize: 15,
+      textShadowColor: "rgba(0,0,0,0.5)",
+      textShadowRadius: 6,
+    },
+    railLabelActive: { color: "#fff" },
+    slide: {
+      flex: 1,
+      backgroundColor: "#000",
+      justifyContent: "flex-end",
+    },
+    pauseBadge: {
+      position: "absolute",
+      alignSelf: "center",
+      top: "45%",
+      backgroundColor: "rgba(0,0,0,0.35)",
+      borderRadius: 999,
+      padding: 16,
+    },
+    rail: {
+      position: "absolute",
+      right: 8,
+      bottom: space.lg,
+      alignItems: "center",
+      gap: 18,
+    },
+    railItem: { alignItems: "center", gap: 2 },
+    railIcon: {
+      textShadowColor: "rgba(0,0,0,0.45)",
+      textShadowRadius: 6,
+    },
+    railCount: { color: "#fff", fontSize: 12, fontWeight: "700" },
+    disc: {
+      width: 34,
+      height: 34,
+      borderRadius: 8,
+      borderWidth: 2,
+      borderColor: "#fff",
+      overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: "#222",
+    },
+    discImg: { width: "100%", height: "100%" },
+    meta: {
+      paddingRight: 72,
+      padding: space.md,
+      paddingBottom: space.lg,
+      backgroundColor: "transparent",
+    },
+    authorRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
+    author: { color: "#fff", fontWeight: "700" },
+    remix: { color: "#ffffff99", fontSize: 11, marginBottom: 4, fontWeight: "600" },
+    audio: { color: "#ffffffcc", fontSize: 12, marginBottom: 4 },
+    caption: { color: "#fff", fontSize: 14, lineHeight: 20 },
+    remixBtn: {
+      marginTop: 10,
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "rgba(255,255,255,0.18)",
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 999,
+    },
+    remixBtnText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+    center: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: space.xl,
+      backgroundColor: "#000",
+      gap: 8,
+    },
+    focusTitle: { fontSize: 20, fontWeight: "700", color: "#fff" },
+    focusSub: { color: "#ffffff99", textAlign: "center" },
+    focusCta: { marginTop: 8, color: colors.accent, fontWeight: "700" },
+  }),
+);

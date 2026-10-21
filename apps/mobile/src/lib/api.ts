@@ -594,20 +594,82 @@ export const api = {
       {
         id: string;
         text: string;
+        audioTitle?: string | null;
+        audioUrl?: string | null;
         expiresAt: string;
+        createdAt?: string;
         user: {
           id: string;
           username: string;
+          fullName?: string | null;
           avatarUrl: string | null;
         };
+        likesCount: number;
+        repliesCount: number;
+        likedByViewer: boolean;
+        isOwn: boolean;
       }[]
     >("/notes/tray");
   },
 
-  createNote(text: string) {
+  createNote(text: string, music?: { audioTitle?: string; audioUrl?: string }) {
     return request<{ id: string; text: string }>("/notes", {
       method: "POST",
+      body: {
+        text,
+        ...(music?.audioTitle ? { audioTitle: music.audioTitle } : {}),
+        ...(music?.audioUrl ? { audioUrl: music.audioUrl } : {}),
+      },
+    });
+  },
+
+  likeNote(id: string) {
+    return request<{ liked: true; likesCount: number }>(
+      `/notes/${encodeURIComponent(id)}/like`,
+      { method: "POST" },
+    );
+  },
+
+  unlikeNote(id: string) {
+    return request<{ liked: false; likesCount: number }>(
+      `/notes/${encodeURIComponent(id)}/like`,
+      { method: "DELETE" },
+    );
+  },
+
+  replyToNote(id: string, text: string) {
+    return request<{
+      id: string;
+      text: string;
+      createdAt: string;
+      conversationId: string | null;
+      messageId: string;
+    }>(`/notes/${encodeURIComponent(id)}/reply`, {
+      method: "POST",
       body: { text },
+    });
+  },
+
+  noteReplies(id: string) {
+    return request<{
+      count: number;
+      items: {
+        id: string;
+        text: string;
+        createdAt: string;
+        user: {
+          id: string;
+          username: string;
+          fullName: string | null;
+          avatarUrl: string | null;
+        };
+      }[];
+    }>(`/notes/${encodeURIComponent(id)}/replies`);
+  },
+
+  deleteNote(id: string) {
+    return request<{ deleted: true }>(`/notes/${encodeURIComponent(id)}`, {
+      method: "DELETE",
     });
   },
 
@@ -1224,6 +1286,50 @@ export const api = {
       profileVisitsApprox: number;
       reachApprox: number;
     }>(`/insights${q}`);
+  },
+
+  forwardMessages(input: {
+    messageIds: string[];
+    conversationIds?: string[];
+    usernames?: string[];
+  }) {
+    return request<{ forwarded: number; failed: number }>(
+      "/messages/forward",
+      { method: "POST", body: input },
+    );
+  },
+
+  uploadSnapMedia(file: { uri: string; name: string; type: string }) {
+    const form = new FormData();
+    form.append("file", {
+      uri: file.uri,
+      name: file.name,
+      type: file.type,
+    } as unknown as Blob);
+    return requestMultipart<{ url: string }>("/messages/snaps/media", form);
+  },
+
+  sendSnap(input: {
+    mediaUrl: string;
+    text?: string;
+    durationMs?: number;
+    usernames: string[];
+  }) {
+    return request<{ sent: number; failed: string[] }>("/messages/snaps", {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  openSnap(messageId: string) {
+    return request<{
+      id: string;
+      mediaUrl: string;
+      text: string | null;
+      durationMs: number;
+    }>(`/messages/msg/${encodeURIComponent(messageId)}/snap/open`, {
+      method: "POST",
+    });
   },
 
   reactToMessage(messageId: string, emoji: string) {

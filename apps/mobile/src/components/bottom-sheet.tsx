@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { haptics } from "@/lib/haptics";
 
 /**
@@ -29,6 +29,7 @@ export function BottomSheet({
   title?: string;
   children: ReactNode;
 }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
   const y = useRef(new Animated.Value(1)).current; // 0 = open, 1 = closed
@@ -119,6 +120,8 @@ export function ActionSheet({
   title?: string;
   actions: SheetAction[];
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <BottomSheet visible={visible} onClose={onClose} title={title}>
       {actions.map((a) => (
@@ -143,29 +146,45 @@ export function ActionSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { backgroundColor: "rgba(0,0,0,0.45)" },
-  sheet: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    maxHeight: "85%",
-  },
-  handleZone: { alignItems: "center", paddingTop: 8, paddingBottom: 6 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border },
-  title: { marginTop: 10, fontWeight: "700", fontSize: 15, color: colors.text },
-  action: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-  },
-  actionPressed: { backgroundColor: colors.soft },
-  actionText: { fontSize: 16, color: colors.text },
-  danger: { color: colors.danger, fontWeight: "600" },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    backdrop: { backgroundColor: colors.overlay },
+    sheet: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      borderTopWidth: 1,
+      borderColor: colors.border,
+      maxHeight: "85%",
+      overflow: "hidden",
+    },
+    handleZone: { alignItems: "center", paddingTop: 10, paddingBottom: 6 },
+    handle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.surfaceHigh,
+    },
+    title: {
+      marginTop: 10,
+      fontWeight: "700",
+      fontSize: 15,
+      color: colors.text,
+      letterSpacing: -0.2,
+    },
+    action: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+    },
+    actionPressed: { backgroundColor: colors.hover },
+    actionText: { fontSize: 16, color: colors.text },
+    danger: { color: colors.danger, fontWeight: "600" },
+  }),
+);

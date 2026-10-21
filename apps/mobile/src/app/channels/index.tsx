@@ -8,7 +8,8 @@ import {
 } from "react-native";
 import { Stack } from "expo-router";
 import { api } from "@/lib/api";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Button, Empty, Field, Loading } from "@/components/ui";
 import { toast } from "@/lib/toast";
 
@@ -20,6 +21,7 @@ type Channel = {
 };
 
 export default function ChannelsScreen() {
+  const styles = useStyles();
   const [items, setItems] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
@@ -142,17 +144,19 @@ export default function ChannelsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg, padding: space.md },
-  createRow: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 12 },
-  row: {
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.soft,
-  },
-  rowActive: { backgroundColor: colors.surface },
-  title: { color: colors.text, fontWeight: "700", fontSize: 16 },
-  sub: { color: colors.muted, marginTop: 2 },
-  thread: { marginTop: 12, borderTopWidth: 1, borderTopColor: colors.soft, paddingTop: 12 },
-  msg: { color: colors.text, paddingVertical: 4 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg, padding: space.md },
+    createRow: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 12 },
+    row: {
+      paddingVertical: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.soft,
+    },
+    rowActive: { backgroundColor: colors.surface },
+    title: { color: colors.text, fontWeight: "700", fontSize: 16 },
+    sub: { color: colors.muted, marginTop: 2 },
+    thread: { marginTop: 12, borderTopWidth: 1, borderTopColor: colors.soft, paddingTop: 12 },
+    msg: { color: colors.text, paddingVertical: 4 },
+  }),
+);

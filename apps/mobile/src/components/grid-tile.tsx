@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { cld, isVideoMedia, mediaUrl } from "@/lib/config";
-import { colors } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 
 /** Cloudinary video → first-frame JPG (expo-image can't decode MP4). */
 export function videoPosterUrl(url: string): string | null {
@@ -25,6 +25,7 @@ export function GridTile({
   mediaType?: string | null;
   size: number;
 }) {
+  const styles = useStyles();
   const video = isVideoMedia(mediaType ?? undefined, url);
   const uri = video ? videoPosterUrl(url) : cld(url, { w: 400 });
   return (
@@ -45,13 +46,15 @@ export function GridTile({
   );
 }
 
-const styles = StyleSheet.create({
-  tile: { margin: 0.5, overflow: "hidden", backgroundColor: colors.soft },
-  badge: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-    textShadowColor: "rgba(0,0,0,0.6)",
-    textShadowRadius: 4,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    tile: { margin: 0.5, overflow: "hidden", backgroundColor: colors.soft },
+    badge: {
+      position: "absolute",
+      top: 6,
+      right: 6,
+      textShadowColor: "rgba(0,0,0,0.6)",
+      textShadowRadius: 4,
+    },
+  }),
+);

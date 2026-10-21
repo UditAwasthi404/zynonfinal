@@ -3,11 +3,13 @@ import { StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Button } from "@/components/ui";
 import { toast } from "@/lib/toast";
 
 export default function VerifiedScreen() {
+  const styles = useStyles();
   const { user, refreshUser } = useAuth();
   const [busy, setBusy] = useState(false);
   const verified = Boolean(user?.verifiedAt);
@@ -43,8 +45,10 @@ export default function VerifiedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg, padding: space.lg, gap: 14 },
-  title: { color: colors.text, fontSize: 22, fontWeight: "800" },
-  body: { color: colors.muted, lineHeight: 22 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg, padding: space.lg, gap: 14 },
+    title: { color: colors.text, fontSize: 22, fontWeight: "800" },
+    body: { color: colors.muted, lineHeight: 22 },
+  }),
+);

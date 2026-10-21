@@ -23,7 +23,8 @@ import { confirmDestructive } from "@/lib/confirm";
 import { postFrameRatio } from "@/lib/media-aspect";
 import { useAutoMusic } from "@/lib/music-player";
 import type { PostItem, SaveCollection } from "@/lib/types";
-import { colors, radius, space } from "@/lib/theme";
+import { fonts, radius, space } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { Avatar, Button, Field } from "./ui";
 import { MediaFrame } from "./media-frame";
 import { MusicChip } from "./music-chip";
@@ -43,7 +44,8 @@ const REPORT_REASONS = [
   { id: "OTHER" as const, label: "Other" },
 ];
 
-const SCREEN_W = Dimensions.get("window").width;
+/** Card inset on both sides plus its 1px borders. */
+const SCREEN_W = Dimensions.get("window").width - space.md * 2 - 2;
 
 function formatTime(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -58,6 +60,7 @@ function formatTime(iso: string) {
 }
 
 function PostMedia({ post, active }: { post: PostItem; active: boolean }) {
+  const styles = useStyles();
   const slides =
     post.media && post.media.length > 0
       ? [...post.media].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -157,6 +160,8 @@ export function PostCard({
   /** ≥60% on screen (FlashList viewability) → play video + attached song. */
   active?: boolean;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [post, setPost] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
@@ -717,133 +722,171 @@ export function PostCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: space.lg,
-    paddingVertical: 12,
-  },
-  author: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-  name: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-    letterSpacing: -0.1,
-  },
-  handle: { fontSize: 11, color: colors.muted, marginTop: 1 },
-  location: {
-    fontSize: 11,
-    color: colors.accent,
-    marginTop: 1,
-    fontWeight: "600",
-    maxWidth: 200,
-  },
-  metaLine: {
-    paddingHorizontal: space.lg,
-    marginTop: 4,
-    fontSize: 13,
-    color: colors.muted,
-    fontWeight: "500",
-  },
-  moreBtn: { padding: 4 },
-  mediaWrap: { width: "100%", backgroundColor: colors.black },
-  dots: {
-    position: "absolute",
-    bottom: 10,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 5,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "rgba(255,255,255,0.35)",
-  },
-  dotActive: { backgroundColor: "#fff" },
-  counter: {
-    position: "absolute",
-    top: 10,
-    right: 10,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  counterText: { color: "#fff", fontSize: 11, fontWeight: "700" },
-  actions: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 8,
-    paddingTop: 10,
-  },
-  action: { paddingHorizontal: 8, paddingVertical: 4 },
-  save: { marginLeft: "auto" },
-  likes: {
-    paddingHorizontal: space.lg,
-    marginTop: 6,
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  caption: {
-    paddingHorizontal: space.lg,
-    paddingTop: 6,
-    fontSize: 14,
-    color: colors.text,
-    lineHeight: 20,
-  },
-  captionUser: { fontWeight: "700" },
-  viewComments: {
-    paddingHorizontal: space.lg,
-    paddingTop: 6,
-    fontSize: 14,
-    color: colors.muted,
-  },
-  time: {
-    paddingHorizontal: space.lg,
-    paddingTop: 6,
-    paddingBottom: 14,
-    fontSize: 11,
-    color: colors.muted,
-    letterSpacing: 0.2,
-  },
-  shareBackdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: "center",
-    padding: space.xl,
-  },
-  shareCardWrap: { width: "100%" },
-  shareCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: space.xl,
-    gap: 12,
-  },
-  shareTitle: { fontSize: 17, fontWeight: "700", color: colors.text },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: space.lg,
-    paddingBottom: space.xl,
-    marginTop: "auto" as unknown as number,
-    gap: 8,
-    width: "100%",
-  },
-  sheetRow: {
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  sheetRowText: { fontSize: 15, color: colors.text, fontWeight: "500" },
-});
+const useStyles = makeStyles((colors, resolved) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginHorizontal: space.md,
+      marginBottom: 16,
+      overflow: "hidden",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: resolved === "dark" ? 0.45 : 0.06,
+      shadowRadius: 16,
+      elevation: resolved === "dark" ? 0 : 1,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: space.lg,
+      paddingVertical: 12,
+    },
+    author: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+    name: {
+      fontSize: 14,
+      fontFamily: fonts.bodyBold,
+      fontWeight: "700",
+      color: colors.text,
+      letterSpacing: -0.1,
+    },
+    handle: {
+      fontSize: 11,
+      fontFamily: fonts.body,
+      color: colors.muted,
+      marginTop: 1,
+    },
+    location: {
+      fontSize: 11,
+      fontFamily: fonts.bodySemi,
+      color: colors.accent,
+      marginTop: 1,
+      fontWeight: "600",
+      maxWidth: 200,
+    },
+    metaLine: {
+      paddingHorizontal: space.lg,
+      marginTop: 4,
+      fontSize: 13,
+      fontFamily: fonts.bodyMedium,
+      color: colors.muted,
+      fontWeight: "500",
+    },
+    moreBtn: { padding: 4 },
+    mediaWrap: { width: "100%", backgroundColor: colors.media },
+    dots: {
+      position: "absolute",
+      bottom: 10,
+      left: 0,
+      right: 0,
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 5,
+    },
+    dot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: "rgba(255,255,255,0.35)",
+    },
+    dotActive: { backgroundColor: "#fff" },
+    counter: {
+      position: "absolute",
+      top: 10,
+      right: 10,
+      backgroundColor: "rgba(0,0,0,0.55)",
+      borderRadius: 10,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
+    counterText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+    actions: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 8,
+      paddingTop: 10,
+    },
+    action: { paddingHorizontal: 8, paddingVertical: 4 },
+    save: { marginLeft: "auto" },
+    likes: {
+      paddingHorizontal: space.lg,
+      marginTop: 6,
+      fontSize: 14,
+      fontFamily: fonts.bodyBold,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    caption: {
+      paddingHorizontal: space.lg,
+      paddingTop: 6,
+      fontSize: 14,
+      fontFamily: fonts.body,
+      color: colors.text,
+      lineHeight: 20,
+    },
+    captionUser: { fontFamily: fonts.bodyBold, fontWeight: "700" },
+    viewComments: {
+      paddingHorizontal: space.lg,
+      paddingTop: 6,
+      fontSize: 14,
+      fontFamily: fonts.body,
+      color: colors.muted,
+    },
+    time: {
+      paddingHorizontal: space.lg,
+      paddingTop: 6,
+      paddingBottom: 14,
+      fontSize: 11,
+      fontFamily: fonts.mono,
+      color: colors.muted,
+      letterSpacing: 0.2,
+      textTransform: "uppercase",
+    },
+    shareBackdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: "center",
+      padding: space.xl,
+    },
+    shareCardWrap: { width: "100%" },
+    shareCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: space.xl,
+      gap: 12,
+    },
+    shareTitle: {
+      fontSize: 17,
+      fontFamily: fonts.bodyBold,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
+      borderTopWidth: 1,
+      borderColor: colors.border,
+      padding: space.lg,
+      paddingBottom: space.xl,
+      marginTop: "auto" as unknown as number,
+      gap: 8,
+      width: "100%",
+    },
+    sheetRow: {
+      paddingVertical: 14,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    sheetRowText: {
+      fontSize: 15,
+      fontFamily: fonts.bodyMedium,
+      color: colors.text,
+      fontWeight: "500",
+    },
+  }),
+);

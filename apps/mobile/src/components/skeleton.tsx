@@ -8,7 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { colors } from "@/lib/theme";
+import { useTheme } from "@/providers/theme-provider";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 
@@ -62,6 +62,7 @@ export function Bone({
   r?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors } = useTheme();
   // Outside a SkeletonGroup the bone is static (no per-bone animation loop).
   const pulse = useContext(PulseCtx) ?? 0.7;
   return (
@@ -126,6 +127,7 @@ export function RowSkeleton({ count = 8 }: { count?: number }) {
 
 /** Profile header + grid. */
 export function ProfileSkeleton() {
+  const { colors } = useTheme();
   return (
     <SkeletonGroup style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={[styles.row, { padding: 16, gap: 24 }]}>

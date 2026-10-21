@@ -11,7 +11,8 @@ import { Image } from "expo-image";
 import { Stack, router } from "expo-router";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Empty, Loading } from "@/components/ui";
 
 type Place = {
@@ -22,6 +23,7 @@ type Place = {
 };
 
 export default function MapScreen() {
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const tile = (width - space.md * 2 - 8) / 2;
   const [places, setPlaces] = useState<Place[]>([]);
@@ -83,9 +85,11 @@ export default function MapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg, padding: space.md },
-  hint: { color: colors.muted, marginBottom: 16, lineHeight: 20 },
-  name: { color: colors.text, fontWeight: "600", marginTop: 6 },
-  count: { color: colors.muted, fontSize: 12 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg, padding: space.md },
+    hint: { color: colors.muted, marginBottom: 16, lineHeight: 20 },
+    name: { color: colors.text, fontWeight: "600", marginTop: 6 },
+    count: { color: colors.muted, fontSize: 12 },
+  }),
+);

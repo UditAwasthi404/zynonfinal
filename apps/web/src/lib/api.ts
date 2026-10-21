@@ -1616,10 +1616,25 @@ export const api = {
     );
   },
 
-  forwardMessages(messageIds: string[], conversationIds: string[]) {
-    return request<{ forwarded: number }>("/messages/forward", {
+  forwardMessages(
+    messageIds: string[],
+    conversationIds: string[],
+    plainTexts?: Record<string, string>,
+  ) {
+    return request<{ forwarded: number; failed: number }>("/messages/forward", {
       method: "POST",
-      body: { messageIds, conversationIds },
+      body: { messageIds, conversationIds, plainTexts },
+    });
+  },
+
+  openSnap(messageId: string) {
+    return request<{
+      id: string;
+      mediaUrl: string;
+      text: string | null;
+      durationMs: number;
+    }>(`/messages/msg/${encodeURIComponent(messageId)}/snap/open`, {
+      method: "POST",
     });
   },
 

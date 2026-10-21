@@ -16,12 +16,14 @@ import { mediaUrl } from "@/lib/config";
 import type { StoryItem, StorySticker, StoryTrayGroup } from "@/lib/types";
 import { STORY_RATIO, storyCaptionText } from "@/lib/media-aspect";
 import { useAutoMusic } from "@/lib/music-player";
+import { makeStyles } from "@/providers/theme-provider";
 import { MusicChip } from "@/components/music-chip";
 import { PeopleSheet } from "@/components/people-sheet";
 import { Loading } from "@/components/ui";
 import { ActionSheet } from "@/components/bottom-sheet";
 
 export default function StoryViewerScreen() {
+  const styles = useStyles();
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const [groups, setGroups] = useState<StoryTrayGroup[]>([]);
   const [itemIdx, setItemIdx] = useState(0);
@@ -455,119 +457,121 @@ export default function StoryViewerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#000" },
-  top: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 },
-  bars: { flexDirection: "row", gap: 4, paddingHorizontal: 12, paddingTop: 8 },
-  barTrack: {
-    flex: 1,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    overflow: "hidden",
-  },
-  barFill: { height: "100%", backgroundColor: "#fff" },
-  meta: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  metaActions: { flexDirection: "row", alignItems: "center", gap: 14 },
-  user: { color: "#fff", fontWeight: "600" },
-  close: { padding: 16 },
-  closeText: { color: "#fff", fontSize: 18 },
-  // Always a full-height 9:16 frame, cover-filled (sides crop on tall phones).
-  stage: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  image: { height: "100%", aspectRatio: STORY_RATIO, backgroundColor: "#111" },
-  caption: {
-    position: "absolute",
-    bottom: 108,
-    left: 16,
-    right: 16,
-    color: "#fff",
-    textAlign: "center",
-  },
-  footer: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 2,
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-  },
-  ownerRow: {
-    flexDirection: "row",
-    gap: 16,
-    alignItems: "center",
-  },
-  stat: { color: "#fff", fontWeight: "700", fontSize: 15 },
-  sendOwn: { marginLeft: "auto" },
-  delete: { color: "rgba(255,255,255,0.8)", fontSize: 14 },
-  replyRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  replyInput: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
-    paddingHorizontal: 16,
-    color: "#fff",
-    fontSize: 15,
-  },
-  sendReply: { paddingHorizontal: 4 },
-  sendReplyText: { color: "#fff", fontWeight: "700", fontSize: 15 },
-  iconBtn: { padding: 4 },
-  empty: { color: "#fff", textAlign: "center", marginTop: 80 },
-  toast: {
-    position: "absolute",
-    bottom: 100,
-    alignSelf: "center",
-    backgroundColor: "rgba(255,255,255,0.95)",
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    zIndex: 5,
-  },
-  toastText: { color: "#000", fontWeight: "600", fontSize: 13 },
-  shareOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 10,
-    justifyContent: "center",
-    padding: 24,
-    backgroundColor: "rgba(0,0,0,0.55)",
-  },
-  shareCard: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
-  },
-  shareTitle: { fontSize: 16, fontWeight: "700", color: "#111" },
-  shareInput: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: "#111",
-  },
-  shareActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: 20,
-  },
-  shareCancel: { color: "#666", fontWeight: "600", fontSize: 15 },
-  shareSend: { color: "#0095f6", fontWeight: "700", fontSize: 15 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: "#000" },
+    top: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 },
+    bars: { flexDirection: "row", gap: 4, paddingHorizontal: 12, paddingTop: 8 },
+    barTrack: {
+      flex: 1,
+      height: 2,
+      borderRadius: 1,
+      backgroundColor: "rgba(255,255,255,0.3)",
+      overflow: "hidden",
+    },
+    barFill: { height: "100%", backgroundColor: "#fff" },
+    meta: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+    metaActions: { flexDirection: "row", alignItems: "center", gap: 14 },
+    user: { color: "#fff", fontWeight: "600" },
+    close: { padding: 16 },
+    closeText: { color: "#fff", fontSize: 18 },
+    // Always a full-height 9:16 frame, cover-filled (sides crop on tall phones).
+    stage: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
+    image: { height: "100%", aspectRatio: STORY_RATIO, backgroundColor: "#111" },
+    caption: {
+      position: "absolute",
+      bottom: 108,
+      left: 16,
+      right: 16,
+      color: "#fff",
+      textAlign: "center",
+    },
+    footer: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      zIndex: 2,
+      paddingHorizontal: 12,
+      paddingBottom: 8,
+    },
+    ownerRow: {
+      flexDirection: "row",
+      gap: 16,
+      alignItems: "center",
+    },
+    stat: { color: "#fff", fontWeight: "700", fontSize: 15 },
+    sendOwn: { marginLeft: "auto" },
+    delete: { color: "rgba(255,255,255,0.8)", fontSize: 14 },
+    replyRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    replyInput: {
+      flex: 1,
+      height: 42,
+      borderRadius: 21,
+      borderWidth: 1,
+      borderColor: "rgba(255,255,255,0.35)",
+      paddingHorizontal: 16,
+      color: "#fff",
+      fontSize: 15,
+    },
+    sendReply: { paddingHorizontal: 4 },
+    sendReplyText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+    iconBtn: { padding: 4 },
+    empty: { color: "#fff", textAlign: "center", marginTop: 80 },
+    toast: {
+      position: "absolute",
+      bottom: 100,
+      alignSelf: "center",
+      backgroundColor: "rgba(255,255,255,0.95)",
+      borderRadius: 20,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      zIndex: 5,
+    },
+    toastText: { color: "#000", fontWeight: "600", fontSize: 13 },
+    shareOverlay: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 10,
+      justifyContent: "center",
+      padding: 24,
+      backgroundColor: "rgba(0,0,0,0.55)",
+    },
+    shareCard: {
+      backgroundColor: "#fff",
+      borderRadius: 16,
+      padding: 16,
+      gap: 12,
+    },
+    shareTitle: { fontSize: 16, fontWeight: "700", color: "#111" },
+    shareInput: {
+      borderWidth: 1,
+      borderColor: "#ddd",
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 15,
+      color: "#111",
+    },
+    shareActions: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      gap: 20,
+    },
+    shareCancel: { color: "#666", fontWeight: "600", fontSize: 15 },
+    shareSend: { color: colors.accent, fontWeight: "700", fontSize: 15 },
+  }),
+);

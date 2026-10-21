@@ -6,9 +6,11 @@ import {
   retryMobileJob,
   subscribeUploadQueue,
 } from "@/lib/upload-queue";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 
 export function UploadBanner() {
+  const styles = useStyles();
   const [tick, setTick] = useState(0);
 
   useEffect(() => subscribeUploadQueue(() => setTick((n) => n + 1)), []);
@@ -62,28 +64,30 @@ export function UploadBanner() {
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    backgroundColor: colors.accentSoft,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: space.lg,
-    paddingVertical: 11,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-  },
-  title: { fontSize: 13, fontWeight: "600", color: colors.text },
-  error: { marginTop: 2, fontSize: 12, color: colors.danger },
-  action: { paddingHorizontal: 6, paddingVertical: 4 },
-  actionText: { fontSize: 13, fontWeight: "700", color: colors.accent },
-  dismiss: { fontSize: 13, color: colors.muted },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    wrap: {
+      backgroundColor: colors.accentSoft,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingHorizontal: space.lg,
+      paddingVertical: 11,
+    },
+    dot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.accent,
+    },
+    title: { fontSize: 13, fontWeight: "600", color: colors.text },
+    error: { marginTop: 2, fontSize: 12, color: colors.danger },
+    action: { paddingHorizontal: 6, paddingVertical: 4 },
+    actionText: { fontSize: 13, fontWeight: "700", color: colors.accent },
+    dismiss: { fontSize: 13, color: colors.muted },
+  }),
+);

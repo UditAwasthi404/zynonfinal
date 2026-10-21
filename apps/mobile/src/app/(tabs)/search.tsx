@@ -10,12 +10,14 @@ import {
 import { router } from "expo-router";
 import { api } from "@/lib/api";
 import type { PostItem, ProfileListUser } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { fonts, nav, space, type } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Avatar, Button, Empty, Field } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
 import { GridSkeleton } from "@/components/skeleton";
 
 export default function SearchScreen() {
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const tile = (width - 2) / 3;
   const [q, setQ] = useState("");
@@ -174,36 +176,46 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  searchWrap: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.md,
-    paddingBottom: space.md,
-    backgroundColor: colors.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  list: { paddingHorizontal: space.lg, paddingBottom: 40 },
-  tagHit: { color: colors.text, fontWeight: "700", fontSize: 16 },
-  tagSub: { color: colors.muted, marginTop: 2 },
-  exploreTitle: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.muted,
-    letterSpacing: 0.3,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  user: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-  name: { fontSize: 15, fontWeight: "700", color: colors.text },
-  handle: { fontSize: 13, color: colors.muted },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    searchWrap: {
+      paddingHorizontal: space.lg,
+      paddingTop: space.md,
+      paddingBottom: space.md,
+    },
+    list: {
+      paddingHorizontal: space.lg,
+      paddingBottom: nav.height + nav.bottom + 36,
+    },
+    tagHit: {
+      color: colors.text,
+      fontFamily: fonts.bodyBold,
+      fontWeight: "700",
+      fontSize: 16,
+    },
+    tagSub: { color: colors.muted, marginTop: 2, fontFamily: fonts.body },
+    exploreTitle: {
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+      ...type.overline,
+      color: colors.muted,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingVertical: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    user: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+    name: {
+      fontSize: 15,
+      fontFamily: fonts.bodyBold,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    handle: { fontSize: 13, fontFamily: fonts.body, color: colors.muted },
+  }),
+);

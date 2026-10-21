@@ -3,10 +3,12 @@ import { Share, StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Button, Loading } from "@/components/ui";
 
 export default function QrScreen() {
+  const styles = useStyles();
   const { user } = useAuth();
   const [payload, setPayload] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,20 +46,22 @@ export default function QrScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    padding: space.lg,
-    gap: 16,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    padding: space.lg,
-    borderRadius: 12,
-    gap: 8,
-  },
-  handle: { color: colors.text, fontSize: 22, fontWeight: "800" },
-  code: { color: colors.accent, fontFamily: "monospace" },
-  hint: { color: colors.muted, lineHeight: 20 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      padding: space.lg,
+      gap: 16,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      padding: space.lg,
+      borderRadius: 12,
+      gap: 8,
+    },
+    handle: { color: colors.text, fontSize: 22, fontWeight: "800" },
+    code: { color: colors.accent, fontFamily: "monospace" },
+    hint: { color: colors.muted, lineHeight: 20 },
+  }),
+);

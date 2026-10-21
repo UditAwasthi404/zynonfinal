@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { cld, isVideoMedia, mediaUrl } from "@/lib/config";
-import { colors } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 
 type Props = {
   url: string | null | undefined;
@@ -39,6 +39,7 @@ export function MediaFrame({
   style,
   children,
 }: Props) {
+  const styles = useStyles();
   const raw = mediaUrl(url ?? "");
   const isVideo = Boolean(raw) && isVideoMedia(mediaType ?? undefined, url ?? "");
   // Images: device-sized Cloudinary rendition instead of the original.
@@ -114,10 +115,12 @@ function FrameVideo({
   );
 }
 
-const styles = StyleSheet.create({
-  frame: {
-    overflow: "hidden",
-    backgroundColor: colors.soft,
-  },
-  fullWidth: { width: "100%" },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    frame: {
+      overflow: "hidden",
+      backgroundColor: colors.soft,
+    },
+    fullWidth: { width: "100%" },
+  }),
+);

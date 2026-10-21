@@ -11,12 +11,15 @@ import { Stack, useLocalSearchParams, router } from "expo-router";
 import { Pressable } from "react-native";
 import { api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { Button, Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
 import { GridSkeleton } from "@/components/skeleton";
 
 export default function TagScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { name } = useLocalSearchParams<{ name: string }>();
   const tag = decodeURIComponent(name ?? "").replace(/^#/, "");
   const { width } = useWindowDimensions();
@@ -134,22 +137,24 @@ export default function TagScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingRight: space.md,
-    backgroundColor: colors.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  subtitle: {
-    flex: 1,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    fontSize: 13,
-    color: colors.muted,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    headerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingRight: space.md,
+      backgroundColor: colors.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    subtitle: {
+      flex: 1,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.sm,
+      fontSize: 13,
+      color: colors.muted,
+    },
+  }),
+);

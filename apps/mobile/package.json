@@ -14,6 +14,8 @@
     "clean": "rimraf .expo .turbo"
   },
   "dependencies": {
+    "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@expo-google-fonts/space-mono": "^0.4.2",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@shopify/flash-list": "2.0.2",
@@ -39,6 +41,7 @@
     "expo-router": "~57.0.28",
     "expo-secure-store": "~57.0.4",
     "expo-status-bar": "~57.0.1",
+    "expo-system-ui": "~57.0.4",
     "expo-video": "~57.0.5",
     "expo-video-thumbnails": "~57.0.2",
     "react": "19.2.3",
@@ -47,11 +50,13 @@
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.2",
+    "react-native-svg": "15.15.4",
     "socket.io-client": "4.8.4"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
     "@zynon/typescript-config": "workspace:*",
+    "eslint-config-expo": "~57.0.2",
     "rimraf": "^6.0.1",
     "typescript": "~5.9.3"
   },

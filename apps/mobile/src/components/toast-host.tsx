@@ -3,6 +3,8 @@ import { Animated, Pressable, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { subscribeToast, toast, type ToastItem } from "@/lib/toast";
+import { fonts, nav } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 
 const ICON = {
   success: "checkmark-circle",
@@ -12,6 +14,8 @@ const ICON = {
 
 /** Renders the global toast above the tab bar. Mount once at the root. */
 export function ToastHost() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [item, setItem] = useState<ToastItem | null>(null);
   const anim = useRef(new Animated.Value(0)).current;
@@ -46,7 +50,7 @@ export function ToastHost() {
       style={[
         styles.wrap,
         {
-          bottom: insets.bottom + 72,
+          bottom: insets.bottom + nav.height + nav.bottom + 12,
           opacity: anim,
           transform: [
             {
@@ -68,7 +72,13 @@ export function ToastHost() {
         <Ionicons
           name={ICON[item.kind]}
           size={18}
-          color={item.kind === "error" ? "#ff6b6b" : "#fff"}
+          color={
+            item.kind === "error"
+              ? colors.danger
+              : item.kind === "success"
+                ? colors.success
+                : colors.accent
+          }
         />
         <Text style={styles.text} numberOfLines={2}>
           {item.message}
@@ -78,22 +88,27 @@ export function ToastHost() {
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { position: "absolute", left: 16, right: 16, alignItems: "center" },
-  toast: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    maxWidth: 420,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: "rgba(20,20,22,0.94)",
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  text: { color: "#fff", fontSize: 14, fontWeight: "600", flexShrink: 1 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    wrap: { position: "absolute", left: 16, right: 16, alignItems: "center" },
+    toast: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      maxWidth: 420,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderRadius: 14,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    text: {
+      color: colors.text,
+      fontFamily: fonts.bodySemi,
+      fontSize: 13,
+      fontWeight: "600",
+      flexShrink: 1,
+    },
+  }),
+);

@@ -466,7 +466,8 @@ export type MessageType =
   | "IMAGE"
   | "MUSIC"
   | "SYSTEM"
-  | "CALL";
+  | "CALL"
+  | "SNAP";
 
 export type ChatUser = {
   id: string;
@@ -520,6 +521,8 @@ export type ChatMessage = {
   replyToId?: string | null;
   replyTo?: ReplyPreview | null;
   forwardedFromId?: string | null;
+  /** SNAP only: media/caption are fetched once via openSnap. */
+  snap?: { openedAt: string | null; durationMs: number } | null;
   deletedForAll?: boolean;
   editedAt?: string | null;
   expiresAt?: string | null;

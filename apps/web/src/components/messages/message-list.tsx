@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { ChatMessage, ChatUser } from "@/lib/types";
+import { ApiError, api } from "@/lib/api";
 import { isEncryptedPayload } from "@/lib/e2e-crypto";
 import { mediaUrl } from "@/lib/media-url";
 import {
@@ -20,6 +21,8 @@ import { MediaLightbox } from "@/components/media/media-lightbox";
 import { REACTIONS } from "./message-actions";
 import { Avatar } from "@/components/profile/avatar";
 import { LockIcon, MusicIcon } from "@/components/ui/icons";
+import { Portal } from "@/components/ui/portal";
+import { toast } from "@/components/ui/toaster";
 
 export type LocalMessage = Omit<ChatMessage, "clientId"> & {
   pending?: boolean;
@@ -521,7 +524,8 @@ function MessageBubble({
     type === "POST_SHARE" ||
     type === "STORY_REPLY" ||
     type === "STORY_SHARE";
-  const isTexty = type === "TEXT" || type === "VOICE" || type === "MUSIC";
+  const isTexty =
+    type === "TEXT" || type === "VOICE" || type === "MUSIC" || type === "SNAP";
   const storyPreview =
     m.sharedStory ??
     (m.mediaUrl && (type === "STORY_REPLY" || type === "STORY_SHARE")
@@ -810,6 +814,8 @@ function MessageBubble({
           />
         ) : null}
 
+        {type === "SNAP" ? <SnapBubble m={m} own={own} /> : null}
+
         {type === "POST_SHARE" && m.sharedPost ? (
           <Link
             href={`/p/${encodeURIComponent(m.sharedPost.id)}`}
@@ -1090,6 +1096,111 @@ type ThreadMember = ChatUser & {
   lastReadAt?: string | null;
   lastDeliveredAt?: string | null;
 };
+
+function SnapBubble({ m, own }: { m: LocalMessage; own: boolean }) {
+  const [viewing, setViewing] = useState<{
+    url: string;
+    text: string | null;
+    durationMs: number;
+  } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [consumed, setConsumed] = useState(false);
+  const opened = Boolean(m.snap?.openedAt) || consumed;
+  const canOpen = !own && !opened && !m.pending;
+
+  useEffect(() => {
+    if (!viewing) return;
+    const t = window.setTimeout(() => setViewing(null), viewing.durationMs);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setViewing(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [viewing]);
+
+  async function open() {
+    if (!canOpen || opening) return;
+    setOpening(true);
+    try {
+      const snap = await api.openSnap(m.id);
+      setConsumed(true);
+      setViewing({
+        url: mediaUrl(snap.mediaUrl),
+        text: snap.text,
+        durationMs: snap.durationMs,
+      });
+    } catch (err) {
+      setConsumed(true);
+      toast.error(err instanceof ApiError ? err.message : "Could not open snap");
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  const label = own
+    ? opened
+      ? "Snap opened"
+      : "Snap sent"
+    : opened
+      ? "Snap opened"
+      : opening
+        ? "Opening…"
+        : "Tap to view snap";
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={!canOpen}
+        onClick={() => void open()}
+        className="flex items-center gap-2 text-left font-semibold disabled:cursor-default"
+      >
+        <span
+          aria-hidden
+          className={[
+            "h-3.5 w-3.5 shrink-0 rounded-[4px] border-2",
+            opened ? "border-current opacity-60" : "border-current bg-current",
+          ].join(" ")}
+        />
+        <span className={opened ? "opacity-70" : ""}>{label}</span>
+      </button>
+      {viewing ? (
+        <Portal>
+          <div
+            role="dialog"
+            aria-label="Snap"
+            className="fixed inset-0 z-[300] flex items-center justify-center bg-black"
+            onClick={() => setViewing(null)}
+          >
+            <div className="absolute inset-x-3 top-3 h-1 overflow-hidden rounded-full bg-white/25">
+              <div
+                className="h-full bg-white"
+                style={{
+                  animation: `z-snap-progress ${viewing.durationMs}ms linear forwards`,
+                }}
+              />
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={viewing.url}
+              alt="Snap"
+              className="max-h-full max-w-full object-contain"
+            />
+            {viewing.text ? (
+              <p className="absolute inset-x-0 top-1/2 bg-black/55 px-4 py-2 text-center text-[17px] font-semibold text-white">
+                {viewing.text}
+              </p>
+            ) : null}
+          </div>
+          <style>{`@keyframes z-snap-progress { from { width: 0% } to { width: 100% } }`}</style>
+        </Portal>
+      ) : null}
+    </>
+  );
+}
 
 export function MessageList({
   messages,

@@ -1,22 +1,28 @@
 import { useEffect, useState } from "react";
 import { Redirect, Tabs, router } from "expo-router";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/providers/auth-provider";
+import { useTheme } from "@/providers/theme-provider";
 import { api } from "@/lib/api";
-import { Loading } from "@/components/ui";
-import { colors } from "@/lib/theme";
+import { Loading, LogoWordmark } from "@/components/ui";
+import { FloatingTabBar } from "@/components/floating-tab-bar";
+import { fonts } from "@/lib/theme";
 
 function HeaderIcon({
   icon,
   label,
   badge,
   onPress,
+  color,
+  badgeBg,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   badge: number;
   onPress: () => void;
+  color: string;
+  badgeBg: string;
 }) {
   return (
     <Pressable
@@ -26,9 +32,9 @@ function HeaderIcon({
       accessibilityLabel={badge > 0 ? `${label}, ${badge} unread` : label}
       style={styles.headerIcon}
     >
-      <Ionicons name={icon} size={24} color={colors.text} />
+      <Ionicons name={icon} size={24} color={color} />
       {badge > 0 ? (
-        <View style={styles.badge}>
+        <View style={[styles.badge, { backgroundColor: badgeBg }]}>
           <Text style={styles.badgeText}>{badge > 99 ? "99+" : badge}</Text>
         </View>
       ) : null}
@@ -38,6 +44,7 @@ function HeaderIcon({
 
 export default function TabsLayout() {
   const { user, loading } = useAuth();
+  const { colors } = useTheme();
   const [notifBadge, setNotifBadge] = useState(0);
   const [msgBadge, setMsgBadge] = useState(0);
 
@@ -58,45 +65,35 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...(props as any)} />}
       screenOptions={{
         headerShown: true,
         headerShadowVisible: false,
         headerStyle: {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.bg,
         },
         headerTitleStyle: {
+          fontFamily: fonts.bodyBold,
           fontWeight: "700",
           fontSize: 17,
           color: colors.text,
         },
         headerTintColor: colors.text,
-        tabBarActiveTintColor: colors.text,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          height: Platform.OS === "ios" ? 88 : 64,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: "600",
-          letterSpacing: 0.1,
-        },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: "Home",
-          // Instagram: activity + DMs live in the Home header, not the tab bar.
+          headerTitle: () => <LogoWordmark />,
           headerRight: () => (
             <View style={styles.headerActions}>
               <HeaderIcon
                 icon="heart-outline"
                 label="Activity"
                 badge={notifBadge}
+                color={colors.text}
+                badgeBg={colors.like}
                 onPress={() => {
                   setNotifBadge(0);
                   router.push("/notifications");
@@ -106,16 +103,11 @@ export default function TabsLayout() {
                 icon="paper-plane-outline"
                 label="Messages"
                 badge={msgBadge}
+                color={colors.text}
+                badgeBg={colors.like}
                 onPress={() => router.push("/messages")}
               />
             </View>
-          ),
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? "home" : "home-outline"}
-              size={size}
-              color={color}
-            />
           ),
         }}
       />
@@ -123,13 +115,6 @@ export default function TabsLayout() {
         name="search"
         options={{
           title: "Search",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? "search" : "search-outline"}
-              size={size}
-              color={color}
-            />
-          ),
         }}
       />
       <Tabs.Screen
@@ -137,13 +122,9 @@ export default function TabsLayout() {
         options={{
           title: "Create",
           tabBarAccessibilityLabel: "Create",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="add-circle-outline" size={size + 2} color={color} />
-          ),
         }}
         listeners={{
           tabPress: (e) => {
-            // Opens the composer modal instead of switching tabs.
             e.preventDefault();
             router.push("/create");
           },
@@ -154,20 +135,12 @@ export default function TabsLayout() {
         options={{
           title: "Reels",
           headerShown: false,
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? "play-circle" : "play-circle-outline"}
-              size={size}
-              color={color}
-            />
-          ),
         }}
       />
       <Tabs.Screen
         name="notifications"
         options={{
           title: "Activity",
-          // Reached from the Home header heart; hidden from the tab bar.
           href: null,
         }}
       />
@@ -175,13 +148,6 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? "person-circle" : "person-circle-outline"}
-              size={size}
-              color={color}
-            />
-          ),
         }}
       />
     </Tabs>
@@ -199,7 +165,6 @@ const styles = StyleSheet.create({
     height: 17,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },

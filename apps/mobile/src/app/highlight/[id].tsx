@@ -11,7 +11,7 @@ import { Stack, useLocalSearchParams, router } from "expo-router";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
 import type { StoryItem } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
 import { Empty, Loading } from "@/components/ui";
 
 const { width: W, height: H } = Dimensions.get("window");

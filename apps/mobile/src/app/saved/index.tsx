@@ -11,7 +11,8 @@ import {
 import { Stack } from "expo-router";
 import { api } from "@/lib/api";
 import type { PostItem, SaveCollection } from "@/lib/types";
-import { colors, radius, space } from "@/lib/theme";
+import { radius, space } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { Button, Empty, Field } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
 import { GridSkeleton } from "@/components/skeleton";
@@ -19,6 +20,8 @@ import { GridSkeleton } from "@/components/skeleton";
 type Filter = "all" | "uncategorized" | string;
 
 export default function SavedScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const tile = (width - 2) / 3;
   const [filter, setFilter] = useState<Filter>("all");
@@ -149,35 +152,37 @@ export default function SavedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  createRow: {
-    flexDirection: "row",
-    gap: 8,
-    padding: space.md,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-  },
-  filters: {
-    gap: 8,
-    paddingHorizontal: space.md,
-    paddingVertical: 10,
-    backgroundColor: colors.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.soft,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  chipActive: {
-    backgroundColor: colors.accentSoft,
-    borderColor: colors.accent,
-  },
-  chipText: { fontSize: 13, fontWeight: "600", color: colors.muted },
-  chipTextActive: { color: colors.accent },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    createRow: {
+      flexDirection: "row",
+      gap: 8,
+      padding: space.md,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+    },
+    filters: {
+      gap: 8,
+      paddingHorizontal: space.md,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    chip: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.soft,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+    },
+    chipActive: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accent,
+    },
+    chipText: { fontSize: 13, fontWeight: "600", color: colors.muted },
+    chipTextActive: { color: colors.accent },
+  }),
+);

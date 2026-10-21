@@ -200,7 +200,10 @@ export type MessageType =
   | "VOICE"
   | "GIF"
   | "IMAGE"
-  | "MUSIC";
+  | "MUSIC"
+  | "SYSTEM"
+  | "CALL"
+  | "SNAP";
 
 export type MessageReaction = {
   emoji: string;
@@ -220,6 +223,10 @@ export type ChatMessage = {
   sender?: ChatUser;
   isOwn: boolean;
   conversationId?: string;
+  forwardedFromId?: string | null;
+  /** SNAP only: media/caption are fetched once via openSnap. */
+  snap?: { openedAt: string | null; durationMs: number } | null;
+  deletedForAll?: boolean;
   reactions?: MessageReaction[];
   sharedPost?: {
     id: string;

@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import { getActiveMention, insertMention } from "@zynon/shared";
 import { api } from "@/lib/api";
-import { colors, radius, space } from "@/lib/theme";
+import { radius, space } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { Avatar } from "@/components/ui";
 
 type Suggestion = {
@@ -28,6 +29,8 @@ export function MentionField({
   value: string;
   onChangeText: (t: string) => void;
 } & Omit<TextInputProps, "value" | "onChangeText">) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [caret, setCaret] = useState(value.length);
 
@@ -109,34 +112,36 @@ export function MentionField({
   );
 }
 
-const styles = StyleSheet.create({
-  input: {
-    minHeight: 44,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-    borderRadius: radius.sm,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: colors.text,
-  },
-  dropdown: {
-    marginBottom: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    overflow: "hidden",
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: space.md,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  user: { fontSize: 14, fontWeight: "700", color: colors.text },
-  name: { fontSize: 12, color: colors.muted, marginTop: 1 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    input: {
+      minHeight: 44,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+      borderRadius: radius.sm,
+      paddingHorizontal: 14,
+      fontSize: 16,
+      color: colors.text,
+    },
+    dropdown: {
+      marginBottom: 8,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surface,
+      overflow: "hidden",
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingHorizontal: space.md,
+      paddingVertical: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    user: { fontSize: 14, fontWeight: "700", color: colors.text },
+    name: { fontSize: 12, color: colors.muted, marginTop: 1 },
+  }),
+);

@@ -1,0 +1,5 @@
+-- AlterEnum
+ALTER TYPE "MessageType" ADD VALUE IF NOT EXISTS 'SNAP';
+
+-- AlterTable
+ALTER TABLE "Message" ADD COLUMN IF NOT EXISTS "snapOpenedAt" TIMESTAMP(3);

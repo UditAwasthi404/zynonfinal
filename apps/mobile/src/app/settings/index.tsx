@@ -16,8 +16,9 @@ import type {
   ListedUser,
   UserSettings,
 } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { fonts, space, type } from "@/lib/theme";
 import { useAuth } from "@/providers/auth-provider";
+import { useTheme, type ThemeMode , makeStyles } from "@/providers/theme-provider";
 import { Avatar, Button, Field, Loading } from "@/components/ui";
 import { API_URL } from "@/lib/config";
 import { toast } from "@/lib/toast";
@@ -30,7 +31,9 @@ const DM_OPTIONS: { value: AudienceOption; label: string }[] = [
 ];
 
 export default function SettingsScreen() {
+  const styles = useStyles();
   const { user, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [requests, setRequests] = useState<FollowRequestItem[]>([]);
   const [closeFriends, setCloseFriends] = useState<ListedUser[]>([]);
@@ -117,6 +120,29 @@ export default function SettingsScreen() {
       <Text style={styles.section}>Account</Text>
       <Text style={styles.row}>Signed in as @{user?.username}</Text>
       <Text style={styles.row}>{user?.email}</Text>
+
+      <Text style={[styles.section, { marginTop: 24 }]}>Appearance</Text>
+      <View style={styles.themeRow}>
+        {(["dark", "light", "system"] as ThemeMode[]).map((mode) => {
+          const active = theme === mode;
+          return (
+            <Pressable
+              key={mode}
+              onPress={() => setTheme(mode)}
+              style={[styles.themeChip, active && styles.themeChipActive]}
+            >
+              <Text
+                style={[
+                  styles.themeChipText,
+                  active && styles.themeChipTextActive,
+                ]}
+              >
+                {mode}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
       <Text style={[styles.section, { marginTop: 24 }]}>Privacy</Text>
       <ToggleRow
@@ -538,6 +564,8 @@ function ToggleRow({
   value: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.toggleRow}>
       <Text style={styles.toggleLabel}>{label}</Text>
@@ -552,57 +580,83 @@ function ToggleRow({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingBottom: 48 },
-  section: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.muted,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-    marginBottom: 8,
-  },
-  row: { fontSize: 15, color: colors.text, marginBottom: 4 },
-  meta: { fontSize: 13, color: colors.muted, marginBottom: 6, lineHeight: 18 },
-  toggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  toggleLabel: { fontSize: 15, color: colors.text, flex: 1, paddingRight: 12 },
-  cycleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    gap: 8,
-  },
-  cycleValue: { marginTop: 2, fontSize: 13, color: colors.accent },
-  cycleHint: { fontSize: 12, color: colors.muted },
-  requestRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 10,
-  },
-  requestUser: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  requestName: { fontSize: 14, color: colors.text, fontWeight: "500" },
-  addRow: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 10 },
-  listRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 8,
-  },
-  actions: { marginTop: 28, gap: 10 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: space.xl, paddingBottom: 48 },
+    section: {
+      ...type.overline,
+      color: colors.muted,
+      marginBottom: 8,
+    },
+    themeRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
+    themeChip: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+    },
+    themeChipActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.accentSoft,
+    },
+    themeChipText: {
+      fontFamily: fonts.monoBold,
+      fontSize: 11,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      color: colors.muted,
+    },
+    themeChipTextActive: { color: colors.accent },
+    row: {
+      fontSize: 15,
+      fontFamily: fonts.body,
+      color: colors.text,
+      marginBottom: 4,
+    },
+    meta: { fontSize: 13, color: colors.muted, marginBottom: 6, lineHeight: 18 },
+    toggleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    toggleLabel: { fontSize: 15, color: colors.text, flex: 1, paddingRight: 12 },
+    cycleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+      gap: 8,
+    },
+    cycleValue: { marginTop: 2, fontSize: 13, color: colors.accent },
+    cycleHint: { fontSize: 12, color: colors.muted },
+    requestRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 10,
+    },
+    requestUser: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    requestName: { fontSize: 14, color: colors.text, fontWeight: "500" },
+    addRow: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 10 },
+    listRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 8,
+    },
+    actions: { marginTop: 28, gap: 10 },
+  }),
+);

@@ -266,8 +266,10 @@ export function ConversationView({
   const [actionMsg, setActionMsg] = useState<LocalMessage | null>(null);
   const [infoMsg, setInfoMsg] = useState<LocalMessage | null>(null);
   const [vanishMode, setVanishMode] = useState(false);
-  const [forwardOpen, setForwardOpen] = useState(false);
+  const [forwardMsg, setForwardMsg] = useState<LocalMessage | null>(null);
   const [forwardTargets, setForwardTargets] = useState<InboxThread[]>([]);
+  const [forwardPicked, setForwardPicked] = useState<Set<string>>(new Set());
+  const [forwardBusy, setForwardBusy] = useState(false);
   const [securityCode, setSecurityCode] = useState<{
     code: string;
     qrPayload?: string;
@@ -511,7 +513,7 @@ export function ConversationView({
     setReplyTo(null);
     setActionMsg(null);
     setInfoMsg(null);
-    setForwardOpen(false);
+    setForwardMsg(null);
     setSecurityCode(null);
     // Instant paint from localStorage
     const warm = cachePeek<ConversationThread>(
@@ -1163,15 +1165,42 @@ export function ConversationView({
     }
   }
 
-  async function openForwardPicker() {
+  async function openForwardPicker(msg: LocalMessage) {
     try {
       const rows = await api.listInbox();
       setForwardTargets(rows.filter((t) => t.id !== conversationId));
-      setForwardOpen(true);
+      setForwardPicked(new Set());
+      setForwardMsg(msg);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not load conversations",
       );
+    }
+  }
+
+  async function sendForward() {
+    if (!forwardMsg || forwardPicked.size === 0 || forwardBusy) return;
+    setForwardBusy(true);
+    try {
+      const res = await api.forwardMessages(
+        [forwardMsg.id],
+        [...forwardPicked],
+        forwardMsg.decryptedText
+          ? { [forwardMsg.id]: forwardMsg.decryptedText }
+          : undefined,
+      );
+      setForwardMsg(null);
+      if (res.failed > 0) {
+        toast.error(`Forwarded to ${res.forwarded}, ${res.failed} failed`);
+      } else {
+        toast.success(
+          res.forwarded === 1 ? "Forwarded" : `Forwarded to ${res.forwarded} chats`,
+        );
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not forward");
+    } finally {
+      setForwardBusy(false);
     }
   }
 
@@ -2002,7 +2031,7 @@ export function ConversationView({
             setUnsendTarget(actionMsg);
           }}
           onForward={() => {
-            void openForwardPicker();
+            void openForwardPicker(actionMsg);
           }}
           onInfo={() => setInfoMsg(actionMsg)}
         />
@@ -2231,13 +2260,13 @@ export function ConversationView({
         </div>
       ) : null}
 
-      {forwardOpen && actionMsg ? (
+      {forwardMsg ? (
         <div className="fixed inset-0 z-[250] flex items-end justify-center sm:items-center sm:p-4">
           <button
             type="button"
             className="absolute inset-0 bg-black/45"
             aria-label="Close"
-            onClick={() => setForwardOpen(false)}
+            onClick={() => setForwardMsg(null)}
           />
           <div className="relative z-10 flex max-h-[70vh] w-full max-w-sm flex-col overflow-hidden rounded-t-[20px] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow)] sm:rounded-[16px]">
             <div className="border-b border-[var(--z-border)] px-4 py-3">
@@ -2256,25 +2285,20 @@ export function ConversationView({
                       : t.otherUser?.fullName?.trim() ||
                         t.otherUser?.username ||
                         "Chat";
+                  const picked = forwardPicked.has(t.id);
                   return (
                     <li key={t.id}>
                       <button
                         type="button"
+                        aria-pressed={picked}
                         className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[var(--z-hover)]"
                         onClick={() => {
-                          void api
-                            .forwardMessages([actionMsg.id], [t.id])
-                            .then(() => {
-                              setForwardOpen(false);
-                              setActionMsg(null);
-                            })
-                            .catch((err) =>
-                              setError(
-                                err instanceof ApiError
-                                  ? err.message
-                                  : "Could not forward",
-                              ),
-                            );
+                          setForwardPicked((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(t.id)) next.delete(t.id);
+                            else next.add(t.id);
+                            return next;
+                          });
                         }}
                       >
                         <Avatar
@@ -2287,8 +2311,19 @@ export function ConversationView({
                           size="sm"
                           className="!h-9 !w-9"
                         />
-                        <span className="truncate text-sm font-medium">
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">
                           {name}
+                        </span>
+                        <span
+                          aria-hidden
+                          className={[
+                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold",
+                            picked
+                              ? "border-[var(--z-accent)] bg-[var(--z-accent)] text-white"
+                              : "border-[var(--z-border-strong)]",
+                          ].join(" ")}
+                        >
+                          {picked ? "✓" : ""}
                         </span>
                       </button>
                     </li>
@@ -2296,13 +2331,26 @@ export function ConversationView({
                 })
               )}
             </ul>
-            <button
-              type="button"
-              className="border-t border-[var(--z-border)] px-4 py-3 text-center text-sm font-semibold"
-              onClick={() => setForwardOpen(false)}
-            >
-              Cancel
-            </button>
+            <div className="flex gap-2 border-t border-[var(--z-border)] p-3">
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onClick={() => setForwardMsg(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={forwardPicked.size === 0 || forwardBusy}
+                onClick={() => void sendForward()}
+              >
+                {forwardBusy
+                  ? "Sending…"
+                  : forwardPicked.size > 1
+                    ? `Send to ${forwardPicked.size}`
+                    : "Send"}
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}

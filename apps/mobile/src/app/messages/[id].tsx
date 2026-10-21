@@ -14,7 +14,7 @@ import {
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { mediaUrl } from "@/lib/config";
 import {
   CacheTTL,
@@ -26,14 +26,22 @@ import {
 import { getExpoAv } from "@/lib/safe-native";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import type { ChatMessage, ConversationThread, GifItem } from "@/lib/types";
-import { colors, radius, space } from "@/lib/theme";
+import { radius, space } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { useAuth } from "@/providers/auth-provider";
 import { Button, Empty, Field, Loading } from "@/components/ui";
 import { toast } from "@/lib/toast";
 import { haptics } from "@/lib/haptics";
 import { BottomSheet } from "@/components/bottom-sheet";
+import {
+  RecipientPicker,
+  type Recipient,
+} from "@/components/recipient-picker";
+import { SnapViewer, type OpenedSnap } from "@/components/snap-viewer";
 
 const MAX_CACHED = 400;
+
+const NOT_FORWARDABLE = new Set(["SNAP", "SYSTEM", "CALL"]);
 
 type SoundHandle = {
   unloadAsync: () => Promise<unknown>;
@@ -60,12 +68,18 @@ function persistThread(thread: ConversationThread) {
 }
 
 export default function ConversationScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [reactFor, setReactFor] = useState<string | null>(null);
+  const [forwardId, setForwardId] = useState<string | null>(null);
+  const [forwardBusy, setForwardBusy] = useState(false);
+  const [openedSnap, setOpenedSnap] = useState<OpenedSnap | null>(null);
+  const [openingSnapId, setOpeningSnapId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [gifOpen, setGifOpen] = useState(false);
   const [gifQ, setGifQ] = useState("happy");
@@ -198,9 +212,32 @@ export default function ConversationScreen() {
       });
     };
 
+    const onUpdated = (...args: unknown[]) => {
+      const payload = args[0] as {
+        conversationId?: string;
+        message?: ChatMessage;
+      };
+      if (!payload?.message || payload.conversationId !== idRef.current) return;
+      const patch = payload.message;
+      setThread((prev) => {
+        if (!prev) return prev;
+        const next = {
+          ...prev,
+          messages: prev.messages.map((m) =>
+            m.id === patch.id
+              ? { ...m, ...patch, isOwn: patch.senderId === user?.id }
+              : m,
+          ),
+        };
+        persistThread(next);
+        return next;
+      });
+    };
+
     const offNew = onRealtime("message:new", onNew);
     const offTyping = onRealtime("typing", onTyping);
     const offReaction = onRealtime("message:reaction", onReaction);
+    const offUpdated = onRealtime("message:updated", onUpdated);
     const offConnect = onRealtime("connect", () => {
       if (!idRef.current) return;
       void api.getConversation(idRef.current).then((data) => {
@@ -212,6 +249,7 @@ export default function ConversationScreen() {
       offNew();
       offTyping();
       offReaction();
+      offUpdated();
       offConnect();
     };
   }, [user?.id]);
@@ -274,6 +312,75 @@ export default function ConversationScreen() {
       }
     } catch {
       toast.error("Could not add reaction.");
+    }
+  }
+
+  function markSnapOpened(messageId: string) {
+    setThread((prev) => {
+      if (!prev) return prev;
+      const next = {
+        ...prev,
+        messages: prev.messages.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                snap: {
+                  durationMs: m.snap?.durationMs ?? 5000,
+                  openedAt: new Date().toISOString(),
+                },
+              }
+            : m,
+        ),
+      };
+      persistThread(next);
+      return next;
+    });
+  }
+
+  async function openSnap(messageId: string) {
+    if (openingSnapId) return;
+    setOpeningSnapId(messageId);
+    try {
+      const snap = await api.openSnap(messageId);
+      markSnapOpened(messageId);
+      haptics.tap();
+      setOpenedSnap(snap);
+    } catch (err) {
+      // 410: already opened (e.g. on another device).
+      if (err instanceof ApiError && err.status === 410) markSnapOpened(messageId);
+      toast.error(err instanceof ApiError ? err.message : "Couldn't open snap.");
+    } finally {
+      setOpeningSnapId(null);
+    }
+  }
+
+  async function forward(recipients: Recipient[]) {
+    if (!forwardId || forwardBusy) return;
+    setForwardBusy(true);
+    try {
+      const res = await api.forwardMessages({
+        messageIds: [forwardId],
+        conversationIds: recipients
+          .map((r) => r.conversationId)
+          .filter((c): c is string => Boolean(c)),
+        usernames: recipients
+          .filter((r) => !r.conversationId && r.username)
+          .map((r) => r.username!),
+      });
+      setForwardId(null);
+      haptics.success();
+      if (res.failed > 0) {
+        toast.error(`Forwarded to ${res.forwarded}, ${res.failed} failed.`);
+      } else {
+        toast.success(
+          res.forwarded === 1 ? "Forwarded" : `Forwarded to ${res.forwarded} chats`,
+        );
+      }
+    } catch (err) {
+      haptics.error();
+      toast.error(err instanceof ApiError ? err.message : "Couldn't forward.");
+    } finally {
+      setForwardBusy(false);
     }
   }
 
@@ -506,15 +613,58 @@ export default function ConversationScreen() {
             (item.type === "IMAGE" || item.type === "GIF" || !item.type)
               ? mediaUrl(item.mediaUrl)
               : null;
+          const isSnap = item.type === "SNAP";
+          const snapOpened = Boolean(item.snap?.openedAt);
+          const canOpenSnap = isSnap && !own && !snapOpened;
           return (
             <View style={[styles.bubbleWrap, own && styles.bubbleWrapOwn]}>
-              <View
+              <Pressable
+                onPress={canOpenSnap ? () => void openSnap(item.id) : undefined}
+                onLongPress={() => {
+                  haptics.select();
+                  setReactFor(item.id);
+                }}
+                delayLongPress={350}
                 style={[
                   styles.bubble,
                   own ? styles.bubbleOwn : styles.bubblePeer,
                   media ? styles.bubbleMedia : null,
                 ]}
               >
+                {item.forwardedFromId ? (
+                  <Text
+                    style={[
+                      styles.forwarded,
+                      own && !media ? { color: "rgba(255,255,255,0.8)" } : null,
+                    ]}
+                  >
+                    Forwarded
+                  </Text>
+                ) : null}
+                {isSnap ? (
+                  <View style={styles.snapRow}>
+                    <Ionicons
+                      name={snapOpened ? "square-outline" : "square"}
+                      size={16}
+                      color={own ? "#fff" : colors.accent}
+                    />
+                    <Text
+                      style={[
+                        styles.snapText,
+                        own && { color: "#fff" },
+                        snapOpened && { opacity: 0.7 },
+                      ]}
+                    >
+                      {openingSnapId === item.id
+                        ? "Opening…"
+                        : snapOpened
+                          ? "Opened"
+                          : own
+                            ? "Snap sent"
+                            : "Tap to view snap"}
+                    </Text>
+                  </View>
+                ) : null}
                 {media ? (
                   <Image
                     source={{ uri: media }}
@@ -581,7 +731,7 @@ export default function ConversationScreen() {
                   >
                     {item.text}
                   </Text>
-                ) : !media && item.type ? (
+                ) : !media && item.type && !isSnap ? (
                   <Text style={[styles.bubbleText, own && { color: "#fff" }]}>
                     {item.type === "POST_SHARE"
                       ? "Shared a post"
@@ -609,7 +759,7 @@ export default function ConversationScreen() {
                     )}
                   </View>
                 ) : null}
-              </View>
+              </Pressable>
               <Pressable
                 onPress={() => setReactFor(item.id)}
                 onLongPress={() => setReactFor(item.id)}
@@ -632,6 +782,20 @@ export default function ConversationScreen() {
       ) : null}
       {canReply ? (
         <View style={styles.composer}>
+          {thread.kind !== "GROUP" && thread.otherUser ? (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: "/snap",
+                  params: { to: thread.otherUser!.username },
+                })
+              }
+              hitSlop={8}
+              accessibilityLabel="Send a snap"
+            >
+              <Ionicons name="camera-outline" size={24} color={colors.text} />
+            </Pressable>
+          ) : null}
           <Pressable onPress={() => setGifOpen(true)} hitSlop={8}>
             <Ionicons name="happy-outline" size={24} color={colors.text} />
           </Pressable>
@@ -741,153 +905,208 @@ export default function ConversationScreen() {
             </Pressable>
           ))}
         </View>
+        {(() => {
+          const target = thread.messages.find((m) => m.id === reactFor);
+          if (!target || NOT_FORWARDABLE.has(target.type ?? "TEXT")) return null;
+          return (
+            <Pressable
+              onPress={() => {
+                setReactFor(null);
+                // Let the sheet close before the picker modal opens.
+                setTimeout(() => setForwardId(target.id), 250);
+              }}
+              style={({ pressed }) => [styles.sheetAction, pressed && styles.sheetActionPressed]}
+              accessibilityRole="button"
+            >
+              <Ionicons name="arrow-redo-outline" size={22} color={colors.text} />
+              <Text style={styles.sheetActionText}>Forward</Text>
+            </Pressable>
+          );
+        })()}
       </BottomSheet>
+      <RecipientPicker
+        visible={forwardId !== null}
+        title="Forward to"
+        actionLabel="Send"
+        busy={forwardBusy}
+        onClose={() => setForwardId(null)}
+        onSubmit={(recipients) => void forward(recipients)}
+      />
+      <SnapViewer snap={openedSnap} onClose={() => setOpenedSnap(null)} />
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  reactRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    paddingHorizontal: 12,
-    paddingVertical: 16,
-  },
-  reactBtn: { padding: 6 },
-  reactEmoji: { fontSize: 34 },
-  screen: { flex: 1, backgroundColor: colors.bg },
-  list: { padding: space.lg, paddingBottom: 12 },
-  bubbleWrap: { marginBottom: 8, alignItems: "flex-start" },
-  bubbleWrapOwn: { alignItems: "flex-end" },
-  bubble: {
-    maxWidth: "78%",
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  bubbleOwn: {
-    backgroundColor: colors.accent,
-    borderBottomRightRadius: 4,
-  },
-  bubblePeer: {
-    backgroundColor: colors.soft,
-    borderBottomLeftRadius: 4,
-  },
-  bubbleMedia: { padding: 4, overflow: "hidden" },
-  voiceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minWidth: 140,
-  },
-  media: { width: 208, height: 260, borderRadius: 14, backgroundColor: "#eee" },
-  storyCard: {
-    width: 180,
-    borderRadius: 12,
-    overflow: "hidden",
-    marginBottom: 6,
-    backgroundColor: colors.soft,
-  },
-  storyThumb: { width: "100%", height: 200 },
-  storyBadge: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    color: "#fff",
-    fontSize: 10,
-    fontWeight: "700",
-    backgroundColor: "rgba(0,0,0,0.55)",
-    overflow: "hidden",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    textTransform: "uppercase",
-  },
-  storyMeta: { paddingHorizontal: 10, paddingVertical: 8 },
-  storyLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.muted,
-  },
-  bubbleText: { fontSize: 15, color: colors.text, lineHeight: 20 },
-  reactionRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 4,
-    marginTop: 6,
-  },
-  reactionChip: {
-    fontSize: 12,
-    backgroundColor: "rgba(0,0,0,0.08)",
-    overflow: "hidden",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  reactHint: { padding: 4, alignSelf: "flex-end" },
-  typing: {
-    paddingHorizontal: space.lg,
-    paddingBottom: 4,
-    fontSize: 12,
-    color: colors.muted,
-    fontStyle: "italic",
-  },
-  composer: {
-    flexDirection: "row",
-    gap: 8,
-    padding: space.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-  },
-  headerCalls: { flexDirection: "row", alignItems: "center" },
-  callBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: space.lg,
-    paddingVertical: 10,
-    backgroundColor: colors.accentSoft,
-  },
-  callBannerText: { fontWeight: "600", color: colors.text },
-  callEnd: { fontWeight: "700", color: colors.accent },
-  gifBackdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: "flex-end",
-  },
-  gifSheet: {
-    maxHeight: "70%",
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: space.lg,
-  },
-  gifTitle: { fontSize: 17, fontWeight: "700", color: colors.text, marginBottom: 10 },
-  gifInput: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: colors.text,
-    marginBottom: 12,
-  },
-  gifCell: { flex: 1, aspectRatio: 1, borderRadius: 8, overflow: "hidden" },
-  gifThumb: { width: "100%", height: "100%" },
-  requestHint: {
-    padding: space.lg,
-    textAlign: "center",
-    color: colors.muted,
-    fontSize: 13,
-  },
-  requestActions: {
-    padding: space.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-    gap: 10,
-  },
-  requestRow: { flexDirection: "row", gap: 10, justifyContent: "center" },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    reactRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      paddingHorizontal: 12,
+      paddingVertical: 16,
+    },
+    reactBtn: { padding: 6 },
+    reactEmoji: { fontSize: 34 },
+    sheetAction: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    sheetActionPressed: { backgroundColor: colors.hover },
+    sheetActionText: { fontSize: 16, color: colors.text },
+    forwarded: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: colors.muted,
+      marginBottom: 2,
+    },
+    snapRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    snapText: { fontSize: 15, fontWeight: "700", color: colors.text },
+    screen: { flex: 1, backgroundColor: colors.bg },
+    list: { padding: space.lg, paddingBottom: 12 },
+    bubbleWrap: { marginBottom: 8, alignItems: "flex-start" },
+    bubbleWrapOwn: { alignItems: "flex-end" },
+    bubble: {
+      maxWidth: "78%",
+      borderRadius: 18,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    bubbleOwn: {
+      backgroundColor: colors.accent,
+      borderBottomRightRadius: 4,
+    },
+    bubblePeer: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderBottomLeftRadius: 4,
+    },
+    bubbleMedia: { padding: 4, overflow: "hidden" },
+    voiceRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      minWidth: 140,
+    },
+    media: {
+      width: 208,
+      height: 260,
+      borderRadius: 14,
+      backgroundColor: colors.media,
+    },
+    storyCard: {
+      width: 180,
+      borderRadius: 12,
+      overflow: "hidden",
+      marginBottom: 6,
+      backgroundColor: colors.soft,
+    },
+    storyThumb: { width: "100%", height: 200 },
+    storyBadge: {
+      position: "absolute",
+      top: 8,
+      left: 8,
+      color: "#fff",
+      fontSize: 10,
+      fontWeight: "700",
+      backgroundColor: "rgba(0,0,0,0.55)",
+      overflow: "hidden",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 10,
+      textTransform: "uppercase",
+    },
+    storyMeta: { paddingHorizontal: 10, paddingVertical: 8 },
+    storyLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.muted,
+    },
+    bubbleText: { fontSize: 15, color: colors.text, lineHeight: 20 },
+    reactionRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 4,
+      marginTop: 6,
+    },
+    reactionChip: {
+      fontSize: 12,
+      backgroundColor: "rgba(0,0,0,0.08)",
+      overflow: "hidden",
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 10,
+    },
+    reactHint: { padding: 4, alignSelf: "flex-end" },
+    typing: {
+      paddingHorizontal: space.lg,
+      paddingBottom: 4,
+      fontSize: 12,
+      color: colors.muted,
+      fontStyle: "italic",
+    },
+    composer: {
+      flexDirection: "row",
+      gap: 8,
+      padding: space.lg,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+    },
+    headerCalls: { flexDirection: "row", alignItems: "center" },
+    callBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: space.lg,
+      paddingVertical: 10,
+      backgroundColor: colors.accentSoft,
+    },
+    callBannerText: { fontWeight: "600", color: colors.text },
+    callEnd: { fontWeight: "700", color: colors.accent },
+    gifBackdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: "flex-end",
+    },
+    gifSheet: {
+      maxHeight: "70%",
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
+      padding: space.lg,
+    },
+    gifTitle: { fontSize: 17, fontWeight: "700", color: colors.text, marginBottom: 10 },
+    gifInput: {
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      color: colors.text,
+      marginBottom: 12,
+    },
+    gifCell: { flex: 1, aspectRatio: 1, borderRadius: 8, overflow: "hidden" },
+    gifThumb: { width: "100%", height: "100%" },
+    requestHint: {
+      padding: space.lg,
+      textAlign: "center",
+      color: colors.muted,
+      fontSize: 13,
+    },
+    requestActions: {
+      padding: space.lg,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      backgroundColor: colors.surface,
+      gap: 10,
+    },
+    requestRow: { flexDirection: "row", gap: 10, justifyContent: "center" },
+  }),
+);

@@ -10,7 +10,8 @@ import {
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "@/lib/api";
 import type { PostItem, PublicProfile } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles } from "@/providers/theme-provider";
 import { Avatar, Button, Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
 import { GridSkeleton, ProfileSkeleton } from "@/components/skeleton";
@@ -23,6 +24,7 @@ import { haptics } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
 
 export default function UserProfileScreen() {
+  const styles = useStyles();
   const { username } = useLocalSearchParams<{ username: string }>();
   const { width } = useWindowDimensions();
   const tile = (width - 2) / 3;
@@ -215,21 +217,23 @@ export default function UserProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    alignItems: "center",
-    padding: space.xl,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    marginBottom: 2,
-    gap: 8,
-  },
-  name: { fontSize: 20, fontWeight: "600", color: colors.text },
-  bio: { fontSize: 14, color: colors.muted, textAlign: "center" },
-  stats: { flexDirection: "row", gap: 16, marginVertical: 8 },
-  stat: { fontSize: 13, color: colors.text, fontWeight: "500" },
-  private: { marginTop: 8, color: colors.muted, fontSize: 13 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 4 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    header: {
+      alignItems: "center",
+      padding: space.xl,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      marginBottom: 2,
+      gap: 8,
+    },
+    name: { fontSize: 20, fontWeight: "600", color: colors.text },
+    bio: { fontSize: 14, color: colors.muted, textAlign: "center" },
+    stats: { flexDirection: "row", gap: 16, marginVertical: 8 },
+    stat: { fontSize: 13, color: colors.text, fontWeight: "500" },
+    private: { marginTop: 8, color: colors.muted, fontSize: 13 },
+    actions: { flexDirection: "row", gap: 8, marginTop: 4 },
+  }),
+);

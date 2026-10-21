@@ -24,6 +24,7 @@ import {
   MessagesQueryDto,
   SendInConversationDto,
   SendMessageDto,
+  SendSnapDto,
   SharePostDto,
   ShareStoryDto,
 } from './dto/send-message.dto';
@@ -138,11 +139,34 @@ export class MessagesController {
 
   @Post('forward')
   forward(@CurrentUser() user: AuthUser, @Body() dto: ForwardDto) {
-    return this.features.forwardMessages(
-      user.id,
-      dto.messageIds,
-      dto.conversationIds,
-    );
+    return this.messagesService.forwardMessages(user.id, dto);
+  }
+
+  @Post('snaps/media')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 12 * 1024 * 1024 },
+    }),
+  )
+  uploadSnapMedia(
+    @CurrentUser() user: AuthUser,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.messagesService.uploadSnapMedia(user.id, file);
+  }
+
+  @Post('snaps')
+  sendSnap(@CurrentUser() user: AuthUser, @Body() dto: SendSnapDto) {
+    return this.messagesService.sendSnap(user.id, dto);
+  }
+
+  @Post('msg/:messageId/snap/open')
+  openSnap(
+    @CurrentUser() user: AuthUser,
+    @Param('messageId') messageId: string,
+  ) {
+    return this.messagesService.openSnap(user.id, messageId);
   }
 
   @Post()

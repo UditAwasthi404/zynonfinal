@@ -11,12 +11,15 @@ import {
 import { Stack, useLocalSearchParams, router } from "expo-router";
 import { api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
-import { colors, space } from "@/lib/theme";
+import { space } from "@/lib/theme";
+import { makeStyles, useTheme } from "@/providers/theme-provider";
 import { Empty } from "@/components/ui";
 import { GridTile } from "@/components/grid-tile";
 import { GridSkeleton } from "@/components/skeleton";
 
 export default function PlaceScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { name } = useLocalSearchParams<{ name: string }>();
   const place = decodeURIComponent(name ?? "").trim();
   const { width } = useWindowDimensions();
@@ -118,15 +121,17 @@ export default function PlaceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  subtitle: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    fontSize: 13,
-    color: colors.muted,
-    backgroundColor: colors.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    subtitle: {
+      paddingHorizontal: space.lg,
+      paddingVertical: space.sm,
+      fontSize: 13,
+      color: colors.muted,
+      backgroundColor: colors.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+  }),
+);

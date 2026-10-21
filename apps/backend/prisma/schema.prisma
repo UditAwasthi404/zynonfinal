@@ -115,6 +115,7 @@ enum MessageType {
   MUSIC
   SYSTEM
   CALL
+  SNAP
 }
 
 enum NotificationType {
@@ -796,6 +797,8 @@ model Message {
   replyTo        Message?     @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
   replies        Message[]    @relation("MessageReplies")
   forwardedFromId String?
+  /// SNAP only: set when the recipient opens it; media is cleared at the same time
+  snapOpenedAt   DateTime?
   deletedAt      DateTime?
   deletedForAll  Boolean      @default(false)
   editedAt       DateTime?
