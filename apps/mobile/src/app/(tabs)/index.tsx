@@ -27,6 +27,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { onMobilePostUploaded } from "@/lib/upload-queue";
 import { useHomeFeed } from "@/hooks/use-home-feed";
 import { NotesTray } from "@/components/notes-tray";
+import { InstantsWidget } from "@/components/instants-widget";
 import { PostCard } from "@/components/post-card";
 import { FeedSkeleton } from "@/components/skeleton";
 import { UploadBanner } from "@/components/upload-banner";
@@ -140,6 +141,8 @@ export default function HomeScreen() {
     <View style={styles.header}>
       <StoriesCard stories={stories} />
 
+      <InstantsWidget />
+
       <View style={styles.card}>
         <View style={styles.cardHead}>
           <Text style={styles.cardKicker}>Notes</Text>
@@ -177,6 +180,11 @@ export default function HomeScreen() {
             icon="film-outline"
             label="Reel"
             onPress={() => router.push({ pathname: "/create", params: { mode: "reel" } })}
+          />
+          <QuickAction
+            icon="flash-outline"
+            label="Instant"
+            onPress={() => router.push("/instant")}
           />
           <QuickAction
             icon="radio-outline"

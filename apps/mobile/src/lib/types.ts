@@ -311,6 +311,20 @@ export type StoryItem = {
   likedByViewer?: boolean;
 };
 
+export type InstantAudience = "FOLLOWERS" | "CLOSE_FRIENDS";
+
+export type InstantItem = {
+  id: string;
+  imageUrl: string;
+  caption: string | null;
+  audience: InstantAudience;
+  createdAt: string;
+  expiresAt: string;
+  user: ChatUser;
+  /** Only on your own instants. */
+  viewsCount?: number;
+};
+
 export type StoryPerson = ChatUser & {
   viewedAt?: string;
   likedAt?: string;

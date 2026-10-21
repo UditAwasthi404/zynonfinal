@@ -16,6 +16,7 @@ import { FriendMapModule } from './friend-map/friend-map.module';
 import { CommunityNotesModule } from './community-notes/community-notes.module';
 import { BlendsModule } from './blends/blends.module';
 import { InsightsModule } from './insights/insights.module';
+import { InstantsModule } from './instants/instants.module';
 import { LiveModule } from './live/live.module';
 import { MessagesModule } from './messages/messages.module';
 import { ModerationModule } from './moderation/moderation.module';
@@ -65,6 +66,7 @@ import { WaveExtrasModule } from './wave-extras/wave-extras.module';
     MessagesModule,
     NotificationsModule,
     StoriesModule,
+    InstantsModule,
     SyncModule,
     WaveExtrasModule,
   ],

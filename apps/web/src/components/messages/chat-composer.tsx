@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, api } from "@/lib/api";
 import { type MusicTrack } from "@/components/create/music-search-picker";
-import { MusicIcon } from "@/components/ui/icons";
+import { CameraIcon, MusicIcon } from "@/components/ui/icons";
 import { encodeMusicMessageMeta } from "@/lib/music-message";
 import { gifCacheKey, gifTtl } from "@/lib/message-cache";
 import {
@@ -295,6 +295,7 @@ export function ChatComposer({
   replyTo = null,
   onCancelReply,
   vanishMode = false,
+  onSnap,
 }: {
   conversationId: string;
   onSend: (payload: ComposerSend) => void;
@@ -303,6 +304,8 @@ export function ChatComposer({
   replyTo?: { id: string; username: string; text: string } | null;
   onCancelReply?: () => void;
   vanishMode?: boolean;
+  /** Shows a camera button that opens the snap capture. */
+  onSnap?: () => void;
 }) {
   const [text, setText] = useState("");
   const [panel, setPanel] = useState<Panel>("none");
@@ -1410,6 +1413,17 @@ export function ChatComposer({
                 >
                   <ComposerIcon name="media" className="h-5 w-5" />
                 </button>
+                {onSnap ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="z-icon-btn !h-9 !w-9"
+                    aria-label="Send a snap"
+                    onClick={onSnap}
+                  >
+                    <CameraIcon size={20} />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   disabled={busy}

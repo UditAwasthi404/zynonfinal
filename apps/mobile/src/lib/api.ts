@@ -12,6 +12,8 @@ import type {
   FollowRequestItem,
   GifItem,
   InboxThread,
+  InstantAudience,
+  InstantItem,
   ListedUser,
   LoginResult,
   MusicSearchItem,
@@ -1329,6 +1331,45 @@ export const api = {
       durationMs: number;
     }>(`/messages/msg/${encodeURIComponent(messageId)}/snap/open`, {
       method: "POST",
+    });
+  },
+
+  instantsFeed() {
+    return request<InstantItem[]>("/instants/feed");
+  },
+
+  myInstants() {
+    return request<InstantItem[]>("/instants/mine");
+  },
+
+  uploadInstantMedia(file: { uri: string; name: string; type: string }) {
+    const form = new FormData();
+    form.append("file", {
+      uri: file.uri,
+      name: file.name,
+      type: file.type,
+    } as unknown as Blob);
+    return requestMultipart<{ url: string }>("/instants/media", form);
+  },
+
+  createInstant(input: {
+    mediaUrl: string;
+    caption?: string;
+    audience: InstantAudience;
+  }) {
+    return request<InstantItem>("/instants", { method: "POST", body: input });
+  },
+
+  viewInstant(id: string) {
+    return request<{ viewed: true }>(
+      `/instants/${encodeURIComponent(id)}/view`,
+      { method: "POST" },
+    );
+  },
+
+  deleteInstant(id: string) {
+    return request<{ deleted: true }>(`/instants/${encodeURIComponent(id)}`, {
+      method: "DELETE",
     });
   },
 

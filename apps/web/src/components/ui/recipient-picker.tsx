@@ -77,6 +77,8 @@ export function RecipientPicker({
   onConfirm,
   allowNote = false,
   extraActions,
+  peopleOnly = false,
+  layer,
 }: {
   open: boolean;
   title: string;
@@ -90,6 +92,10 @@ export function RecipientPicker({
   allowNote?: boolean;
   /** Shown in the footer while nobody is selected (e.g. Copy link). */
   extraActions?: React.ReactNode;
+  /** Hide group chats (e.g. snaps go to people only). */
+  peopleOnly?: boolean;
+  /** Raise above full-screen overlays such as the capture studio. */
+  layer?: "default" | "story";
 }) {
   const [baseRows, setBaseRows] = useState<RecipientRow[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -158,7 +164,9 @@ export function RecipientPicker({
   }, [baseRows, remoteHits]);
 
   const list = useMemo(() => {
-    const all = [...byKey.values()];
+    const all = [...byKey.values()].filter(
+      (r) => !peopleOnly || r.kind === "user",
+    );
     const q = query.trim().toLowerCase();
     if (!q) return all;
     return all.filter(
@@ -166,7 +174,7 @@ export function RecipientPicker({
         r.label.toLowerCase().includes(q) ||
         (r.kind === "user" && r.username.toLowerCase().includes(q)),
     );
-  }, [byKey, query]);
+  }, [byKey, query, peopleOnly]);
 
   const chips = useMemo(
     () =>
@@ -208,7 +216,7 @@ export function RecipientPicker({
   }
 
   return (
-    <Modal open={open} title={title} onClose={onClose} size="lg">
+    <Modal open={open} title={title} onClose={onClose} size="lg" layer={layer}>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 space-y-3 border-b border-[var(--z-border)] px-4 py-3">
           <input

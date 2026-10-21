@@ -41,6 +41,8 @@ import { useCall } from "@/providers/call-provider";
 import { InboxMapWidget } from "@/components/messages/inbox-map-widget";
 import { InboxNotesWidget } from "@/components/messages/inbox-notes-widget";
 import { toast } from "@/components/ui/toaster";
+import { CameraIcon } from "@/components/ui/icons";
+import { CaptureStudio } from "@/components/capture/capture-studio";
 import { StreakBadge } from "./streak-badge";
 
 function formatTime(iso: string) {
@@ -315,6 +317,7 @@ export function MessagesShell({
   );
   const [composeTo, setComposeTo] = useState(initialComposeUsername);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [snapOpen, setSnapOpen] = useState(false);
   const [socketLive, setSocketLive] = useState(false);
   const [typingById, setTypingById] = useState<Record<string, boolean>>({});
   const [draftsById, setDraftsById] = useState<Record<string, string>>({});
@@ -850,6 +853,14 @@ export function MessagesShell({
               <div className="flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"
+                  onClick={() => setSnapOpen(true)}
+                  className="z-icon-btn !h-9 !w-9"
+                  aria-label={t("New snap")}
+                >
+                  <CameraIcon size={20} />
+                </button>
+                <button
+                  type="button"
                   onClick={openGroup}
                   className="inline-flex h-9 items-center rounded-full px-2.5 text-xs font-medium text-[var(--z-muted)] transition-colors hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]"
                 >
@@ -1223,6 +1234,11 @@ export function MessagesShell({
           onClose={() => setComposeOpen(false)}
         />
         <NewGroupModal open={groupOpen} onClose={() => setGroupOpen(false)} />
+        <CaptureStudio
+          open={snapOpen}
+          mode="snap"
+          onClose={() => setSnapOpen(false)}
+        />
       </MessagesUiProvider>
     </AppShell>
   );

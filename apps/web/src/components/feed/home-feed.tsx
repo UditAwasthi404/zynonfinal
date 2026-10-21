@@ -21,6 +21,7 @@ import { StoriesTray } from "@/components/stories/stories-tray";
 import { HomeComposer } from "@/components/home/home-composer";
 import { HomeFeedModes } from "@/components/home/home-feed-modes";
 import { HomeNotes } from "@/components/home/home-notes";
+import { HomeInstants } from "@/components/home/home-instants";
 import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -253,6 +254,8 @@ export function HomeFeed() {
           <div className="z-stories-glass z-enter">
             <StoriesTray />
           </div>
+
+          <HomeInstants />
 
           <HomeNotes />
 

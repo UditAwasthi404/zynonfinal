@@ -30,6 +30,7 @@ import {
   type ComposerSend,
 } from "@/components/messages/chat-composer";
 import { MessageActionsSheet } from "@/components/messages/message-actions";
+import { CaptureStudio } from "@/components/capture/capture-studio";
 import {
   MessageList,
   type LocalMessage,
@@ -270,6 +271,7 @@ export function ConversationView({
   const [forwardTargets, setForwardTargets] = useState<InboxThread[]>([]);
   const [forwardPicked, setForwardPicked] = useState<Set<string>>(new Set());
   const [forwardBusy, setForwardBusy] = useState(false);
+  const [snapOpen, setSnapOpen] = useState(false);
   const [securityCode, setSecurityCode] = useState<{
     code: string;
     qrPayload?: string;
@@ -514,6 +516,7 @@ export function ConversationView({
     setActionMsg(null);
     setInfoMsg(null);
     setForwardMsg(null);
+    setSnapOpen(false);
     setSecurityCode(null);
     // Instant paint from localStorage
     const warm = cachePeek<ConversationThread>(
@@ -1616,6 +1619,11 @@ export function ConversationView({
             replyTo={replyTo}
             onCancelReply={() => setReplyTo(null)}
             vanishMode={vanishMode}
+            onSnap={
+              thread?.kind !== "GROUP" && thread?.otherUser
+                ? () => setSnapOpen(true)
+                : undefined
+            }
           />
         ) : (
           <p className="border-t border-[var(--z-border)] bg-[var(--z-surface)] px-4 py-4 text-center text-sm text-[var(--z-muted)]">
@@ -2259,6 +2267,13 @@ export function ConversationView({
           </div>
         </div>
       ) : null}
+
+      <CaptureStudio
+        open={snapOpen && Boolean(thread?.otherUser)}
+        mode="snap"
+        snapTo={thread?.otherUser?.username}
+        onClose={() => setSnapOpen(false)}
+      />
 
       {forwardMsg ? (
         <div className="fixed inset-0 z-[250] flex items-end justify-center sm:items-center sm:p-4">

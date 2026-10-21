@@ -469,6 +469,20 @@ export type MessageType =
   | "CALL"
   | "SNAP";
 
+export type InstantAudience = "FOLLOWERS" | "CLOSE_FRIENDS";
+
+export type InstantItem = {
+  id: string;
+  imageUrl: string;
+  caption: string | null;
+  audience: InstantAudience;
+  createdAt: string;
+  expiresAt: string;
+  user: ChatUser;
+  /** Only on your own instants. */
+  viewsCount?: number;
+};
+
 export type ChatUser = {
   id: string;
   username: string;

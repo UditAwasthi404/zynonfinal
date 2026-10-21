@@ -17,6 +17,8 @@ import type {
   FollowRequestItem,
   GifItem,
   InboxThread,
+  InstantAudience,
+  InstantItem,
   ListedUser,
   LoginResult,
   MessageType,
@@ -1625,6 +1627,63 @@ export const api = {
       method: "POST",
       body: { messageIds, conversationIds, plainTexts },
     });
+  },
+
+  async uploadSnapMedia(file: File) {
+    const sign = await signCloudinaryUpload("messages");
+    if (sign.provider === "cloudinary") {
+      const uploaded = await uploadToCloudinary(file, sign);
+      return { url: uploaded.url };
+    }
+    const form = new FormData();
+    form.append("file", file);
+    return requestMultipart<{ url: string }>("/messages/snaps/media", form);
+  },
+
+  sendSnap(input: {
+    mediaUrl: string;
+    text?: string;
+    durationMs?: number;
+    usernames: string[];
+  }) {
+    return request<{ sent: number; failed: string[] }>("/messages/snaps", {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  instantsFeed() {
+    return request<InstantItem[]>("/instants/feed");
+  },
+
+  myInstants() {
+    return request<InstantItem[]>("/instants/mine");
+  },
+
+  async uploadInstantMedia(file: File) {
+    const sign = await signCloudinaryUpload("stories");
+    if (sign.provider === "cloudinary") {
+      const uploaded = await uploadToCloudinary(file, sign);
+      return { url: uploaded.url };
+    }
+    const form = new FormData();
+    form.append("file", file);
+    return requestMultipart<{ url: string }>("/instants/media", form);
+  },
+
+  createInstant(input: {
+    mediaUrl: string;
+    caption?: string;
+    audience: InstantAudience;
+  }) {
+    return request<InstantItem>("/instants", { method: "POST", body: input });
+  },
+
+  viewInstant(id: string) {
+    return request<{ viewed: true }>(
+      `/instants/${encodeURIComponent(id)}/view`,
+      { method: "POST" },
+    );
   },
 
   openSnap(messageId: string) {

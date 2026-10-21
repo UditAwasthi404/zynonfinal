@@ -11,10 +11,13 @@ import {
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import * as ImagePicker from "expo-image-picker";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError, api } from "@/lib/api";
+import {
+  capturePhoto,
+  preparePhotoForUpload,
+  type CapturedPhoto,
+} from "@/lib/capture-photo";
 import { toast } from "@/lib/toast";
 import { haptics } from "@/lib/haptics";
 import { radius, space } from "@/lib/theme";
@@ -23,26 +26,12 @@ import { Button } from "@/components/ui";
 import { RecipientPicker, type Recipient } from "@/components/recipient-picker";
 
 const TIMERS = [3, 5, 10] as const;
-const MAX_WIDTH = 1080;
-
-async function shrink(uri: string, width?: number) {
-  const ctx = ImageManipulator.manipulate(uri);
-  if (width && width > MAX_WIDTH) ctx.resize({ width: MAX_WIDTH });
-  const image = await ctx.renderAsync();
-  const saved = await image.saveAsync({
-    compress: 0.8,
-    format: SaveFormat.JPEG,
-  });
-  return saved.uri;
-}
 
 export default function SnapScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { to } = useLocalSearchParams<{ to?: string }>();
-  const [photo, setPhoto] = useState<{ uri: string; width?: number } | null>(
-    null,
-  );
+  const [photo, setPhoto] = useState<CapturedPhoto | null>(null);
   const [caption, setCaption] = useState("");
   const [captionOpen, setCaptionOpen] = useState(false);
   const [seconds, setSeconds] = useState<(typeof TIMERS)[number]>(5);
@@ -51,29 +40,9 @@ export default function SnapScreen() {
   const autoOpened = useRef(false);
 
   async function capture(source: "camera" | "library") {
-    const perm =
-      source === "camera"
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      toast.error(
-        source === "camera"
-          ? "Allow camera access to take a snap."
-          : "Allow photo library access to continue.",
-      );
-      return;
-    }
-    const options: ImagePicker.ImagePickerOptions = {
-      mediaTypes: ["images"],
-      quality: 0.9,
-    };
-    const result =
-      source === "camera"
-        ? await ImagePicker.launchCameraAsync(options)
-        : await ImagePicker.launchImageLibraryAsync(options);
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-    setPhoto({ uri: asset.uri, width: asset.width });
+    const next = await capturePhoto(source);
+    if (!next) return;
+    setPhoto(next);
     setCaption("");
     setCaptionOpen(false);
   }
@@ -88,12 +57,9 @@ export default function SnapScreen() {
     if (!photo || sending || usernames.length === 0) return;
     setSending(true);
     try {
-      const uri = await shrink(photo.uri, photo.width);
-      const { url } = await api.uploadSnapMedia({
-        uri,
-        name: "snap.jpg",
-        type: "image/jpeg",
-      });
+      const { url } = await api.uploadSnapMedia(
+        await preparePhotoForUpload(photo),
+      );
       const res = await api.sendSnap({
         mediaUrl: url,
         text: caption.trim() || undefined,

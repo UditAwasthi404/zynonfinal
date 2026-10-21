@@ -232,6 +232,8 @@ model User {
   storyViews           StoryView[]
   storyLikes           StoryLike[]
   storyPollVotes       StoryPollVote[]
+  instants             Instant[]
+  instantViews         InstantView[]
   passwordResetTokens  PasswordResetToken[]
   presence             UserPresence?
   linkedDevices        LinkedDevice[]
@@ -1080,6 +1082,39 @@ model StoryView {
   @@unique([storyId, viewerId])
   @@index([viewerId])
   @@index([storyId])
+}
+
+enum InstantAudience {
+  FOLLOWERS
+  CLOSE_FRIENDS
+}
+
+/// Quick unedited photo; each viewer sees it once, gone for everyone after 24h
+model Instant {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imageUrl  String
+  caption   String?
+  audience  InstantAudience @default(FOLLOWERS)
+  expiresAt DateTime
+  createdAt DateTime        @default(now())
+  views     InstantView[]
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model InstantView {
+  id        String   @id @default(cuid())
+  instantId String
+  instant   Instant  @relation(fields: [instantId], references: [id], onDelete: Cascade)
+  viewerId  String
+  viewer    User     @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  viewedAt  DateTime @default(now())
+
+  @@unique([instantId, viewerId])
+  @@index([viewerId])
 }
 
 /// One vote per viewer per poll sticker (stickerIndex into Story.stickers)

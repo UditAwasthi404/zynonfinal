@@ -30,6 +30,8 @@ function previewText(m: {
   if (m.type === "STORY_SHARE") {
     return m.text?.trim() || "Shared a story";
   }
+  if (m.type === "SNAP") return "Sent a snap";
+  if (m.type === "SNAP") return "Sent a snap";
   return (
     m.text?.trim() ||
     (m.type === "IMAGE"

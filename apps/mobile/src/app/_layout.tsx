@@ -81,6 +81,10 @@ function RootNavigator() {
           options={{ presentation: "fullScreenModal", headerShown: false }}
         />
         <Stack.Screen
+          name="instant/index"
+          options={{ presentation: "fullScreenModal", headerShown: false }}
+        />
+        <Stack.Screen
           name="tag/[name]"
           options={{ headerShown: true, title: "Tag" }}
         />
