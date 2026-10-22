@@ -369,18 +369,18 @@ export default function SearchPage() {
             {showTags && tags.length > 0 ? (
               <section>
                 {tab === "top" ? (
-                  <p className="mb-2 text-sm font-semibold">Tags</p>
+                  <p className="mb-3 px-1 text-[17px] font-semibold tracking-[-0.01em]">Tags</p>
                 ) : null}
-                <ul className="divide-y divide-[var(--z-border)] rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)]">
+                <ul className="overflow-hidden rounded-[22px] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
                   {(tab === "top" ? tags.slice(0, 3) : tags).map((t) => (
                     <li key={t.name}>
                       <Link
                         href={`/tag/${encodeURIComponent(t.name)}`}
                         onClick={() => remember(`#${t.name}`)}
-                        className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-[var(--z-hover)]"
+                        className="flex items-center gap-3.5 rounded-[16px] px-3 py-2.5 transition-colors hover:bg-[var(--z-hover)]"
                       >
                         <span
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--z-border)] text-lg font-semibold"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--z-surface-soft)] text-lg font-semibold"
                           aria-hidden
                         >
                           #
@@ -404,13 +404,13 @@ export default function SearchPage() {
             {showPeople && people.length > 0 ? (
               <section>
                 {tab === "top" ? (
-                  <p className="mb-2 text-sm font-semibold">Accounts</p>
+                  <p className="mb-3 px-1 text-[17px] font-semibold tracking-[-0.01em]">Accounts</p>
                 ) : null}
-                <ul className="divide-y divide-[var(--z-border)] overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),var(--z-shadow-soft)]">
+                <ul className="overflow-hidden rounded-[22px] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
                   {people.map((u) => (
                     <li
                       key={u.id}
-                      className="flex items-center gap-3 px-3.5 py-3 transition-colors hover:bg-[var(--z-hover)]"
+                      className="flex items-center gap-3.5 rounded-[16px] px-3 py-2.5 transition-colors hover:bg-[var(--z-hover)]"
                     >
                       <Link
                         href={`/${u.username}`}
