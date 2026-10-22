@@ -17,11 +17,11 @@ function CommunityRow({ c }: { c: Community }) {
     <li>
       <Link
         href={`/communities/${c.slug}`}
-        className="z-community-row flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--z-hover)]"
+        className="z-community-row flex items-center gap-3.5 rounded-[16px] px-3 py-3 transition-colors hover:bg-[var(--z-hover)]"
       >
         <span
           aria-hidden
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--z-surface-soft)] text-[20px]"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[var(--z-accent-soft)] text-[20px]"
         >
           <GradCapIcon size={22} />
         </span>
@@ -125,13 +125,13 @@ export default function CommunitiesPage() {
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search colleges or cities…"
           aria-label="Search communities"
-          className="mb-5 h-11 w-full rounded-full border border-[var(--z-border)] bg-[var(--z-surface)] px-4 text-sm"
+          className="mb-7 h-12 w-full rounded-full bg-[var(--z-surface-soft)] px-5 text-[15px] outline-none focus:bg-[var(--z-surface)] focus:ring-2 focus:ring-[var(--z-accent)]"
         />
 
         {mine && mine.length > 0 && !q ? (
-          <section className="mb-6" aria-label="Your communities">
-            <h2 className="mb-2 px-1 text-[15px] font-bold">Your campus</h2>
-            <ul className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)]">
+          <section className="mb-8" aria-label="Your communities">
+            <h2 className="mb-3 px-1 text-[17px] font-semibold tracking-[-0.01em]">Your campus</h2>
+            <ul className="overflow-hidden rounded-[22px] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
               {mine.map((c) => (
                 <CommunityRow key={c.id} c={c} />
               ))}
@@ -140,15 +140,15 @@ export default function CommunitiesPage() {
         ) : null}
 
         <section aria-label={q ? "Search results" : "Discover"}>
-          <h2 className="mb-2 px-1 text-[15px] font-bold">{q ? "Results" : "Popular campuses"}</h2>
+          <h2 className="mb-3 px-1 text-[17px] font-semibold tracking-[-0.01em]">{q ? "Results" : "Popular campuses"}</h2>
           {results === null ? (
             <NotificationRowSkeleton />
           ) : (q ? results : others).length === 0 ? (
-            <p className="rounded-[var(--z-radius)] border border-dashed border-[var(--z-border)] px-4 py-6 text-center text-[13px] text-[var(--z-muted)]">
+            <p className="rounded-[22px] border border-dashed border-[var(--z-border)] px-4 py-8 text-center text-[13px] text-[var(--z-muted)]">
               {q ? `No campus called “${q}” yet.` : "No other campuses yet."}
             </p>
           ) : (
-            <ul className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)]">
+            <ul className="overflow-hidden rounded-[22px] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
               {(q ? results : others).map((c) => (
                 <CommunityRow key={c.id} c={c} />
               ))}
@@ -156,7 +156,7 @@ export default function CommunitiesPage() {
           )}
         </section>
 
-        <section className="mt-6 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] p-4">
+        <section className="mt-8 rounded-[22px] border border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow-soft)]">
           {showCreate ? (
             <form
               className="space-y-2"
@@ -165,7 +165,7 @@ export default function CommunitiesPage() {
                 void create();
               }}
             >
-              <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+              <p className="text-[17px] font-semibold tracking-[-0.01em] text-[var(--z-text)]">
                 Start your college’s community
               </p>
               <input
@@ -173,14 +173,14 @@ export default function CommunitiesPage() {
                 onChange={(e) => setName(e.target.value.slice(0, 80))}
                 placeholder="Full college name, e.g. Delhi Technological University"
                 aria-label="College name"
-                className="h-10 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm"
+                className="h-12 w-full rounded-[16px] bg-[var(--z-surface-soft)] px-4 text-[15px] outline-none focus:bg-[var(--z-surface)] focus:ring-2 focus:ring-[var(--z-accent)]"
               />
               <input
                 value={city}
                 onChange={(e) => setCity(e.target.value.slice(0, 60))}
                 placeholder="City (optional)"
                 aria-label="City"
-                className="h-10 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm"
+                className="h-12 w-full rounded-[16px] bg-[var(--z-surface-soft)] px-4 text-[15px] outline-none focus:bg-[var(--z-surface)] focus:ring-2 focus:ring-[var(--z-accent)]"
               />
               {error ? <p className="text-[12px] text-[var(--z-danger)]">{error}</p> : null}
               <div className="flex justify-end gap-2">
