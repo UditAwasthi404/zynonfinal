@@ -104,6 +104,12 @@ const ROWS: [string, string][] = [
   ["Esc", "Close dialogs"],
 ];
 
+const GESTURES: [string, string][] = [
+  ["Right-click / long-press", "More options on posts, comments, chats, stories, notifications and profiles"],
+  ["Swipe a message right", "Reply to it"],
+  ["React 1️⃣ 2️⃣ … on a poll", "Vote (or tap the option)"],
+];
+
 export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <BottomSheet open={open} onClose={onClose} label="Keyboard shortcuts">
@@ -115,6 +121,15 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () =>
             <dd>
               <kbd className="rounded-[8px] border border-[var(--z-border-strong)] bg-[var(--z-surface-soft)] px-2 py-1 font-mono text-[12px]">{k}</kbd>
             </dd>
+          </div>
+        ))}
+      </dl>
+      <h3 className="px-5 pb-1.5 pt-3 text-[13px] font-semibold text-[var(--z-muted)]">Gestures</h3>
+      <dl className="grid gap-1 px-1 pb-3">
+        {GESTURES.map(([k, d]) => (
+          <div key={k} className="rounded-[14px] px-3 py-2.5">
+            <dt className="text-[14px] font-semibold">{k}</dt>
+            <dd className="mt-0.5 text-[13px] text-[var(--z-muted)]">{d}</dd>
           </div>
         ))}
       </dl>
