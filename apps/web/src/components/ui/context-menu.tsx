@@ -49,14 +49,20 @@ export function useContextMenu(getItems: () => ContextMenuItem[]) {
   const bind = {
     onContextMenu: (e: React.MouseEvent) => {
       if ((e.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) return;
+      // Innermost menu wins (e.g. a reply inside a comment thread). Mark the
+      // native event instead of stopping propagation so parents' own
+      // gesture handlers keep working.
+      const ne = e.nativeEvent as Event & { __zMenu?: boolean };
+      if (ne.__zMenu) return;
+      ne.__zMenu = true;
       e.preventDefault();
-      // Innermost menu wins (e.g. a reply inside a comment thread).
-      e.stopPropagation();
       show(e.clientX, e.clientY);
     },
     onPointerDown: (e: React.PointerEvent) => {
       if (e.pointerType !== "touch") return;
-      e.stopPropagation();
+      const ne = e.nativeEvent as Event & { __zMenu?: boolean };
+      if (ne.__zMenu) return;
+      ne.__zMenu = true;
       const st = { t: 0, x: e.clientX, y: e.clientY, fired: false };
       st.t = window.setTimeout(() => {
         st.fired = true;
