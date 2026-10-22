@@ -248,14 +248,16 @@ export function ProfileView({ username }: { username: string }) {
   return (
     <AppShell onCreate={() => setNewPostOpen(true)}>
       <main className="z-main-wide z-enter pb-20">
-        <SpotlightCard className="relative mb-8 overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border-strong)] bg-[var(--z-surface)] p-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),var(--z-shadow)] sm:p-8">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-36 overflow-hidden opacity-65">
+        <SpotlightCard className="relative mb-10 overflow-hidden rounded-[var(--z-radius-xl)] border border-[var(--z-border)] bg-[var(--z-surface)] px-6 pb-8 pt-10 shadow-[var(--z-shadow-soft)] sm:px-10 sm:pb-10 sm:pt-12">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden opacity-50"
+            style={{
+              maskImage: "linear-gradient(to bottom, black 0%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 0%, transparent 100%)",
+            }}
+          >
             <AuroraShaderCanvas intensity={0.7} />
           </div>
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-[image:var(--z-grad-primary)] opacity-85"
-          />
           <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-10 md:gap-14">
             <Tilt3DCard maxTilt={7} className="shrink-0">
               {profile.isOwnProfile ? (
@@ -295,7 +297,6 @@ export function ProfileView({ username }: { username: string }) {
             </Tilt3DCard>
 
             <div className="min-w-0 w-full flex-1 text-center sm:pt-1 sm:text-left">
-              <p className="z-glyph mb-2">{t("Profile")}</p>
               <div className="flex flex-col items-center gap-4 sm:items-start md:flex-row md:flex-wrap md:items-center">
                 <h1 className="flex items-center gap-2 font-display text-[1.75rem] font-bold tracking-[-0.03em]">
                   {profile.isPrivate ? (
