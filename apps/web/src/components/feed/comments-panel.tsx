@@ -278,11 +278,11 @@ export function CommentsPanel({
 
       <div className="shrink-0 border-t border-[var(--z-border)] px-4 py-3 sm:px-5">
         {replyTo ? (
-          <p className="mb-2 flex items-center gap-2 text-xs text-[var(--z-muted)]">
-            Replying to @{replyTo.author.username}
+          <p className="mb-2 flex w-fit items-center gap-2 rounded-full bg-[var(--z-surface-soft)] py-1 pl-3 pr-1 text-[12px] text-[var(--z-muted)]">
+            {t("Replying to")} <span className="font-semibold text-[var(--z-text)]">@{replyTo.author.username}</span>
             <button
               type="button"
-              className="font-semibold text-[var(--z-accent)]"
+              className="rounded-full px-2 py-0.5 font-semibold text-[var(--z-text)] hover:bg-[var(--z-hover)]"
               onClick={() => setReplyTo(null)}
             >
               {t("Cancel")}
@@ -323,7 +323,7 @@ export function CommentsPanel({
                 : t("Add a comment… (@ to tag)")
             }
           />
-          <Button type="submit" disabled={!text.trim() || !user}>
+          <Button type="submit" size="sm" className="h-11" disabled={!text.trim() || !user}>
             {t("Post")}
           </Button>
         </form>
