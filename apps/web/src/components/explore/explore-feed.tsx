@@ -84,7 +84,7 @@ function ExploreTile({
       onClick={onOpen}
       aria-label={label}
       className={[
-        "group relative block overflow-hidden bg-[var(--z-surface)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--z-text)]",
+        "group relative block overflow-hidden rounded-[10px] bg-[var(--z-surface-soft)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--z-text)] md:rounded-[16px]",
         tall ? "h-full" : "aspect-square",
         className,
       ].join(" ")}
@@ -252,17 +252,17 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
                 type="button"
                 onClick={() => setFilter(f)}
                 className={[
-                  "relative shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
+                  "relative shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition-colors",
                   active
-                    ? "text-white"
-                    : "border border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-muted)] hover:border-[var(--z-border-strong)] hover:text-[var(--z-text)]",
+                    ? "text-[var(--z-bg)]"
+                    : "bg-[var(--z-surface-soft)] text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
                 ].join(" ")}
               >
                 {active ? (
                   <motion.span
                     layoutId="z-explore-filter-pill"
                     transition={{ type: "spring", stiffness: 400, damping: 28 }}
-                    className="pointer-events-none absolute inset-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_6px_16px_-4px_rgba(215,25,33,0.45)]"
+                    className="pointer-events-none absolute inset-0 rounded-full bg-[var(--z-text)]"
                   />
                 ) : null}
                 <span className="relative z-10">{f}</span>
@@ -286,10 +286,10 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
         />
       ) : (
         <>
-          <div className="flex flex-col gap-1 overflow-hidden md:rounded-xl">
+          <div className="flex flex-col gap-1.5 md:gap-2.5">
             {blocks.map((block, bi) =>
               block.tall ? (
-                <div key={bi} className="grid grid-cols-3 grid-rows-2 gap-1">
+                <div key={bi} className="grid grid-cols-3 grid-rows-2 gap-1.5 md:gap-2.5">
                   <ExploreTile
                     post={block.tall}
                     onOpen={openFromGrid}
@@ -305,7 +305,7 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
                   ))}
                 </div>
               ) : (
-                <div key={bi} className="grid grid-cols-3 gap-1">
+                <div key={bi} className="grid grid-cols-3 gap-1.5 md:gap-2.5">
                   {block.items.map((post) => (
                     <ExploreTile key={post.id} post={post} onOpen={openFromGrid} />
                   ))}

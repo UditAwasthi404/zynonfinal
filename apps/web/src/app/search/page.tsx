@@ -21,7 +21,6 @@ import { ExploreFeed } from "@/components/explore/explore-feed";
 import { motion } from "framer-motion";
 import {
   SpotlightCard,
-  SplitTextReveal,
 } from "@/components/ui/animmaster/animmaster-effects";
 import { Link000 } from "@/components/ui/skiper-ui/skiper40";
 
@@ -260,9 +259,7 @@ export default function SearchPage() {
         {term.length === 0 ? (
           <div className="space-y-6">
             <header className="pt-2 md:pt-4">
-              <h1 className="text-[24px] font-bold tracking-[-0.02em] text-[var(--z-text)] md:text-[30px]">
-                <SplitTextReveal text={t("Search & Explore")} gradientLastWord />
-              </h1>
+              <h1 className="z-page-title">{t("Search & Explore")}</h1>
               <p className="mt-1 max-w-xl text-[13px] text-[var(--z-muted)]">
                 {t("Find people and tags, or browse what’s trending.")}
               </p>
@@ -344,7 +341,7 @@ export default function SearchPage() {
             ) : null}
 
             <section>
-              <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+              <p className="mb-3 text-[17px] font-semibold tracking-[-0.01em] text-[var(--z-text)]">
                 {t("Explore")}
               </p>
               <ExploreFeed />
