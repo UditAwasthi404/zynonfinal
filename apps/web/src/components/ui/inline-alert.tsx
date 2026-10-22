@@ -19,7 +19,7 @@ const icons: Record<Tone, ReactNode> = {
   error: <CloseIcon size={11} />,
   warning: <WarningIcon size={11} />,
   info: (
-    <span className="text-[11px] font-bold leading-none text-[var(--z-accent)]" aria-hidden>
+    <span className="text-[11px] font-bold leading-none text-[var(--z-accent-text)]" aria-hidden>
       i
     </span>
   ),

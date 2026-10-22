@@ -15,7 +15,7 @@ export function HomeDailyPrompt() {
         ✦
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[12px] font-semibold text-[var(--z-accent)]">Today’s prompt</span>
+        <span className="block text-[12px] font-semibold text-[var(--z-accent-text)]">Today’s prompt</span>
         <span className="mt-0.5 block truncate text-[15px] font-semibold">{p.text}</span>
       </span>
       <span aria-hidden className="text-[var(--z-muted)] transition group-hover:translate-x-0.5">→</span>

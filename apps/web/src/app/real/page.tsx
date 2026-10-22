@@ -349,7 +349,7 @@ export default function RealPage() {
                   {t("Snap what's in front of you, then yourself. We'll stitch them into one post.")}
                 </p>
               </div>
-              {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+              {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
               <button type="button" onClick={() => void start()} className="rounded-full bg-white px-6 py-3 text-sm font-bold text-black hover:bg-white/90">
                 {t("Open camera")}
               </button>

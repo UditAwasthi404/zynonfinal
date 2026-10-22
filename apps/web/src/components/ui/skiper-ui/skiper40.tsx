@@ -68,7 +68,7 @@ const Link000 = ({
       title={title}
       className={cn(
         "group relative inline-flex items-center",
-        "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:bg-[image:var(--z-grad-primary,linear-gradient(90deg,#ff3b42,#d71921,#9e0e14))] before:content-['']",
+        "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:bg-[image:var(--z-grad-primary,linear-gradient(90deg,#6363dd,#d71921,#9e0e14))] before:content-['']",
         "before:origin-right before:scale-x-0 before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:before:transition-none",
         "hover:before:origin-left hover:before:scale-x-100",
         className,
@@ -95,7 +95,7 @@ const Link001 = ({
     target === "_blank" || /^https?:\/\//i.test(href) || href.startsWith("mailto:");
   const sharedClass = cn(
     "group relative inline-flex items-center",
-    "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:bg-[image:var(--z-grad-primary,linear-gradient(90deg,#ff3b42,#d71921,#9e0e14))] before:content-['']",
+    "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:bg-[image:var(--z-grad-primary,linear-gradient(90deg,#6363dd,#d71921,#9e0e14))] before:content-['']",
     "before:origin-right before:scale-x-0 before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:before:transition-none",
     "hover:before:origin-left hover:before:scale-x-100",
     className,
@@ -141,7 +141,7 @@ const Link002 = ({
   const isExternal = /^https?:\/\//i.test(href) || href.startsWith("mailto:");
   const sharedClass = cn(
     "group relative inline-flex items-center",
-    "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:bg-[image:var(--z-grad-primary,linear-gradient(90deg,#ff3b42,#d71921,#9e0e14))] before:content-['']",
+    "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:bg-[image:var(--z-grad-primary,linear-gradient(90deg,#6363dd,#d71921,#9e0e14))] before:content-['']",
     "before:origin-left before:scale-x-0 before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:before:transition-none",
     "hover:before:origin-right hover:before:scale-x-100",
     className,
@@ -187,7 +187,7 @@ const Link003 = ({
   const isExternal = /^https?:\/\//i.test(href) || href.startsWith("mailto:");
   const sharedClass = cn(
     "group relative inline-flex items-center",
-    "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:bg-[image:var(--z-grad-primary,linear-gradient(90deg,#ff3b42,#d71921,#9e0e14))] before:content-['']",
+    "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:bg-[image:var(--z-grad-primary,linear-gradient(90deg,#6363dd,#d71921,#9e0e14))] before:content-['']",
     "before:origin-center before:scale-x-0 before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:before:transition-none",
     "hover:before:scale-x-100",
     className,
@@ -233,7 +233,7 @@ const Link004 = ({
   const isExternal = /^https?:\/\//i.test(href) || href.startsWith("mailto:");
   const sharedClass = cn(
     "group relative inline-flex items-center rounded-md px-2 py-0.5 transition-colors duration-300 hover:text-white",
-    "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:z-0 before:h-0 before:w-full before:rounded-md before:bg-[image:var(--z-grad-primary,linear-gradient(135deg,#ff3b42,#d71921))] before:content-['']",
+    "before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:z-0 before:h-0 before:w-full before:rounded-md before:bg-[image:var(--z-grad-primary,linear-gradient(135deg,#6363dd,#d71921))] before:content-['']",
     "before:origin-bottom before:transition-all before:duration-300 before:ease-[cubic-bezier(0.4,0,0.2,1)] hover:before:h-full motion-reduce:before:transition-none",
     className,
   );
@@ -279,7 +279,7 @@ const Link005 = ({
   const isExternal = /^https?:\/\//i.test(href) || href.startsWith("mailto:");
   const sharedClass = cn(
     "group relative inline-flex items-center rounded-md px-2 py-0.5 transition-colors duration-300 hover:text-white",
-    "before:pointer-events-none before:absolute before:inset-0 before:z-0 before:h-full before:w-full before:origin-left before:scale-x-0 before:rounded-md before:bg-[image:var(--z-grad-primary,linear-gradient(135deg,#ff3b42,#d71921))] before:content-['']",
+    "before:pointer-events-none before:absolute before:inset-0 before:z-0 before:h-full before:w-full before:origin-left before:scale-x-0 before:rounded-md before:bg-[image:var(--z-grad-primary,linear-gradient(135deg,#6363dd,#d71921))] before:content-['']",
     "before:transition-transform before:duration-300 before:ease-[cubic-bezier(0.4,0,0.2,1)] hover:before:scale-x-100 motion-reduce:before:transition-none",
     className,
   );

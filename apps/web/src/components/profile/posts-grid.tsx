@@ -44,7 +44,7 @@ export function PostsGrid({
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[14px] border border-dashed border-[var(--z-border)] bg-[var(--z-accent-soft)]/50">
           <svg
             viewBox="0 0 24 24"
-            className="h-6 w-6 text-[var(--z-accent)]"
+            className="h-6 w-6 text-[var(--z-accent-text)]"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.5"
@@ -99,7 +99,7 @@ export function PostsGrid({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
-            className="text-xs font-semibold text-[var(--z-muted)] hover:text-[var(--z-accent)]"
+            className="text-xs font-semibold text-[var(--z-muted)] hover:text-[var(--z-accent-text)]"
             onClick={() => {
               setSelectMode((v) => !v);
               setSelected(new Set());

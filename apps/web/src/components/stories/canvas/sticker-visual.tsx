@@ -124,7 +124,7 @@ export function StickerVisual({
     case "mention": {
       const inner = (
         <span style={{ ...chipBase, background: "rgba(255,255,255,0.95)", color: "#0b0b0e" }}>
-          <span style={{ color: "#7c5cff" }}>@</span>
+          <span style={{ color: "#5b5bd6" }}>@</span>
           {sticker.username}
         </span>
       );
@@ -138,13 +138,13 @@ export function StickerVisual({
     }
     case "hashtag":
       return (
-        <span style={{ ...chipBase, background: "rgba(255,255,255,0.95)", color: "#ff3b5c" }}>
+        <span style={{ ...chipBase, background: "rgba(255,255,255,0.95)", color: "#5b5bd6" }}>
           #{sticker.tag}
         </span>
       );
     case "location":
       return (
-        <span style={{ ...chipBase, background: "rgba(255,255,255,0.95)", color: "#7c5cff" }}>
+        <span style={{ ...chipBase, background: "rgba(255,255,255,0.95)", color: "#5b5bd6" }}>
           <Glyph>📍</Glyph>
           {sticker.name}
         </span>
@@ -266,7 +266,7 @@ export function StickerVisual({
                 width: "13cqw",
                 height: "13cqw",
                 borderRadius: "2.6cqw",
-                background: "linear-gradient(135deg,#7c5cff,#ff3b5c)",
+                background: "linear-gradient(135deg,#8e8cf5,#5b5bd6)",
                 color: "#fff",
                 display: "flex",
                 alignItems: "center",
@@ -310,7 +310,7 @@ export function StickerVisual({
                     width: "0.8cqw",
                     height: `${h * 100}%`,
                     borderRadius: "1cqw",
-                    background: "#ff3b5c",
+                    background: "#5b5bd6",
                     animationDelay: `${i * 90}ms`,
                   }}
                 />
@@ -326,7 +326,7 @@ export function StickerVisual({
           <span
             style={{
               display: "block",
-              background: "linear-gradient(135deg,#7c5cff,#ff3b5c)",
+              background: "linear-gradient(135deg,#8e8cf5,#5b5bd6)",
               color: "#fff",
               padding: "3.6cqw 4cqw",
               fontWeight: 800,
@@ -370,7 +370,7 @@ export function StickerVisual({
                   background: "rgba(11,11,14,0.06)",
                   fontWeight: 700,
                   fontSize: "3.9cqw",
-                  color: i === 0 ? "#3db8ff" : "#ff3b5c",
+                  color: i === 0 ? "#3db8ff" : "#e5484d",
                 }}
               >
                 {o}

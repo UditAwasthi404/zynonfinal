@@ -19,7 +19,7 @@ import { usePrefersReducedMotion } from "@/lib/use-media-query";
 export function SpotlightCard({
   children,
   className,
-  spotlightColor = "rgba(215, 25, 33, 0.13)",
+  spotlightColor = "rgba(91, 91, 214, 0.12)",
   borderGlowColor = "rgba(255, 40, 49, 0.42)",
 }: {
   children: React.ReactNode;
@@ -268,7 +268,7 @@ export function SplitTextReveal({
               className={cn(
                 "inline-block",
                 isLast &&
-                  "bg-[linear-gradient(135deg,#ff3b42_0%,#d71921_55%,#9e0e14_100%)] bg-clip-text text-transparent",
+                  "bg-[linear-gradient(135deg,#9b9ef0_0%,#5b5bd6_55%,#4747c2_100%)] bg-clip-text text-transparent",
               )}
             >
               {word}
@@ -323,7 +323,7 @@ export function AuroraShaderCanvas({
     window.addEventListener("mousemove", onPointerMove, { passive: true });
 
     const orbs = [
-      { r: 215, g: 25, b: 33, speed: 0.008, phase: 0.2, radius: 0.58 }, // Crimson #d71921
+      { r: 91, g: 91, b: 214, speed: 0.008, phase: 0.2, radius: 0.58 }, // Iris #5b5bd6
       { r: 255, g: 40, b: 49, speed: 0.011, phase: 2.1, radius: 0.55 }, // Bright Red #ff2831
       { r: 165, g: 15, b: 21, speed: 0.009, phase: 4.2, radius: 0.52 }, // Deep Ruby #a50f15
       { r: 255, g: 75, b: 82, speed: 0.007, phase: 5.4, radius: 0.42 }, // Warm Red Glow #ff4b52

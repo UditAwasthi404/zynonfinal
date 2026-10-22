@@ -299,8 +299,8 @@ export default function FriendMapPage() {
                 const r = 6 + Math.min(8, n * 1.5);
                 return (
                   <g key={city.key} className="cursor-pointer" onClick={() => setFocus(city.key === focus ? null : city.key)}>
-                    <circle cx={x} cy={y} r={r + 3} fill="currentColor" className="text-[var(--z-accent)]" opacity={0.15} />
-                    <circle cx={x} cy={y} r={r} fill="currentColor" className={you && !people.length ? "text-[var(--z-text)]" : "text-[var(--z-accent)]"} />
+                    <circle cx={x} cy={y} r={r + 3} fill="currentColor" className="text-[var(--z-accent-text)]" opacity={0.15} />
+                    <circle cx={x} cy={y} r={r} fill="currentColor" className={you && !people.length ? "text-[var(--z-text)]" : "text-[var(--z-accent-text)]"} />
                     <text x={x} y={y + 3.2} textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--z-ink-fg)">
                       {n}
                     </text>

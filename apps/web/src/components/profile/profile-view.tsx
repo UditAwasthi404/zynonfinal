@@ -266,7 +266,7 @@ export function ProfileView({ username }: { username: string }) {
         </p>
         <Link
           href={`/${user.username}`}
-          className="mt-6 text-sm font-semibold text-[var(--z-accent)]"
+          className="mt-6 text-sm font-semibold text-[var(--z-accent-text)]"
         >
           {t("Go to your profile")}
         </Link>

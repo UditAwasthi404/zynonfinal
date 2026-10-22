@@ -135,7 +135,7 @@ export default function NotesPage() {
                     </p>
                     <p className="mt-0.5 text-sm leading-snug">{n.text}</p>
                     {n.audioTitle ? (
-                      <p className="mt-1 flex items-center gap-1.5 text-[12px] font-medium text-[var(--z-accent)]">
+                      <p className="mt-1 flex items-center gap-1.5 text-[12px] font-medium text-[var(--z-accent-text)]">
                         <MusicIcon size={12} />
                         {n.audioTitle}
                       </p>

@@ -96,7 +96,7 @@ export function StoryPoll({
               ) : null}
               <span className="relative inline-flex min-w-0 items-center gap-1 truncate">
                 {o}
-                {mine ? <CheckIcon size={12} className="shrink-0 text-[var(--z-accent)]" aria-hidden /> : null}
+                {mine ? <CheckIcon size={12} className="shrink-0 text-[var(--z-accent-text)]" aria-hidden /> : null}
               </span>
               {showResults ? (
                 <span className="relative ml-2 tabular-nums">{pct}%</span>

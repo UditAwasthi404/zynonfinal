@@ -972,7 +972,7 @@ function RailButton({
       className={[
         "flex flex-col items-center gap-0.5 text-white drop-shadow",
         like && active ? "text-[var(--z-like)]" : "",
-        active && !like ? "text-[var(--z-accent)]" : "",
+        active && !like ? "text-[var(--z-accent-text)]" : "",
       ].join(" ")}
     >
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/12 ring-1 ring-white/10 backdrop-blur-md transition-transform active:scale-[0.94]">

@@ -118,7 +118,7 @@ export function PostPollCard({
               <div className="relative flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
                 <span className={`min-w-0 truncate ${lead ? "font-semibold" : ""} text-[var(--z-text)]`}>
                   {o.text}
-                  {mine ? <CheckIcon size={14} className="ml-1.5 inline-block align-[-2px] text-[var(--z-accent)]" aria-hidden /> : null}
+                  {mine ? <CheckIcon size={14} className="ml-1.5 inline-block align-[-2px] text-[var(--z-accent-text)]" aria-hidden /> : null}
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums text-[var(--z-text)]">{pct}%</span>
               </div>
@@ -129,7 +129,7 @@ export function PostPollCard({
               type="button"
               disabled={busy != null}
               onClick={() => void vote(i)}
-              className="block w-full rounded-[10px] border border-[var(--z-accent)]/60 bg-[var(--z-surface)] px-3 py-2.5 text-center text-sm font-semibold text-[var(--z-accent)] transition-colors hover:bg-[var(--z-accent)]/10 disabled:opacity-60"
+              className="block w-full rounded-[10px] border border-[var(--z-accent)]/60 bg-[var(--z-surface)] px-3 py-2.5 text-center text-sm font-semibold text-[var(--z-accent-text)] transition-colors hover:bg-[var(--z-accent)]/10 disabled:opacity-60"
             >
               {o.text}
             </button>

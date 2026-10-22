@@ -43,7 +43,7 @@ export function CommunityNoteBox({ postId, note }: { postId: string; note: Commu
           href={note.sourceUrl}
           target="_blank"
           rel="noopener noreferrer nofollow"
-          className="mt-1 inline-block max-w-full truncate text-[12px] font-medium text-[var(--z-accent,#2563eb)] hover:underline"
+          className="mt-1 inline-block max-w-full truncate text-[12px] font-medium text-[var(--z-accent-text)] hover:underline"
         >
           {hostOf(note.sourceUrl)} ↗
         </a>
@@ -196,7 +196,7 @@ export function CommunityNotesSheet({
                           n.status === "SHOWN"
                             ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                             : n.status === "NOT_HELPFUL"
-                              ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                              ? "bg-rose-500/15 text-rose-700 dark:text-[var(--z-danger)]"
                               : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
                         ].join(" ")}
                       >
@@ -214,7 +214,7 @@ export function CommunityNotesSheet({
                     </div>
                     <p className="whitespace-pre-line text-[13px] leading-snug">{n.text}</p>
                     {n.sourceUrl ? (
-                      <a href={n.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-block max-w-full truncate text-[12px] text-[var(--z-accent,#2563eb)] hover:underline">
+                      <a href={n.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-block max-w-full truncate text-[12px] text-[var(--z-accent-text)] hover:underline">
                         {hostOf(n.sourceUrl)} ↗
                       </a>
                     ) : null}
@@ -241,7 +241,7 @@ export function CommunityNotesSheet({
                             disabled={busy}
                             aria-pressed={n.myRating === false}
                             onClick={() => void rate(n.id, n.myRating === false ? null : false)}
-                            className={`rounded-full border px-2.5 py-1 font-semibold transition-colors ${n.myRating === false ? "border-rose-500 bg-rose-500 text-white" : "border-[var(--z-border)] text-[var(--z-text)] hover:bg-[var(--z-hover)]"}`}
+                            className={`rounded-full border px-2.5 py-1 font-semibold transition-colors ${n.myRating === false ? "border-[var(--z-danger)] bg-[var(--z-danger)] text-white" : "border-[var(--z-border)] text-[var(--z-text)] hover:bg-[var(--z-hover)]"}`}
                           >
                             <span className="inline-flex items-center gap-1">
                               <ThumbsDownIcon size={14} aria-hidden />

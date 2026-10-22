@@ -102,7 +102,7 @@ export function NewGroupModal({
                 key={p.id}
                 type="button"
                 onClick={() => toggle(p)}
-                className="rounded-full bg-[var(--z-accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--z-accent)]"
+                className="rounded-full bg-[var(--z-accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--z-accent-text)]"
               >
                 @{p.username} ×
               </button>

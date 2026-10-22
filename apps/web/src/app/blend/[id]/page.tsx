@@ -80,7 +80,7 @@ export default function BlendFeedPage() {
           <PostSkeleton />
         ) : (
           <>
-            <header className="mb-4 overflow-hidden rounded-[22px] bg-gradient-to-br from-violet-600 via-fuchsia-600 to-orange-500 p-5 text-white">
+            <header className="mb-4 overflow-hidden rounded-[22px] bg-gradient-to-br from-[#4747c2] via-[#5b5bd6] to-[#8e4ec6] p-5 text-white">
               <BlendAvatars a={data.me} b={data.partner} />
               <h1 className="mt-3 text-2xl font-bold leading-tight" data-testid="blend-title">
                 {data.me.username} + {data.partner.username}

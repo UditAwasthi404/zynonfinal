@@ -153,7 +153,7 @@ export default function ContentPreferencesPage() {
             <p className="text-sm text-[var(--z-danger)]">{error}</p>
           ) : null}
           {saved ? (
-            <p className="text-sm text-[var(--z-accent)]">Saved</p>
+            <p className="text-sm text-[var(--z-accent-text)]">Saved</p>
           ) : null}
           {!settings ? (
             <SettingsRowSkeleton />

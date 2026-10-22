@@ -47,14 +47,14 @@ export function ForgotPasswordForm() {
       </Field>
       {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
       {message ? (
-        <p className="text-sm text-[var(--z-accent)]">{message}</p>
+        <p className="text-sm text-[var(--z-accent-text)]">{message}</p>
       ) : null}
       {devResetUrl ? (
         <p className="text-sm text-[var(--z-muted)]">
           {t("Dev link (email not configured):")}{" "}
           <Link
             href={devResetUrl}
-            className="font-semibold text-[var(--z-accent)] break-all"
+            className="font-semibold text-[var(--z-accent-text)] break-all"
           >
             {t("Reset password")}
           </Link>
@@ -64,7 +64,7 @@ export function ForgotPasswordForm() {
         {pending ? t("Sending…") : t("Send reset link")}
       </Button>
       <p className="text-center text-sm text-[var(--z-muted)]">
-        <Link href="/login" className="font-semibold text-[var(--z-accent)]">
+        <Link href="/login" className="font-semibold text-[var(--z-accent-text)]">
           {t("Back to log in")}
         </Link>
       </p>

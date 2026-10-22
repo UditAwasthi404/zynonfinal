@@ -61,7 +61,7 @@ export function WeeklyRecapCard() {
     <section aria-label="Your week" className="relative mb-6 overflow-hidden rounded-[28px] border border-[var(--z-border)] bg-[var(--z-surface)] p-6 shadow-[var(--z-shadow-soft)] z-enter">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[13px] font-semibold text-[var(--z-accent)]">Your week</p>
+          <p className="text-[13px] font-semibold text-[var(--z-accent-text)]">Your week</p>
           <h2 className="mt-0.5 text-[17px] font-semibold">Here’s how the last 7 days went</h2>
         </div>
         <button

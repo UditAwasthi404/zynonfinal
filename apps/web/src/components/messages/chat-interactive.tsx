@@ -236,7 +236,7 @@ export function QuickPollForm({ onSubmit, onCancel }: { onSubmit: (q: string, op
       ))}
       <div className="flex items-center justify-between pt-1">
         {opts.length < 6 ? (
-          <button type="button" onClick={() => setOpts((l) => [...l, ""])} className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-[var(--z-accent)] hover:bg-[var(--z-accent-soft)]">
+          <button type="button" onClick={() => setOpts((l) => [...l, ""])} className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-[var(--z-accent-text)] hover:bg-[var(--z-accent-soft)]">
             + Add option
           </button>
         ) : <span />}

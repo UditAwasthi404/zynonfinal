@@ -41,7 +41,7 @@ export function InboxNotesWidget() {
         <button
           type="button"
           onClick={() => setComposerOpen(true)}
-          className="text-[12px] font-semibold text-[var(--z-accent)]"
+          className="text-[12px] font-semibold text-[var(--z-accent-text)]"
         >
           New
         </button>

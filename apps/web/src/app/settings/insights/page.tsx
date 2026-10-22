@@ -27,11 +27,11 @@ function hourLabel(h: number): string {
 
 function Delta({ cur, prev }: { cur: number; prev: number }) {
   if (prev === 0 && cur === 0) return <span className="text-[var(--z-muted)]">—</span>;
-  if (prev === 0) return <span className="text-emerald-600 dark:text-emerald-400">new</span>;
+  if (prev === 0) return <span className="text-[var(--z-success)]">new</span>;
   const pct = Math.round(((cur - prev) / prev) * 100);
   const up = pct >= 0;
   return (
-    <span className={up ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
+    <span className={up ? "text-[var(--z-success)]" : "text-[var(--z-danger)]"}>
       {up ? "▲" : "▼"} {Math.abs(pct)}%
     </span>
   );
@@ -177,15 +177,15 @@ export default function InsightsPage() {
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">{t("Views and engagement")}</h2>
                 <div className="flex gap-3 text-[11px] text-[var(--z-muted)]">
-                  <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-[#6366f1]" />{t("Views")}</span>
-                  <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-[#f43f5e]" />{t("Engagement")}</span>
+                  <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-[#3e63dd]" />{t("Views")}</span>
+                  <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-[#5b5bd6]" />{t("Engagement")}</span>
                 </div>
               </div>
               <LineChart
                 labels={loaded.daily.map((r) => r.day)}
                 series={[
-                  { name: "views", color: "#6366f1", values: loaded.daily.map((r) => r.views), fill: true },
-                  { name: "engagement", color: "#f43f5e", values: loaded.daily.map((r) => r.engagement) },
+                  { name: "views", color: "#3e63dd", values: loaded.daily.map((r) => r.views), fill: true },
+                  { name: "engagement", color: "#5b5bd6", values: loaded.daily.map((r) => r.engagement) },
                 ]}
               />
               <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs sm:grid-cols-5">
@@ -214,7 +214,7 @@ export default function InsightsPage() {
                 <h2 className="text-sm font-semibold">{t("Follower growth")}</h2>
                 <p className="text-xs text-[var(--z-muted)]">
                   <b className="text-[var(--z-text)] tabular-nums">{compact(loaded.totals.followers)}</b> {t("followers")} ·{" "}
-                  <span className="text-emerald-600 dark:text-emerald-400">+{compact(Math.max(0, followerDelta))}</span>
+                  <span className="text-[var(--z-success)]">+{compact(Math.max(0, followerDelta))}</span>
                 </p>
               </div>
               <LineChart
@@ -280,7 +280,7 @@ export default function InsightsPage() {
               <h2 className="text-sm font-semibold">{t("Best time to post")}</h2>
               {best ? (
                 <p className="mt-1 text-sm">
-                  <span className="font-semibold text-[var(--z-accent,#2563eb)]">
+                  <span className="font-semibold text-[var(--z-accent-text)]">
                     {t(WEEKDAYS[best.weekday])} {hourLabel(best.hour)}–{hourLabel((best.hour + 1) % 24)} IST
                   </span>
                   {loaded.bestTimes.bestHour !== null ? (
@@ -306,7 +306,7 @@ export default function InsightsPage() {
                             <span
                               key={h}
                               title={`${WEEKDAYS[wd]} ${hourLabel(h)}: ${v}`}
-                              className={`h-[14px] rounded-[3px] ${isBest ? "ring-2 ring-[var(--z-accent,#2563eb)]" : ""}`}
+                              className={`h-[14px] rounded-[3px] ${isBest ? "ring-2 ring-[var(--z-accent)]" : ""}`}
                               style={{
                                 backgroundColor: v ? `rgba(99,102,241,${0.15 + 0.85 * (v / heatMax)})` : "var(--z-border)",
                                 opacity: v ? 1 : 0.45,

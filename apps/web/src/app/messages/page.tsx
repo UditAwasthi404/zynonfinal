@@ -70,7 +70,7 @@ export default function MessagesInboxPage() {
         <AuroraShaderCanvas intensity={0.45} />
       </div>
       <Tilt3DCard maxTilt={8} className="relative z-10">
-        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-accent)] shadow-[var(--z-shadow-soft)] backdrop-blur-md">
+        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-accent-text)] shadow-[var(--z-shadow-soft)] backdrop-blur-md">
           <PaperPlaneIcon className="h-11 w-11" />
         </div>
       </Tilt3DCard>
@@ -86,7 +86,7 @@ export default function MessagesInboxPage() {
           <button
             type="button"
             onClick={() => openCompose()}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[image:var(--z-grad-primary)] px-5 text-sm font-semibold text-white shadow-[0_8px_22px_-4px_rgba(215,25,33,0.5)] transition-opacity hover:opacity-92"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[image:var(--z-grad-primary)] px-5 text-sm font-semibold text-white shadow-[0_8px_22px_-4px_var(--z-glow)] transition-opacity hover:opacity-92"
           >
             <span>{t("Send message")}</span>
             <kbd className="hidden rounded border border-white/30 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] sm:inline-block">

@@ -78,7 +78,7 @@ export function PasswordForm() {
       </Field>
       {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
       {message ? (
-        <p className="text-sm text-[var(--z-accent)]">{message}</p>
+        <p className="text-sm text-[var(--z-accent-text)]">{message}</p>
       ) : null}
       <Button type="submit" disabled={pending}>
         {pending ? "Updating…" : "Change password"}

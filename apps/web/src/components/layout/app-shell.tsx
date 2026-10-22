@@ -638,7 +638,7 @@ export function AppShell({
                         className="group/item flex items-center gap-3 px-4 py-2 text-[13px] font-medium hover:bg-[var(--z-hover)]"
                         onClick={() => setMoreOpen(false)}
                       >
-                        <span className="z-rail-icon text-[var(--z-accent)]">
+                        <span className="z-rail-icon text-[var(--z-accent-text)]">
                           <NavIcon name={row.key} />
                         </span>
                         <span className="relative before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:origin-right before:scale-x-0 before:bg-[image:var(--z-grad-primary)] before:transition-transform before:duration-300 group-hover/item:before:origin-left group-hover/item:before:scale-x-100">

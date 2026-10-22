@@ -48,7 +48,7 @@ export function AccountsNav() {
             className={[
               "rounded-full px-3 py-2 text-sm transition-colors",
               active
-                ? "bg-[var(--z-accent-soft)] font-medium text-[var(--z-accent)]"
+                ? "bg-[var(--z-accent-soft)] font-medium text-[var(--z-accent-text)]"
                 : "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
             ].join(" ")}
           >

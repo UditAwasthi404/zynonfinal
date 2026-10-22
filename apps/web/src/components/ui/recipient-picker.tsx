@@ -234,7 +234,7 @@ export function RecipientPicker({
                   key={c.key}
                   type="button"
                   onClick={() => toggle(c.key)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--z-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--z-accent)]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--z-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--z-accent-text)]"
                 >
                   {c.label}
                   <span aria-hidden>×</span>

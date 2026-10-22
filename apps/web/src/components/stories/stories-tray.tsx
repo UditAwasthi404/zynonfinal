@@ -243,7 +243,7 @@ export function StoriesTray({
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="shrink-0 rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
+              className="shrink-0 rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent-text)]"
             >
               {t("Add story")}
             </button>

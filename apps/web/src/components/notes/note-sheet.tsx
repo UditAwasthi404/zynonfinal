@@ -147,7 +147,7 @@ export function NoteSheet({
               <p className="truncate font-semibold tracking-tight">
                 @{note.user.username}
               </p>
-              <p className="text-[12px] font-semibold text-[var(--z-accent)]">
+              <p className="text-[12px] font-semibold text-[var(--z-accent-text)]">
                 Note
               </p>
             </div>

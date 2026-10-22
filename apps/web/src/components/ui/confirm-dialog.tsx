@@ -145,7 +145,7 @@ export function ConfirmDialog({
                   ? "border-[var(--z-danger)]/35 bg-[var(--z-danger-soft)] text-[var(--z-danger)]"
                   : tone === "warning"
                     ? "border-[var(--z-warning)]/35 bg-[color-mix(in_srgb,var(--z-warning)_14%,transparent)] text-[var(--z-warning)]"
-                    : "border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-accent)]",
+                    : "border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-accent-text)]",
               ].join(" ")}
             >
               <ToneGlyph tone={tone} />

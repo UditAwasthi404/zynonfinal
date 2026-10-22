@@ -865,7 +865,7 @@ export function ChatComposer({
                 className={[
                   "shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
                   emojiCat === cat.id
-                    ? "bg-[var(--z-accent-soft)] text-[var(--z-accent)]"
+                    ? "bg-[var(--z-accent-soft)] text-[var(--z-accent-text)]"
                     : "text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
                 ].join(" ")}
                 onClick={() => setEmojiCat(cat.id)}
@@ -988,7 +988,7 @@ export function ChatComposer({
                   </div>
                 ) : musicQ.trim().length < 2 ? (
                   <div className="flex flex-col items-center gap-2 px-3 py-8 text-center">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--z-accent-soft)] text-[var(--z-accent)]">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--z-accent-soft)] text-[var(--z-accent-text)]">
                       <MusicIcon size={18} />
                     </span>
                     <p className="text-xs font-medium text-[var(--z-text)]">
@@ -1065,7 +1065,7 @@ export function ChatComposer({
                           <button
                             type="button"
                             disabled={Boolean(musicImporting) || busy}
-                            className="shrink-0 rounded-full bg-[var(--z-accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--z-accent)] disabled:opacity-50"
+                            className="shrink-0 rounded-full bg-[var(--z-accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--z-accent-text)] disabled:opacity-50"
                             onClick={() => void sendMusicTrack(t)}
                           >
                             {importing ? "…" : "Send"}
@@ -1158,7 +1158,7 @@ export function ChatComposer({
       {replyTo && !inVoiceUi ? (
         <div className="mb-2 flex items-start gap-2 rounded-2xl border border-[var(--z-border)] bg-[var(--z-bg)] px-3 py-2">
           <div className="min-w-0 flex-1 border-l-2 border-[var(--z-accent)] pl-2.5">
-            <p className="text-[12px] font-semibold text-[var(--z-accent)]">
+            <p className="text-[12px] font-semibold text-[var(--z-accent-text)]">
               Replying to {replyTo.username}
             </p>
             <p className="truncate text-[12px] text-[var(--z-muted)]">
@@ -1269,7 +1269,7 @@ export function ChatComposer({
               <button
                 type="button"
                 disabled={voicePhase === "uploading"}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--z-accent-soft)] text-[var(--z-accent)] transition-transform active:scale-95 disabled:opacity-50"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--z-accent-soft)] text-[var(--z-accent-text)] transition-transform active:scale-95 disabled:opacity-50"
                 aria-label={previewPlaying ? "Pause preview" : "Play preview"}
                 onClick={togglePreviewPlay}
               >
@@ -1332,7 +1332,7 @@ export function ChatComposer({
             className={[
               "z-icon-btn !h-9 !w-9 shrink-0",
               panel === "emoji"
-                ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent)]"
+                ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent-text)]"
                 : "",
             ].join(" ")}
             aria-label="Emoji"
@@ -1420,7 +1420,7 @@ export function ChatComposer({
                   className={[
                     "z-icon-btn !h-9 !w-9",
                     panel === "media"
-                      ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent)]"
+                      ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent-text)]"
                       : "",
                   ].join(" ")}
                   aria-label="GIF, sticker, or music"
@@ -1446,7 +1446,7 @@ export function ChatComposer({
                   <button
                     type="button"
                     disabled={busy}
-                    className={["z-icon-btn !h-9 !w-9", playOpen ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent)]" : ""].join(" ")}
+                    className={["z-icon-btn !h-9 !w-9", playOpen ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent-text)]" : ""].join(" ")}
                     aria-label="Polls and games"
                     aria-expanded={playOpen}
                     onClick={() => setPlayOpen((v) => !v)}
@@ -1498,7 +1498,7 @@ export function ChatComposer({
                 <button
                   type="button"
                   disabled={busy}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--z-muted)] transition-colors hover:bg-[var(--z-hover)] hover:text-[var(--z-accent)]"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--z-muted)] transition-colors hover:bg-[var(--z-hover)] hover:text-[var(--z-accent-text)]"
                   aria-label="Record voice"
                   onClick={() => void startRecording()}
                 >

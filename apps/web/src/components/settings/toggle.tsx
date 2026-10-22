@@ -24,7 +24,7 @@ export function Toggle({
       className={[
         "relative h-7 w-12 shrink-0 rounded-full p-0.5 transition-all duration-200 disabled:opacity-50",
         checked
-          ? "bg-[image:var(--z-grad-primary)] shadow-[0_4px_12px_-2px_rgba(215,25,33,0.45)]"
+          ? "bg-[image:var(--z-grad-primary)] shadow-[0_4px_12px_-2px_var(--z-glow)]"
           : "border border-[var(--z-border)] bg-[var(--z-surface-high)]",
       ].join(" ")}
     >

@@ -84,7 +84,7 @@ export function CollegeStep({
                   on ? "bg-[var(--z-accent-soft)]" : "hover:bg-[var(--z-hover)]",
                 ].join(" ")}
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--z-surface-soft)] text-[var(--z-accent)]">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--z-surface-soft)] text-[var(--z-accent-text)]">
                   <GradCapIcon size={20} aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -93,7 +93,7 @@ export function CollegeStep({
                     {[c.city, `${c.membersCount} ${c.membersCount === 1 ? "member" : "members"}`].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <span className="shrink-0 text-[13px] font-semibold text-[var(--z-accent)]">
+                <span className="shrink-0 text-[13px] font-semibold text-[var(--z-accent-text)]">
                   {busy === c.slug ? "Joining…" : on ? "Joined ✓" : "Join"}
                 </span>
               </button>

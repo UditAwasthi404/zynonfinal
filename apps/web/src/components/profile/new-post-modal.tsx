@@ -582,7 +582,7 @@ export function NewPostModal({
               )}
 
               <details className="text-[12px]">
-                <summary className="cursor-pointer font-semibold text-[var(--z-muted)] hover:text-[var(--z-accent)]">
+                <summary className="cursor-pointer font-semibold text-[var(--z-muted)] hover:text-[var(--z-accent-text)]">
                   {t("Or use a media URL")}
                 </summary>
                 <div className="mt-2">

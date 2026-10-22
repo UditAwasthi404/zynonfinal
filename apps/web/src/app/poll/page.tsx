@@ -262,7 +262,7 @@ export default function NewPollPage() {
             {options.length < 4 ? (
               <button
                 type="button"
-                className="mt-2 text-sm font-semibold text-[var(--z-accent)]"
+                className="mt-2 text-sm font-semibold text-[var(--z-accent-text)]"
                 onClick={() => setOptions((prev) => [...prev, ""])}
               >
                 + {t("Add option")}

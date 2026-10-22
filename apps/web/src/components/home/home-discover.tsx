@@ -45,7 +45,7 @@ export function HomeDiscover() {
         </div>
         <Link
           href="/explore"
-          className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-[var(--z-accent)] transition hover:bg-[var(--z-accent-soft)]"
+          className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-[var(--z-accent-text)] transition hover:bg-[var(--z-accent-soft)]"
         >
           See all
         </Link>

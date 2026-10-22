@@ -144,7 +144,7 @@ export default function LinkedDevicesPage() {
                   <p className="truncate text-sm font-medium">
                     {d.name}
                     {d.deviceKey && d.deviceKey === thisDeviceKey ? (
-                      <span className="ml-2 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent)]">
+                      <span className="ml-2 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent-text)]">
                         {t("This device")}
                       </span>
                     ) : null}

@@ -86,7 +86,7 @@ export function ProfileTabs({
               viewBox="0 0 24 24"
               className={[
                 "relative h-4 w-4 transition-colors",
-                active ? "text-[var(--z-accent)]" : "",
+                active ? "text-[var(--z-accent-text)]" : "",
               ].join(" ")}
               fill={t === "posts" ? "currentColor" : "none"}
               stroke="currentColor"

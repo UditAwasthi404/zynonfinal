@@ -417,7 +417,7 @@ function UploadStatusBar() {
             <div className="flex shrink-0 flex-col gap-1">
               <button
                 type="button"
-                className="text-xs font-semibold text-[var(--z-accent)]"
+                className="text-xs font-semibold text-[var(--z-accent-text)]"
                 onClick={() => retryJob(job.id)}
               >
                 Retry

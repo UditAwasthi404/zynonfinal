@@ -1043,7 +1043,7 @@ export function ConversationView({
         </p>
         <Link
           href="/messages"
-          className="text-sm font-medium text-[var(--z-accent)] hover:underline"
+          className="text-sm font-medium text-[var(--z-accent-text)] hover:underline"
         >
           Back to inbox
         </Link>
@@ -1057,7 +1057,7 @@ export function ConversationView({
     (myMember?.role === "OWNER" || myMember?.role === "ADMIN");
 
   const subtitle = peerTyping ? (
-    <span className="z-msg-typing-label text-[var(--z-accent)]">
+    <span className="z-msg-typing-label text-[var(--z-accent-text)]">
       {isGroup ? "Someone is typing…" : "typing…"}
     </span>
   ) : isGroup ? (
@@ -1276,7 +1276,7 @@ export function ConversationView({
                   <span
                     title="End-to-end encrypted"
                     aria-label="Encrypted"
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--z-accent-soft)] text-[var(--z-accent)]"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--z-accent-soft)] text-[var(--z-accent-text)]"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -1361,7 +1361,7 @@ export function ConversationView({
             }}
             className={[
               "z-icon-btn !h-9 !w-9",
-              searchOpen ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent)]" : "",
+              searchOpen ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent-text)]" : "",
             ].join(" ")}
             aria-label="Search in conversation"
             aria-pressed={searchOpen}
@@ -1590,7 +1590,7 @@ export function ConversationView({
                   </p>
                   <Link
                     href={`/${thread.otherUser.username}`}
-                    className="mt-4 inline-flex h-9 items-center rounded-full border border-[var(--z-border)] bg-[var(--z-surface)]/80 px-4 text-xs font-semibold text-[var(--z-text)] shadow-[var(--z-shadow-soft)] transition-all hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
+                    className="mt-4 inline-flex h-9 items-center rounded-full border border-[var(--z-border)] bg-[var(--z-surface)]/80 px-4 text-xs font-semibold text-[var(--z-text)] shadow-[var(--z-shadow-soft)] transition-all hover:border-[var(--z-accent)] hover:text-[var(--z-accent-text)]"
                   >
                     View profile
                   </Link>

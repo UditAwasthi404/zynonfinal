@@ -123,7 +123,7 @@ export default function SetupPage() {
         </ol>
 
         <div key={meta.id} className="z-enter">
-          <p className="mb-1.5 text-[13px] font-semibold text-[var(--z-accent)]">
+          <p className="mb-1.5 text-[13px] font-semibold text-[var(--z-accent-text)]">
             {meta.eyebrow} · {step + 1}/{STEPS.length}
           </p>
           <h1 className="font-display text-[1.85rem] font-bold tracking-[-0.03em]">{meta.title}</h1>

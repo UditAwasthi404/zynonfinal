@@ -169,7 +169,7 @@ export default function BlendHubPage() {
                       <Link
                         href={`/blend/${b.id}`}
                         data-testid="blend-card"
-                        className="block overflow-hidden rounded-[18px] bg-gradient-to-br from-violet-600 via-fuchsia-600 to-orange-500 p-4 text-white shadow-[var(--z-shadow-soft)] transition-transform active:scale-[0.98]"
+                        className="block overflow-hidden rounded-[18px] bg-gradient-to-br from-[#4747c2] via-[#5b5bd6] to-[#8e4ec6] p-4 text-white shadow-[var(--z-shadow-soft)] transition-transform active:scale-[0.98]"
                       >
                         <BlendAvatars a={user} b={b.partner} />
                         <p className="mt-3 text-lg font-bold leading-tight">

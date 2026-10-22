@@ -110,7 +110,7 @@ export default function RoadmapPage() {
               <span
                 className={
                   phase.status === "now"
-                    ? "text-xs font-medium text-[var(--z-accent)]"
+                    ? "text-xs font-medium text-[var(--z-accent-text)]"
                     : "text-xs text-[var(--z-muted)]"
                 }
               >

@@ -274,7 +274,7 @@ export function HomeFeed() {
               <span>{t("Couldn’t refresh")}</span>
               <button
                 type="button"
-                className="font-bold text-[var(--z-accent)]"
+                className="font-bold text-[var(--z-accent-text)]"
                 onClick={() => void softRefresh()}
               >
                 {t("Retry")}
@@ -416,7 +416,7 @@ export function HomeFeed() {
                   </div>
                   <Link004
                     href="/settings"
-                    className="shrink-0 text-[12px] font-semibold text-[var(--z-accent)]"
+                    className="shrink-0 text-[12px] font-semibold text-[var(--z-accent-text)]"
                   >
                     {t("Switch")}
                   </Link004>

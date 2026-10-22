@@ -46,7 +46,7 @@ function renderCaptionWithTags(text: string) {
         <Link003
           key={`${name}-${i}`}
           href={`/tag/${encodeURIComponent(name)}`}
-          className="font-medium text-[var(--z-accent)]"
+          className="font-medium text-[var(--z-accent-text)]"
           onClick={(e) => e.stopPropagation()}
         >
           {part}
@@ -309,7 +309,7 @@ export function FeedPostCard({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <p className="truncate text-[12px] font-bold leading-tight">
-                  <span className="hover:text-[var(--z-accent)]">{author.username}</span>
+                  <span className="hover:text-[var(--z-accent-text)]">{author.username}</span>
                   {collabs.length ? (
                     <>
                       <span className="font-normal text-[var(--z-muted)]"> and </span>
@@ -317,7 +317,7 @@ export function FeedPostCard({
                         <span
                           role="link"
                           tabIndex={0}
-                          className="hover:text-[var(--z-accent)]"
+                          className="hover:text-[var(--z-accent-text)]"
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
@@ -627,7 +627,7 @@ export function FeedPostCard({
           <span className="flex-1 text-[13px] text-[var(--z-muted)]">
             {t("Add a comment…")}
           </span>
-          <span className="text-[12px] font-bold text-[var(--z-accent)]">
+          <span className="text-[12px] font-bold text-[var(--z-accent-text)]">
             {t("Post")}
           </span>
         </button>

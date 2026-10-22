@@ -13,7 +13,7 @@ export function Field({
 }) {
   return (
     <label className="group/field block">
-      <span className="mb-2 block text-[13px] font-semibold tracking-[-0.01em] text-[var(--z-muted)] transition-colors group-focus-within/field:text-[var(--z-accent)]">
+      <span className="mb-2 block text-[13px] font-semibold tracking-[-0.01em] text-[var(--z-muted)] transition-colors group-focus-within/field:text-[var(--z-accent-text)]">
         {label}
       </span>
       {children}

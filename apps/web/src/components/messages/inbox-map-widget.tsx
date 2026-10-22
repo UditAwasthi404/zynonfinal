@@ -53,7 +53,7 @@ export function InboxMapWidget() {
         <p className="text-[12px] font-semibold text-[var(--z-text)]">Friend map</p>
         <Link
           href="/map"
-          className="text-[12px] font-semibold text-[var(--z-accent)]"
+          className="text-[12px] font-semibold text-[var(--z-accent-text)]"
         >
           See map
         </Link>

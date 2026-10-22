@@ -174,7 +174,7 @@ export function PostPreviewCard({
         ].join(" ")}
       >
         <span aria-hidden className="shrink-0 leading-none text-[var(--z-muted)]">
-          {missingAlt ? <WarningIcon size={16} /> : <CheckIcon size={16} className="text-[var(--z-accent)]" />}
+          {missingAlt ? <WarningIcon size={16} /> : <CheckIcon size={16} className="text-[var(--z-accent-text)]" />}
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">

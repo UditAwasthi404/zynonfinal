@@ -1120,7 +1120,7 @@ export function MessagesShell({
                                   </span>
                                 ) : null}
                                 {tab === "requests" || t.status === "REQUESTED" ? (
-                                  <span className="ml-1 shrink-0 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent)]">
+                                  <span className="ml-1 shrink-0 rounded-full bg-[var(--z-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--z-accent-text)]">
                                     {L("Request")}
                                   </span>
                                 ) : null}
@@ -1130,7 +1130,7 @@ export function MessagesShell({
                                   className={[
                                     "shrink-0 text-[11px] transition-opacity md:group-hover:opacity-0",
                                     unread
-                                      ? "font-medium text-[var(--z-accent)]"
+                                      ? "font-medium text-[var(--z-accent-text)]"
                                       : "text-[var(--z-muted)]",
                                   ].join(" ")}
                                 >
@@ -1143,7 +1143,7 @@ export function MessagesShell({
                                 className={[
                                   "min-w-0 flex-1 truncate text-[13px] leading-5",
                                   typing || draft
-                                    ? "font-medium text-[var(--z-accent)]"
+                                    ? "font-medium text-[var(--z-accent-text)]"
                                     : unread
                                       ? "text-[var(--z-text)]"
                                       : "text-[var(--z-muted)]",

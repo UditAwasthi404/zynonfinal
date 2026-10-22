@@ -41,7 +41,7 @@ export function HomeFeedModes({
                 <motion.span
                   layoutId="z-home-feed-mode-pill"
                   transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                  className="pointer-events-none absolute inset-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_4px_12px_-2px_rgba(215,25,33,0.45)]"
+                  className="pointer-events-none absolute inset-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_4px_12px_-2px_var(--z-glow)]"
                 />
               ) : null}
               <span className="relative z-10 truncate">{t(m.label)}</span>

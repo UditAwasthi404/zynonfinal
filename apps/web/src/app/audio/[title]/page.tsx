@@ -158,7 +158,7 @@ function AudioPageInner() {
                       audioRef.current?.pause();
                       setComposerOpen(true);
                     }}
-                    className="inline-flex items-center gap-2 rounded-full bg-[var(--z-accent,#2563eb)] px-5 py-2.5 text-sm font-semibold text-white shadow hover:opacity-90"
+                    className="inline-flex items-center gap-2 rounded-full bg-[var(--z-accent)] px-5 py-2.5 text-sm font-semibold text-white shadow hover:opacity-90"
                   >
                     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
                     {t("Use this audio")}

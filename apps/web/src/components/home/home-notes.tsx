@@ -93,7 +93,7 @@ export function HomeNotes({
         <button
           type="button"
           onClick={openComposer}
-          className="rounded-full bg-[var(--z-surface-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:bg-[var(--z-hover)] hover:text-[var(--z-accent)]"
+          className="rounded-full bg-[var(--z-surface-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:bg-[var(--z-hover)] hover:text-[var(--z-accent-text)]"
         >
           New note
         </button>
@@ -167,7 +167,7 @@ export function HomeNotes({
             <button
               type="button"
               onClick={openComposer}
-              className="shrink-0 rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
+              className="shrink-0 rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent-text)]"
             >
               Write note
             </button>

@@ -581,7 +581,7 @@ export function StoryCanvasEditor({
                 aria-hidden
                 className={[
                   "pointer-events-none absolute bottom-8 left-1/2 z-30 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full border transition-all duration-150",
-                  overTrash ? "scale-125 border-transparent bg-[#ff3b5c]" : "border-white/50 bg-black/40 backdrop-blur",
+                  overTrash ? "scale-125 border-transparent bg-[#e5484d]" : "border-white/50 bg-black/40 backdrop-blur",
                 ].join(" ")}
               >
                 <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9"><path strokeLinecap="round" d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
@@ -850,7 +850,7 @@ export function StoryCanvasEditor({
               <h2 id="discard-title" className="text-[17px] font-semibold">Discard edits?</h2>
               <p className="mt-1.5 text-[13px] text-white/60">Your stickers and drawings will be lost.</p>
               <div className="mt-5 grid gap-2">
-                <button type="button" autoFocus onClick={() => { setConfirmDiscard(false); onCancel(); }} className="h-11 rounded-full bg-[#ff3b5c] text-[14px] font-semibold">Discard</button>
+                <button type="button" autoFocus onClick={() => { setConfirmDiscard(false); onCancel(); }} className="h-11 rounded-full bg-[#e5484d] text-[14px] font-semibold">Discard</button>
                 <button type="button" onClick={() => setConfirmDiscard(false)} className="h-11 rounded-full bg-white/10 text-[14px] font-semibold">Keep editing</button>
               </div>
             </div>
@@ -893,7 +893,7 @@ function PillBtn({ children, onClick, danger, label, disabled }: { children: Rea
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={["z-press h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition disabled:opacity-40", danger ? "text-[#ff6b81] hover:bg-[#ff3b5c]/15" : "hover:bg-white/10"].join(" ")}
+      className={["z-press h-9 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition disabled:opacity-40", danger ? "text-[#ff9592] hover:bg-[#e5484d]/15" : "hover:bg-white/10"].join(" ")}
     >
       {children}
     </button>
@@ -967,7 +967,7 @@ function LinkTool({ onSubmit, onClose }: { onSubmit: (url: string, label?: strin
     <Sheet title="Link" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); if (normalized) onSubmit(normalized, label.trim() || undefined); }} className="space-y-3">
         <input autoFocus inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com" className={darkInput} aria-label="URL" aria-invalid={Boolean(url) && !normalized} />
-        {url && !normalized ? <p className="text-[12px] text-[#ff6b81]">Enter a valid web address</p> : null}
+        {url && !normalized ? <p className="text-[12px] text-[#ff9592]">Enter a valid web address</p> : null}
         <input value={label} onChange={(e) => setLabel(e.target.value.slice(0, 30))} placeholder="Sticker text (optional)" className={darkInput} aria-label="Sticker text" />
         <button type="submit" disabled={!normalized} className="h-11 w-full rounded-full bg-white text-[14px] font-semibold text-black disabled:opacity-40">Add link</button>
       </form>

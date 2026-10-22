@@ -54,7 +54,7 @@ export function LikersModal({
   return (
     <Modal open={open} title={t(title)} onClose={onClose} layer={layer}>
       {error ? (
-        <p className="px-1 py-4 text-sm text-[var(--z-accent)]">{error}</p>
+        <p className="px-1 py-4 text-sm text-[var(--z-accent-text)]">{error}</p>
       ) : items === null ? (
         <UserRowSkeleton count={4} />
       ) : items.length === 0 ? (

@@ -150,7 +150,7 @@ function StatusTicks({
         viewBox="0 0 18 12"
         className={[
           "h-3 w-[14px]",
-          seen ? "text-[var(--z-accent)]" : "text-white/70",
+          seen ? "text-[var(--z-accent-text)]" : "text-white/70",
         ].join(" ")}
         fill="none"
         stroke="currentColor"
@@ -293,7 +293,7 @@ function MusicCard({
           <span
             className={[
               "flex h-full w-full items-center justify-center",
-              own ? "text-white/85" : "text-[var(--z-accent)]",
+              own ? "text-white/85" : "text-[var(--z-accent-text)]",
             ].join(" ")}
           >
             <MusicIcon size={16} />
@@ -334,7 +334,7 @@ function MusicCard({
           "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95",
           own
             ? "bg-white/20"
-            : "bg-[var(--z-accent-soft)] text-[var(--z-accent)]",
+            : "bg-[var(--z-accent-soft)] text-[var(--z-accent-text)]",
         ].join(" ")}
         aria-label={playing ? "Pause" : "Play"}
         onClick={() => {
@@ -464,7 +464,7 @@ function VoicePlayer({
           "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95",
           own
             ? "bg-white/20"
-            : "bg-[var(--z-accent-soft)] text-[var(--z-accent)]",
+            : "bg-[var(--z-accent-soft)] text-[var(--z-accent-text)]",
         ].join(" ")}
         aria-label={playing ? "Pause" : "Play"}
         onClick={() => {
@@ -869,7 +869,7 @@ function MessageBubble({
           </p>
         ) : null}
         {showSenderName && !own ? (
-          <p className="mb-0.5 px-0.5 text-[11px] font-semibold text-[var(--z-accent)]">
+          <p className="mb-0.5 px-0.5 text-[11px] font-semibold text-[var(--z-accent-text)]">
             {senderName}
           </p>
         ) : null}

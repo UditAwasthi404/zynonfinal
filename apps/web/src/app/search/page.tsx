@@ -242,7 +242,7 @@ export default function SearchPage() {
                     <motion.span
                       layoutId="z-search-tab-pill"
                       transition={{ type: "spring", stiffness: 400, damping: 28 }}
-                      className="pointer-events-none absolute inset-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_6px_16px_-4px_rgba(215,25,33,0.45)]"
+                      className="pointer-events-none absolute inset-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_6px_16px_-4px_var(--z-glow)]"
                     />
                   ) : null}
                   <span className="relative z-10">{t(label)}</span>
@@ -271,7 +271,7 @@ export default function SearchPage() {
                   viewBox="0 0 24 24"
                   width="18"
                   height="18"
-                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--z-accent)]"
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--z-accent-text)]"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.8"
