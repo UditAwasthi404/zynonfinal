@@ -35,32 +35,32 @@ export function HomeDiscover() {
 
   return (
     <section
-      className="mb-3 overflow-hidden border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)] z-enter"
+      className="mb-6 overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)] z-enter"
       aria-label="Discover"
     >
-      <div className="flex items-center justify-between border-b-[1.5px] border-[var(--z-border)] px-3 py-2.5">
+      <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <div>
-          <p className="z-glyph">Radar</p>
-          <p className="text-[12px] text-[var(--z-muted)]">From Explore</p>
+          <p className="text-[15px] font-semibold">Radar</p>
+          <p className="text-[12px] text-[var(--z-muted)]">Trending on Explore</p>
         </div>
         <Link
           href="/explore"
-          className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[var(--z-text)] underline decoration-[var(--z-accent)] decoration-2 underline-offset-4"
+          className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-[var(--z-accent-text)] transition hover:bg-[var(--z-accent-soft)]"
         >
-          All
+          See all
         </Link>
       </div>
 
-      <div className="grid grid-cols-4 gap-[2px] bg-[var(--z-border-strong)] p-[2px] sm:grid-cols-4">
+      <div className="grid grid-cols-4 gap-2 p-3 pt-2 sm:grid-cols-4">
         {loading && items.length === 0
           ? Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} className="aspect-[3/4] !rounded-none" />
+              <Skeleton key={i} className="aspect-[3/4] rounded-[14px]" />
             ))
           : items.slice(0, 4).map((post) => (
               <Link
                 key={post.id}
                 href={postPath(post.id)}
-                className="group relative aspect-[3/4] overflow-hidden bg-[var(--z-bg)] one-press"
+                className="group relative aspect-[3/4] overflow-hidden rounded-[14px] bg-[var(--z-surface-soft)] one-press"
               >
                 <MediaFrame
                   src={post.imageUrl}
@@ -71,7 +71,7 @@ export function HomeDiscover() {
                   className="transition duration-300 group-hover:scale-105"
                 />
                 {(post.mediaType === "VIDEO" || post.isReel) ? (
-                  <span className="absolute left-1 top-1 border border-[var(--z-border-strong)] bg-[var(--z-accent)] px-1 py-0.5 text-[9px] font-extrabold uppercase text-[var(--z-accent-ink)]">
+                  <span className="absolute left-1.5 top-1.5 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
                     Reel
                   </span>
                 ) : null}

@@ -16,6 +16,9 @@ import { AppShell } from "@/components/layout/app-shell";
 import { MusicPreviewPlayer } from "@/components/music/music-preview-player";
 import { musicSourceUrl } from "@/components/create/music-search-picker";
 import { Avatar } from "./avatar";
+import { InviteBadge } from "./invite-badge";
+import { useContextMenu } from "@/components/ui/context-menu";
+import { toast } from "@/components/ui/toaster";
 import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
 import { HighlightsRow } from "@/components/stories/highlights-row";
@@ -42,6 +45,32 @@ function profilePostsKey(username: string) {
 
 export function ProfileView({ username }: { username: string }) {
   const router = useRouter();
+  const [profileForMenu, setProfileForMenu] = useState<{ username: string; isOwn: boolean } | null>(null);
+  const profileMenu = useContextMenu(() => {
+    const p = profileForMenu;
+    if (!p) return [];
+    const url = `${window.location.origin}/${p.username}`;
+    return [
+      {
+        label: t("Copy profile link"),
+        onSelect: () => {
+          void navigator.clipboard
+            ?.writeText(url)
+            .then(() => toast.message(t("Link copied"), 1800))
+            .catch(() => toast.error(t("Couldn’t copy link")));
+        },
+      },
+      ...("share" in navigator
+        ? [{ label: t("Share profile…"), onSelect: () => void navigator.share({ url, title: `@${p.username}` }).catch(() => {}) }]
+        : []),
+      {
+        label: t("Message"),
+        onSelect: () => router.push(`/messages?to=${encodeURIComponent(p.username)}`),
+        disabled: p.isOwn,
+      },
+      ...(p.isOwn ? [{ label: t("Edit profile"), onSelect: () => setEditOpen(true) }] : []),
+    ];
+  });
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const t = useT();
@@ -237,7 +266,7 @@ export function ProfileView({ username }: { username: string }) {
         </p>
         <Link
           href={`/${user.username}`}
-          className="mt-6 text-sm font-semibold text-[var(--z-accent)]"
+          className="mt-6 text-sm font-semibold text-[var(--z-accent-text)]"
         >
           {t("Go to your profile")}
         </Link>
@@ -248,15 +277,27 @@ export function ProfileView({ username }: { username: string }) {
   return (
     <AppShell onCreate={() => setNewPostOpen(true)}>
       <main className="z-main-wide z-enter pb-20">
-        <SpotlightCard className="relative mb-8 overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border-strong)] bg-[var(--z-surface)] p-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),var(--z-shadow)] sm:p-8">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-36 overflow-hidden opacity-65">
+        <SpotlightCard className="relative mb-10 overflow-hidden rounded-[var(--z-radius-xl)] border border-[var(--z-border)] bg-[var(--z-surface)] px-6 pb-8 pt-10 shadow-[var(--z-shadow-soft)] sm:px-10 sm:pb-10 sm:pt-12">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden opacity-50"
+            style={{
+              maskImage: "linear-gradient(to bottom, black 0%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 0%, transparent 100%)",
+            }}
+          >
             <AuroraShaderCanvas intensity={0.7} />
           </div>
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-[image:var(--z-grad-primary)] opacity-85"
-          />
           <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-10 md:gap-14">
+            <div
+              className="shrink-0"
+              {...profileMenu.bind}
+              onPointerEnter={() => setProfileForMenu({ username: profile.username, isOwn: profile.isOwnProfile })}
+              onFocus={() => setProfileForMenu({ username: profile.username, isOwn: profile.isOwnProfile })}
+              onPointerDown={(e) => {
+                setProfileForMenu({ username: profile.username, isOwn: profile.isOwnProfile });
+                profileMenu.bind.onPointerDown(e);
+              }}
+            >
             <Tilt3DCard maxTilt={7} className="shrink-0">
               {profile.isOwnProfile ? (
                 <button
@@ -293,9 +334,10 @@ export function ProfileView({ username }: { username: string }) {
                 </div>
               )}
             </Tilt3DCard>
+            </div>
+            {profileMenu.element}
 
             <div className="min-w-0 w-full flex-1 text-center sm:pt-1 sm:text-left">
-              <p className="z-glyph mb-2">{t("Profile")}</p>
               <div className="flex flex-col items-center gap-4 sm:items-start md:flex-row md:flex-wrap md:items-center">
                 <h1 className="flex items-center gap-2 font-display text-[1.75rem] font-bold tracking-[-0.03em]">
                   {profile.isPrivate ? (
@@ -450,6 +492,7 @@ export function ProfileView({ username }: { username: string }) {
                   </p>
                 ) : null}
                 <CampusBadges username={profile.username} />
+                <InviteBadge count={profile.invitesCount} />
               </div>
 
               {profile.profileMusicVideoId && profile.profileMusicTitle ? (

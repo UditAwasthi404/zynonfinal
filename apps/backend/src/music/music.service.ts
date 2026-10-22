@@ -21,6 +21,12 @@ import {
 
 export type { MusicTrackDto } from './music.normalize';
 
+export type MusicSuggestionSection = {
+  id: 'trending' | 'india';
+  title: string;
+  tracks: MusicTrackDto[];
+};
+
 export type MusicImportResult = {
   track: MusicTrackDto;
   /** Durable URL (Cloudinary / bucket) — safe to store on a reel. */
@@ -31,6 +37,7 @@ export type MusicImportResult = {
 };
 
 const SEARCH_TTL_MS = 10 * 60_000;
+const SUGGEST_TTL_MS = 30 * 60_000;
 const IMPORT_TTL_MS = 24 * 60 * 60_000;
 const CACHE_MAX = 300;
 const FETCH_TIMEOUT_MS = 6_000;
@@ -72,6 +79,10 @@ class TtlCache<T> {
 export class MusicService {
   private readonly log = new Logger(MusicService.name);
   private readonly searchCache = new TtlCache<MusicTrackDto[]>(SEARCH_TTL_MS);
+  private readonly suggestCache = new TtlCache<MusicSuggestionSection[]>(
+    SUGGEST_TTL_MS,
+    4,
+  );
   private readonly importCache = new TtlCache<MusicImportResult>(IMPORT_TTL_MS);
 
   constructor(
@@ -103,6 +114,70 @@ export class MusicService {
     }
     this.searchCache.set(key, items);
     return items;
+  }
+
+  /**
+   * Picker suggestions shown before the user types: Deezer's worldwide chart
+   * and a "Bollywood Top 50" playlist, each falling back to curated searches
+   * (Deezer → iTunes via `search`). Cached for 30 minutes.
+   */
+  async suggestions(limit = 15): Promise<MusicSuggestionSection[]> {
+    const max = Math.min(Math.max(limit, 1), 25);
+    const key = String(max);
+    const cached = this.suggestCache.get(key);
+    if (cached) return cached;
+
+    const [trending, india] = await Promise.all([
+      this.firstNonEmpty([
+        () => this.deezerTracks('https://api.deezer.com/chart/0/tracks', max),
+        () => this.search('the weeknd', max),
+      ]),
+      this.firstNonEmpty([
+        () => this.deezerPlaylistByName('Bollywood Top 50', max),
+        () => this.search('bollywood hits', max),
+        () => this.search('arijit singh', max),
+      ]),
+    ]);
+    const sections: MusicSuggestionSection[] = [];
+    if (trending.length) sections.push({ id: 'trending', title: 'Trending', tracks: trending });
+    if (india.length) sections.push({ id: 'india', title: 'Popular in India', tracks: india });
+    // Don't cache an empty result: providers may just be briefly down.
+    if (sections.length) this.suggestCache.set(key, sections);
+    return sections;
+  }
+
+  private async firstNonEmpty(
+    sources: Array<() => Promise<MusicTrackDto[]>>,
+  ): Promise<MusicTrackDto[]> {
+    for (const load of sources) {
+      try {
+        const rows = await load();
+        if (rows.length) return rows;
+      } catch (err) {
+        this.log.warn(`Music suggestions source failed: ${errMsg(err)}`);
+      }
+    }
+    return [];
+  }
+
+  private async deezerTracks(url: string, limit: number) {
+    const json = await this.getJson<{ data?: unknown; error?: unknown }>(
+      `${url}?limit=${limit + 5}`,
+    );
+    if (json.error) throw new Error('Deezer returned an error payload');
+    return normalizeTrackList<DeezerTrack>(json.data, normalizeDeezerTrack, limit);
+  }
+
+  private async deezerPlaylistByName(name: string, limit: number) {
+    const params = new URLSearchParams({ q: name, limit: '5' });
+    const found = await this.getJson<{ data?: Array<{ id?: number; title?: string }> }>(
+      `https://api.deezer.com/search/playlist?${params}`,
+    );
+    const pl =
+      found.data?.find((p) => p.title?.toLowerCase() === name.toLowerCase()) ??
+      found.data?.[0];
+    if (!pl?.id) return [];
+    return this.deezerTracks(`https://api.deezer.com/playlist/${pl.id}/tracks`, limit);
   }
 
   /** Fresh metadata (and a fresh signed preview URL) for one track. */

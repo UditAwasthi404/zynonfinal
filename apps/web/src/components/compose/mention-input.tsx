@@ -131,7 +131,7 @@ export function MentionInput({
         onSelect={refreshCaret}
         onKeyDown={onKeyDown}
         className={[
-          "h-10 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm outline-none focus:border-[var(--z-accent)] focus:ring-2 focus:ring-[var(--z-ring)]",
+          "h-11 w-full rounded-full border border-transparent bg-[var(--z-surface-soft)] px-4 text-[14px] outline-none transition-colors placeholder:text-[var(--z-muted)] focus:border-[var(--z-border-strong)] focus:bg-[var(--z-surface)] focus:ring-2 focus:ring-[var(--z-ring)]",
           className,
         ].join(" ")}
         autoComplete="off"
@@ -140,7 +140,7 @@ export function MentionInput({
       {open && suggestions.length > 0 ? (
         <ul
           role="listbox"
-          className="absolute bottom-full left-0 z-40 mb-2 max-h-56 w-full min-w-[240px] overflow-auto rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-surface)] py-1 shadow-[var(--z-shadow)]"
+          className="absolute bottom-full left-0 z-40 mb-2 max-h-56 w-full min-w-[240px] overflow-auto rounded-[18px] border border-[var(--z-border)] bg-[var(--z-surface)] p-1 shadow-[var(--z-shadow)]"
         >
           {suggestions.map((s, i) => (
             <li key={s.username}>

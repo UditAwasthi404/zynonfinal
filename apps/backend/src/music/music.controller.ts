@@ -31,6 +31,13 @@ export class MusicController {
     return this.music.search(q, limit);
   }
 
+  /** Pre-search suggestions for the picker (Trending, Popular in India). */
+  @Get('suggestions')
+  suggestions(@Query('limit') limitRaw?: string) {
+    const limit = Math.min(Math.max(Number(limitRaw) || 15, 1), 25);
+    return this.music.suggestions(limit);
+  }
+
   /** Copy a track's preview into our storage; returns a durable audioUrl. */
   @Post('import')
   @HttpCode(200)

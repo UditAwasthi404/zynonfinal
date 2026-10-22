@@ -63,14 +63,49 @@ function apiUrl() {
   return getApiBaseUrl();
 }
 
+const TECHNICAL_MSG =
+  /(failed to (fetch|execute)|networkerror|typeerror|referenceerror|syntaxerror|cannot read|undefined is not|is not a function|prisma|econn|etimedout|socket hang up|internal server error|unexpected token|\bat \S+:\d+|stack|sql|cloudinary|deezer|itunes|load failed|aborterror|\{|\})/i;
+
+/** Friendly copy for an HTTP status when the server message isn't usable. */
+function friendlyForStatus(status: number): string {
+  if (status === 0) return "You seem to be offline. Check your connection and try again.";
+  if (status === 401) return "Your session expired. Please log in again.";
+  if (status === 403) return "You don't have permission to do that.";
+  if (status === 404) return "We couldn't find that. It may have been removed.";
+  if (status === 408 || status === 504) return "That took too long. Please try again.";
+  if (status === 413) return "That file is too large.";
+  if (status === 429) return "You're doing that too often. Wait a moment and try again.";
+  return "Something went wrong on our side. Please try again.";
+}
+
+/** True when a message is safe and meaningful to show to a user. */
+export function isUserFacingMessage(message: unknown): message is string {
+  return (
+    typeof message === "string" &&
+    message.trim().length > 0 &&
+    message.length <= 160 &&
+    !TECHNICAL_MSG.test(message)
+  );
+}
+
 export class ApiError extends Error {
   status: number;
   details: unknown;
+  /** Original (possibly technical) message — for logs only, never UI. */
+  rawMessage: string;
 
   constructor(message: string, status: number, details?: unknown) {
-    super(message);
+    const safe =
+      status < 500 && status !== 0 && isUserFacingMessage(message)
+        ? message
+        : friendlyForStatus(status);
+    super(safe);
     this.status = status;
     this.details = details;
+    this.rawMessage = message;
+    if (safe !== message && typeof console !== "undefined") {
+      console.warn(`[api] ${status}:`, message);
+    }
   }
 }
 
@@ -135,6 +170,50 @@ async function refreshTokens(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Requests that are safe to replay transparently: reads, idempotent toggles
+ * (like/save/follow/pin/react) and message sends that carry a clientId (the
+ * server returns the stored message on a duplicate clientId).
+ */
+const IDEMPOTENT_TOGGLE = /\/(like|save|follow|pin|react|vote)$/;
+function isRetrySafe(method: string, path: string, body: unknown) {
+  if (method === "GET" || method === "HEAD") return true;
+  const bare = path.split("?")[0];
+  if ((method === "POST" || method === "DELETE") && IDEMPOTENT_TOGGLE.test(bare)) return true;
+  if (method === "POST" && /^\/messages\/[^/]+$/.test(bare)) {
+    return Boolean(body && typeof body === "object" && (body as { clientId?: unknown }).clientId);
+  }
+  return false;
+}
+
+const TRANSIENT = new Set([408, 429, 502, 503, 504]);
+
+/**
+ * Optimistic UI's safety net: retry transient failures (network drop,
+ * 429/5xx gateway errors) a couple of times with jittered backoff before
+ * surfacing an error, so a flaky connection doesn't roll back a like or a
+ * send. Offline requests are left to the offline mutation queue.
+ */
+async function fetchWithSilentRetry(url: string, init: RequestInit, retries: number) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      if (attempt < retries && TRANSIENT.has(res.status)) {
+        const ra = Number(res.headers.get("retry-after"));
+        await sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 4000) : backoff(attempt));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      if (attempt >= retries || offline || !(err instanceof TypeError)) throw err;
+      await sleep(backoff(attempt));
+    }
+  }
+}
+const backoff = (n: number) => 350 * 2 ** n + Math.random() * 200;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -151,11 +230,16 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers["If-None-Match"] = options.ifNoneMatch;
   }
 
-  const res = await fetch(`${apiUrl()}${path}`, {
-    method: options.method ?? "GET",
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  const method = options.method ?? "GET";
+  const res = await fetchWithSilentRetry(
+    `${apiUrl()}${path}`,
+    {
+      method,
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    },
+    isRetrySafe(method, path, options.body) ? 2 : 0,
+  );
 
   if (res.status === 304) {
     return undefined as T;
@@ -659,6 +743,13 @@ export const api = {
     return request<MusicSearchItem[]>(`/music/search?${params}`);
   },
 
+  /** Picker suggestions (Trending / Popular in India) shown before typing. */
+  musicSuggestions(limit = 15) {
+    return request<
+      Array<{ id: string; title: string; tracks: MusicSearchItem[] }>
+    >(`/music/suggestions?limit=${limit}`);
+  },
+
   /** Copy a track preview into Zynon storage → durable audioUrl. */
   importMusic(source: MusicSearchItem["source"], id: string) {
     return request<{
@@ -820,6 +911,21 @@ export const api = {
     if (q?.trim()) params.set("q", q.trim());
     const qs = params.toString();
     return request<Community[]>(`/communities${qs ? `?${qs}` : ""}`);
+  },
+
+  /** Same-college people you don't follow yet (onboarding / suggestions). */
+  classmates(limit = 20) {
+    return request<(ProfileListUser & { community: { name: string; slug: string } | null })[]>(
+      `/communities/mine/classmates?limit=${limit}`,
+    );
+  },
+
+  /** Record the invite link you signed up through (one-shot, server-validated). */
+  setInvitedBy(username: string) {
+    return request<{ recorded: boolean }>("/profiles/me/invited-by", {
+      method: "POST",
+      body: { username },
+    });
   },
 
   myCommunities() {
@@ -1282,6 +1388,20 @@ export const api = {
   deleteComment(postId: string, commentId: string) {
     return request<{ success: true }>(
       `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  pinComment(postId: string, commentId: string) {
+    return request<{ pinnedCommentId: string | null }>(
+      `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}/pin`,
+      { method: "POST" },
+    );
+  },
+
+  unpinComment(postId: string) {
+    return request<{ pinnedCommentId: string | null }>(
+      `/posts/${encodeURIComponent(postId)}/comments/pin`,
       { method: "DELETE" },
     );
   },
@@ -2321,3 +2441,13 @@ export type Friendship = {
   conversationId: string | null;
   streak: number;
 };
+
+/**
+ * User-facing message for any thrown value. ApiError messages are already
+ * sanitized; anything else (TypeError, DOMException…) gets `fallback`.
+ */
+export function friendlyError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) return err.message;
+  if (err) console.warn("[zynon]", err);
+  return fallback;
+}

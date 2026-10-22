@@ -6,6 +6,8 @@ import { useState } from "react";
 import type { CommentItem } from "@/lib/types";
 import { Avatar } from "@/components/profile/avatar";
 import { formatPostTime } from "./comment-tree";
+import { useContextMenu, type ContextMenuItem } from "@/components/ui/context-menu";
+import { toast } from "@/components/ui/toaster";
 
 /** Visual nest depth cap — deeper replies stay indented at this level. */
 const MAX_INDENT_DEPTH = 3;
@@ -16,12 +18,15 @@ export function CommentThread({
   onReply,
   onDelete,
   onToggleLike,
+  onTogglePin,
 }: {
   comments: CommentItem[];
   depth?: number;
   onReply: (comment: CommentItem) => void;
   onDelete: (comment: CommentItem) => void;
   onToggleLike?: (comment: CommentItem) => void;
+  /** Post author only: pin/unpin a top-level comment. */
+  onTogglePin?: (comment: CommentItem) => void;
 }) {
   return (
     <ul
@@ -38,6 +43,7 @@ export function CommentThread({
           onReply={onReply}
           onDelete={onDelete}
           onToggleLike={onToggleLike}
+          onTogglePin={depth === 0 ? onTogglePin : undefined}
         />
       ))}
     </ul>
@@ -50,25 +56,53 @@ function CommentRow({
   onReply,
   onDelete,
   onToggleLike,
+  onTogglePin,
 }: {
   comment: CommentItem;
   depth: number;
   onReply: (comment: CommentItem) => void;
   onDelete: (comment: CommentItem) => void;
   onToggleLike?: (comment: CommentItem) => void;
+  onTogglePin?: (comment: CommentItem) => void;
 }) {
   const t = useT();
   const [expanded, setExpanded] = useState(depth < 2);
   const replies = comment.replies ?? [];
   const nestNext = depth < MAX_INDENT_DEPTH;
   const pending = comment.id.startsWith("tmp-");
+  const menu = useContextMenu(() =>
+    pending
+      ? []
+      : ([
+          { label: t("Reply"), onSelect: () => onReply(comment) },
+          ...(onToggleLike
+            ? [{ label: comment.likedByViewer ? t("Unlike") : t("Like"), onSelect: () => onToggleLike(comment) }]
+            : []),
+          {
+            label: t("Copy text"),
+            onSelect: () => {
+              void navigator.clipboard
+                ?.writeText(comment.text)
+                .then(() => toast.message(t("Copied"), 1500))
+                .catch(() => undefined);
+            },
+          },
+          ...(onTogglePin
+            ? [{ label: comment.isPinned ? t("Unpin") : t("Pin to top"), onSelect: () => onTogglePin(comment) }]
+            : []),
+          ...(comment.isOwn
+            ? (["separator", { label: t("Delete"), danger: true, onSelect: () => onDelete(comment) }] as ContextMenuItem[])
+            : []),
+        ] as ContextMenuItem[]),
+  );
 
   return (
     <li
       className={["min-w-0 transition-opacity", pending ? "opacity-60" : ""].join(" ")}
       aria-busy={pending || undefined}
     >
-      <div className="flex min-w-0 gap-2.5">
+      {menu.element}
+      <div className="flex min-w-0 gap-2.5" {...menu.bind}>
         <Link
           href={`/${comment.author.username}`}
           className="shrink-0 pt-0.5"
@@ -81,6 +115,12 @@ function CommentRow({
           />
         </Link>
         <div className="min-w-0 flex-1 overflow-hidden">
+          {comment.isPinned ? (
+            <p className="mb-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--z-muted)]">
+              <svg viewBox="0 0 24 24" className="h-3 w-3" fill="currentColor" aria-hidden><path d="M16 3a1 1 0 0 1 .7 1.7L15 6.4v4.2l2.7 2.7a1 1 0 0 1-.7 1.7h-4v6l-1 1-1-1v-6H7a1 1 0 0 1-.7-1.7L9 10.6V6.4L7.3 4.7A1 1 0 0 1 8 3h8Z" /></svg>
+              {t("Pinned by author")}
+            </p>
+          ) : null}
           <p className="text-sm leading-snug break-words">
             <Link
               href={`/${comment.author.username}`}
@@ -109,6 +149,15 @@ function CommentRow({
                 onClick={() => onReply(comment)}
               >
                 {t("Reply")}
+              </button>
+            ) : null}
+            {onTogglePin && !pending ? (
+              <button
+                type="button"
+                className="hover:text-[var(--z-text)]"
+                onClick={() => onTogglePin(comment)}
+              >
+                {comment.isPinned ? t("Unpin") : t("Pin")}
               </button>
             ) : null}
             {comment.isOwn && !pending ? (

@@ -7,7 +7,7 @@ export default function SignupPage() {
       brandLede="One place for the people you actually keep up with."
       eyebrow="Get started"
       titleTop="Create your"
-      titleBottom="Account"
+      titleBottom="account"
       lede="Posts, profiles, and live chat in one account."
       metaTop="Posts, profiles,"
       metaBottom="and live chat."

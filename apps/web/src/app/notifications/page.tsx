@@ -21,9 +21,10 @@ import { LoadingScreen } from "@/components/ui/loading-screen";
 import { CollabInvites } from "@/components/notifications/collab-invites";
 import {
   SpotlightCard,
-  SplitTextReveal,
 } from "@/components/ui/animmaster/animmaster-effects";
 import type { ReactNode } from "react";
+import { WeeklyRecapCard } from "@/components/notifications/weekly-recap-card";
+import { useContextMenu } from "@/components/ui/context-menu";
 import {
   BlendIcon,
   GradCapIcon,
@@ -90,8 +91,19 @@ function notificationCopy(n: NotificationItem, t: TFn) {
       return n.preview
         ? t("{name} commented: {preview}", { name, preview })
         : t("{name} commented on your post", { name });
-    case "FOLLOW":
-      return t("{name} started following you", { name });
+    case "FOLLOW": {
+      const actors = n.aggregation?.actors ?? [n.actor];
+      const count = n.aggregation?.count ?? 1;
+      if (count <= 1 || actors.length < 2) return t("{name} started following you", { name });
+      if (count === 2) {
+        return t("{a} and {b} started following you", { a: actorName(actors[0]!), b: actorName(actors[1]!) });
+      }
+      return t("{a}, {b} and {count} others started following you", {
+        a: actorName(actors[0]!),
+        b: actorName(actors[1]!),
+        count: String(count - 2),
+      });
+    }
     case "FOLLOW_REQUEST":
       return t("{name} requested to follow you", { name });
     case "FOLLOW_ACCEPT":
@@ -137,6 +149,20 @@ function notificationHref(n: NotificationItem) {
 }
 
 export default function NotificationsPage() {
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  useEffect(() => setHidden(readHidden()), []);
+  const hide = useCallback((id: string) => {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      try {
+        localStorage.setItem(HIDDEN_KEY, JSON.stringify([...next].slice(-500)));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
   const router = useRouter();
   const t = useT();
   const { user, loading: authLoading } = useAuth();
@@ -194,7 +220,7 @@ export default function NotificationsPage() {
         <header className="z-page-header">
           <div>
             <h1 className="z-page-title">
-              <SplitTextReveal text={t("Notifications")} gradientLastWord />
+              {t("Notifications")}
             </h1>
             <p className="z-page-sub">{t("Likes, comments, follows and invites")}</p>
           </div>
@@ -215,6 +241,7 @@ export default function NotificationsPage() {
             </Button>
           ) : null}
         </header>
+        <WeeklyRecapCard />
 
         <QuietChip />
         <CollabInvites />
@@ -238,19 +265,137 @@ export default function NotificationsPage() {
           />
         ) : (
           <div className="space-y-5">
-            {groupByAge(items).map((section) => (
+            {groupByAge(collapseFollows(items)).map((section) => (
               <section key={section.label} aria-label={t(section.label)}>
-                <h2 className="mb-2 px-1 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--z-muted)]">
+                <h2 className="mb-2.5 px-1 text-[13px] font-semibold text-[var(--z-muted)]">
                   {t(section.label)}
                 </h2>
-                <SpotlightCard className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),var(--z-shadow-soft)]">
+                <SpotlightCard className="overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
                   <ul>
-                  {section.items.map((n) => (
-                    <li key={n.id}>
+                  {section.items
+                    .filter((n) => !hidden.has(n.id))
+                    .map((n) => (
+                      <NotificationRow key={n.id} n={n} onHide={hide} />
+                    ))}
+                  </ul>
+                </SpotlightCard>
+              </section>
+            ))}
+          </div>
+        )}
+
+        <InfiniteSentinel
+          enabled={Boolean(cursor) && !loading && !error}
+          busy={loadingMore}
+          onMore={() => void load(false)}
+        />
+      </main>
+    </AppShell>
+  );
+}
+
+/** Instagram-style buckets: Today, Yesterday, This week, This month, Earlier. */
+/**
+ * Coalesce follow notifications that land in the same age bucket into one
+ * row ("A, B and 3 others started following you"), de-duplicating people
+ * who unfollowed and followed again. Unread if any member is unread.
+ */
+function collapseFollows(list: NotificationItem[]): NotificationItem[] {
+  const out: NotificationItem[] = [];
+  const lead = new Map<string, NotificationItem>();
+  for (const n of list) {
+    if (n.type !== "FOLLOW") {
+      out.push(n);
+      continue;
+    }
+    const bucket = ageBucket(n.createdAt);
+    const head = lead.get(bucket);
+    if (!head) {
+      const copy: NotificationItem = {
+        ...n,
+        aggregation: { target: "post", count: 1, actors: [n.actor], othersCount: 0 },
+      };
+      lead.set(bucket, copy);
+      out.push(copy);
+      continue;
+    }
+    const agg = head.aggregation!;
+    if (!agg.actors.some((a) => a.username === n.actor.username)) {
+      agg.actors.push(n.actor);
+      agg.count += 1;
+      agg.othersCount = Math.max(0, agg.count - 2);
+    }
+    if (!n.readAt) head.readAt = null;
+  }
+  return out;
+}
+
+/** Same buckets as groupByAge so a merged row never spans two sections. */
+function ageBucket(iso: string) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const t0 = start.getTime();
+  const day = 86_400_000;
+  const t = new Date(iso).getTime();
+  return t >= t0 ? "today" : t >= t0 - day ? "yesterday" : t >= t0 - 7 * day ? "week" : t >= t0 - 30 * day ? "month" : "older";
+}
+
+function groupByAge(list: NotificationItem[]) {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const day = 86_400_000;
+  const t0 = startOfToday.getTime();
+  const order = ["Today", "Yesterday", "This week", "This month", "Earlier"];
+  const buckets = new Map<string, NotificationItem[]>();
+  for (const n of list) {
+    const t = new Date(n.createdAt).getTime();
+    const label =
+      t >= t0
+        ? "Today"
+        : t >= t0 - day
+          ? "Yesterday"
+          : t >= t0 - 7 * day
+            ? "This week"
+            : t >= t0 - 30 * day
+              ? "This month"
+              : "Earlier";
+    const arr = buckets.get(label) ?? [];
+    arr.push(n);
+    buckets.set(label, arr);
+  }
+  return order
+    .filter((label) => buckets.has(label))
+    .map((label) => ({ label, items: buckets.get(label)! }));
+}
+
+const HIDDEN_KEY = "zynon.hiddenNotifications";
+
+function readHidden(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+/** One notification with a right-click / long-press menu. */
+function NotificationRow({ n, onHide }: { n: NotificationItem; onHide: (id: string) => void }) {
+  const t = useT();
+  const router = useRouter();
+  const menu = useContextMenu(() => [
+    { label: t("Open"), onSelect: () => router.push(notificationHref(n)) },
+    { label: t("View @{u}", { u: n.actor.username }), onSelect: () => router.push(`/${n.actor.username}`) },
+    "separator",
+    { label: t("Hide this notification"), danger: true, onSelect: () => onHide(n.id) },
+  ]);
+  return (
+    <li>
+      {menu.element}
                       <Link
+                        {...menu.bind}
                         href={notificationHref(n)}
                         className={[
-                          "flex items-start gap-3 border-b border-[var(--z-border)] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--z-hover)]",
+                          "flex items-start gap-3.5 rounded-[18px] px-3.5 py-3.5 transition-colors hover:bg-[var(--z-hover)]",
                           n.readAt ? "" : "bg-[var(--z-accent-soft)]/50",
                         ].join(" ")}
                       >
@@ -297,53 +442,9 @@ export default function NotificationsPage() {
                           </p>
                         </div>
                         {!n.readAt ? (
-                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_0_8px_rgba(215,25,33,0.65)]" />
+                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--z-accent)]" />
                         ) : null}
                       </Link>
-                    </li>
-                  ))}
-                  </ul>
-                </SpotlightCard>
-              </section>
-            ))}
-          </div>
-        )}
-
-        <InfiniteSentinel
-          enabled={Boolean(cursor) && !loading && !error}
-          busy={loadingMore}
-          onMore={() => void load(false)}
-        />
-      </main>
-    </AppShell>
+    </li>
   );
-}
-
-/** Instagram-style buckets: Today, Yesterday, This week, This month, Earlier. */
-function groupByAge(list: NotificationItem[]) {
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const day = 86_400_000;
-  const t0 = startOfToday.getTime();
-  const order = ["Today", "Yesterday", "This week", "This month", "Earlier"];
-  const buckets = new Map<string, NotificationItem[]>();
-  for (const n of list) {
-    const t = new Date(n.createdAt).getTime();
-    const label =
-      t >= t0
-        ? "Today"
-        : t >= t0 - day
-          ? "Yesterday"
-          : t >= t0 - 7 * day
-            ? "This week"
-            : t >= t0 - 30 * day
-              ? "This month"
-              : "Earlier";
-    const arr = buckets.get(label) ?? [];
-    arr.push(n);
-    buckets.set(label, arr);
-  }
-  return order
-    .filter((label) => buckets.has(label))
-    .map((label) => ({ label, items: buckets.get(label)! }));
 }

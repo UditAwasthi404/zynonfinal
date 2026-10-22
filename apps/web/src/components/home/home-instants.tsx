@@ -36,7 +36,7 @@ export function HomeInstants() {
 
   return (
     <section
-      className="relative rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),var(--z-shadow-soft)] z-enter"
+      className="relative z-section z-enter"
       aria-label="Instants"
     >
       <div className="mb-3 flex items-center justify-between">
@@ -58,7 +58,7 @@ export function HomeInstants() {
         <button
           type="button"
           onClick={() => setCapturing(true)}
-          className="flex w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[14px] bg-[var(--z-surface-soft)] py-3 transition-colors hover:bg-[var(--z-hover)] one-press"
+          className="flex w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] py-3 transition-colors hover:bg-[var(--z-hover)] one-press"
           aria-label="Capture an instant"
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[image:var(--z-grad-primary)] text-white">
@@ -73,7 +73,7 @@ export function HomeInstants() {
           type="button"
           disabled={feed.length === 0}
           onClick={() => setViewing(true)}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-[14px] border border-[var(--z-border)] px-3 text-left transition-colors enabled:hover:bg-[var(--z-hover)]"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] px-3 text-left transition-colors enabled:hover:bg-[var(--z-hover)]"
           aria-label={
             feed.length > 0 ? `View ${feed.length} new instants` : "No new instants"
           }

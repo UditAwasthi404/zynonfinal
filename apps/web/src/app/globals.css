@@ -1,71 +1,73 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(html[data-theme="dark"], html[data-theme="dark"] *));
 
 /*
-  Zynon — Carbon, Chalk & Crimson color system
-  with Apple frosted-glass depth, Google Material 3 elevation, and Instagram social clarity.
+  Zynon — "Soft Studio" design system (see docs/design-system.md)
+  Calm warm-neutral canvas, one coral-rose accent, soft large radii,
+  layered low-contrast shadows, generous 4px-grid spacing, spring motion.
 */
 :root,
 html[data-theme="light"] {
   --font-apple: var(--font-body);
-  --z-bg: #f4f4f2;
+  --z-bg: #fcfcfd;
   --z-bg-elevated: #ffffff;
   --z-surface: #ffffff;
-  --z-surface-soft: #eaeae6;
-  --z-surface-high: #dcdcd6;
-  --z-text: #0b0b0e;
-  --z-muted: #68686e;
-  --z-border: rgba(11, 11, 14, 0.09);
-  --z-border-strong: rgba(11, 11, 14, 0.2);
-  --z-hover: rgba(11, 11, 14, 0.045);
-  --z-accent: #d71921;
-  --z-accent-hover: #b81219;
-  --z-accent-press: #990d13;
-  --z-accent-soft: rgba(215, 25, 33, 0.1);
-  --z-accent-tint: rgba(215, 25, 33, 0.06);
+  --z-surface-soft: #f0f0f3;
+  --z-surface-high: #e8e8ec;
+  --z-text: #1c2024;
+  --z-muted: #60646c;
+  --z-border: rgba(0, 0, 45, 0.09);
+  --z-border-strong: rgba(0, 0, 45, 0.17);
+  --z-hover: rgba(0, 0, 45, 0.035);
+  --z-accent: #5b5bd6;
+  --z-accent-hover: #5151cd;
+  --z-accent-press: #4747c2;
+  --z-accent-soft: rgba(91, 91, 214, 0.1);
+  --z-accent-tint: rgba(91, 91, 214, 0.05);
   --z-accent-ink: #ffffff;
-  --z-secondary: #1c1c1f;
-  --z-tertiary: #68686e;
-  --z-like: #d71921;
-  --z-like-soft: rgba(215, 25, 33, 0.12);
-  --z-danger: #d71921;
-  --z-danger-soft: rgba(215, 25, 33, 0.1);
-  --z-success: #15803d;
-  --z-warning: #b45309;
-  --z-ring: rgba(215, 25, 33, 0.32);
-  --z-ink: #0b0b0e;
+  --z-secondary: #2b2e33;
+  --z-tertiary: #6f727b;
+  --z-like: #e5484d;
+  --z-like-soft: rgba(229, 72, 77, 0.1);
+  --z-danger: #ce2c31;
+  --z-danger-soft: rgba(229, 72, 77, 0.1);
+  --z-success: #218358;
+  --z-warning: #ab6400;
+  --z-ring: rgba(91, 91, 214, 0.35);
+  --z-ink: #1c2024;
   --z-ink-fg: #ffffff;
-  --z-grad-primary: linear-gradient(135deg, #f0242c 0%, #d71921 52%, #a50f15 100%);
-  --z-grad-soft: linear-gradient(135deg, rgba(215, 25, 33, 0.11) 0%, rgba(11, 11, 14, 0.04) 100%);
-  --z-grad-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(247, 247, 245, 0.72) 100%);
-  --z-grad-pill: linear-gradient(135deg, rgba(215, 25, 33, 0.14) 0%, rgba(215, 25, 33, 0.05) 100%);
-  --z-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.1), 0 2px 8px -2px rgba(0, 0, 0, 0.04);
-  --z-shadow-soft: 0 4px 18px -4px rgba(0, 0, 0, 0.05);
-  --z-radius-sm: 10px;
-  --z-radius: 16px;
-  --z-radius-md: 18px;
-  --z-radius-lg: 22px;
+  --z-grad-primary: linear-gradient(180deg, #6363dd 0%, #5b5bd6 100%);
+  --z-grad-soft: linear-gradient(135deg, rgba(91, 91, 214, 0.07) 0%, rgba(0, 0, 45, 0.015) 100%);
+  --z-grad-surface: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
+  --z-grad-pill: linear-gradient(180deg, rgba(91, 91, 214, 0.11) 0%, rgba(91, 91, 214, 0.07) 100%);
+  --z-shadow: 0 1px 2px rgba(0, 0, 45, 0.04), 0 8px 24px -8px rgba(0, 0, 45, 0.08), 0 24px 48px -20px rgba(0, 0, 45, 0.08);
+  --z-shadow-soft: 0 1px 2px rgba(0, 0, 45, 0.04), 0 4px 14px -8px rgba(0, 0, 45, 0.06);
+  --z-radius-sm: 12px;
+  --z-radius: 18px;
+  --z-radius-md: 22px;
+  --z-radius-lg: 28px;
+  --z-radius-xl: 32px;
   --z-radius-full: 9999px;
-  --z-sidebar: 248px;
-  --z-sidebar-collapsed: 72px;
+  /* 4px spacing grid */
+  --z-space-1: 4px;
+  --z-space-2: 8px;
+  --z-space-3: 12px;
+  --z-space-4: 16px;
+  --z-space-5: 20px;
+  --z-space-6: 24px;
+  --z-space-8: 32px;
+  --z-space-10: 40px;
+  --z-space-12: 48px;
+  --z-shadow-lift: 0 2px 4px rgba(16, 16, 24, 0.04), 0 16px 40px -12px rgba(16, 16, 24, 0.14);
+  --z-sidebar: 260px;
+  --z-sidebar-collapsed: 80px;
   --z-content: 630px;
-  --z-pad: 16px;
-  --z-nav-h: 60px;
+  --z-pad: 20px;
+  --z-nav-h: 64px;
   /* Crimson & Monochrome story rings */
-  --z-story-grad: conic-gradient(
-    from 180deg,
-    #0b0b0e 0%,
-    #d71921 32%,
-    #ff3b42 62%,
-    #0b0b0e 100%
-  );
-  --z-story-cf: conic-gradient(
-    from 120deg,
-    #d71921 0%,
-    #ff575d 45%,
-    #0b0b0e 80%,
-    #d71921 100%
-  );
-  --z-create-grad: linear-gradient(135deg, #f0242c 0%, #d71921 55%, #a50f15 100%);
+  --z-story-grad: conic-gradient(from 210deg, #8e8cf5 0%, #5b5bd6 35%, #b658c4 70%, #8e8cf5 100%);
+  --z-story-cf: conic-gradient(from 120deg, #30a46c 0%, #3dd68c 50%, #30a46c 100%);
+  --z-create-grad: linear-gradient(180deg, #6363dd 0%, #5b5bd6 100%);
   --z-dur-press: 100ms;
   --z-dur-fast: 180ms;
   --z-dur-base: 280ms;
@@ -80,65 +82,83 @@ html[data-theme="light"] {
   --z-hard-sm: var(--z-shadow-soft);
   --background: var(--z-bg);
   --foreground: var(--z-text);
+  --z-viz-start: #5b5bd6;
+  --z-viz-end: #8e4ec6;
+  --z-viz-idle: #8b8dd8;
+  --z-accent-text: #4f4fc4;
+  --z-accent-fg: #ffffff;
+  --z-info: #0d74ce;
+  --z-success-soft: rgba(48, 164, 108, 0.12);
+  --z-warning-soft: rgba(255, 197, 61, 0.18);
+  --z-surface-overlay: rgba(252, 252, 253, 0.82);
+  --z-scrim: rgba(0, 0, 20, 0.45);
+  --z-glow: rgba(91, 91, 214, 0.28);
 }
 
 html[data-theme="dark"] {
-  --z-bg: #070709;
-  --z-bg-elevated: #0e0e11;
-  --z-surface: #121216;
-  --z-surface-soft: #1a1a20;
-  --z-surface-high: #24242c;
-  --z-text: #f5f5f7;
-  --z-muted: #8e8e98;
-  --z-border: rgba(255, 255, 255, 0.09);
-  --z-border-strong: rgba(255, 255, 255, 0.2);
-  --z-hover: rgba(255, 255, 255, 0.055);
-  --z-accent: #ff2831;
-  --z-accent-hover: #ff424a;
-  --z-accent-press: #d71921;
-  --z-accent-soft: rgba(215, 25, 33, 0.16);
-  --z-accent-tint: rgba(215, 25, 33, 0.1);
+  --z-bg: #111113;
+  --z-bg-elevated: #18191b;
+  --z-surface: #18191b;
+  --z-surface-soft: #212225;
+  --z-surface-high: #272a2d;
+  --z-text: #edeef0;
+  --z-muted: #b0b4ba;
+  --z-border: rgba(255, 255, 255, 0.075);
+  --z-border-strong: rgba(255, 255, 255, 0.14);
+  --z-hover: rgba(255, 255, 255, 0.045);
+  --z-accent: #5b5bd6;
+  --z-accent-hover: #6e6ade;
+  --z-accent-press: #5151cd;
+  --z-accent-soft: rgba(110, 106, 222, 0.18);
+  --z-accent-tint: rgba(110, 106, 222, 0.09);
   --z-accent-ink: #ffffff;
-  --z-secondary: #e4e4e7;
-  --z-tertiary: #8e8e98;
-  --z-like: #ff2831;
-  --z-like-soft: rgba(255, 40, 49, 0.16);
-  --z-danger: #ff2831;
-  --z-danger-soft: rgba(255, 40, 49, 0.14);
-  --z-success: #4ade80;
-  --z-warning: #facc15;
-  --z-ring: rgba(255, 40, 49, 0.4);
-  --z-ink: #d71921;
-  --z-ink-fg: #ffffff;
-  --z-grad-primary: linear-gradient(135deg, #ff333b 0%, #d71921 54%, #9e0e14 100%);
-  --z-grad-soft: linear-gradient(135deg, rgba(215, 25, 33, 0.18) 0%, rgba(255, 255, 255, 0.05) 100%);
-  --z-grad-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.008) 100%);
-  --z-grad-pill: linear-gradient(135deg, rgba(215, 25, 33, 0.22) 0%, rgba(255, 255, 255, 0.05) 100%);
-  --z-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.72), 0 0 24px -8px rgba(215, 25, 33, 0.16);
-  --z-shadow-soft: 0 6px 22px -6px rgba(0, 0, 0, 0.48);
-  --z-story-grad: conic-gradient(
-    from 180deg,
-    #ffffff 0%,
-    #ff2831 32%,
-    #d71921 62%,
-    #ffffff 100%
-  );
-  --z-story-cf: conic-gradient(
-    from 120deg,
-    #ff2831 0%,
-    #ffffff 45%,
-    #71717a 80%,
-    #ff2831 100%
-  );
-  --z-create-grad: linear-gradient(135deg, #ff333b 0%, #d71921 55%, #9e0e14 100%);
+  --z-secondary: #d8dbe0;
+  --z-tertiary: #8b8d98;
+  --z-like: #ff6369;
+  --z-like-soft: rgba(255, 99, 105, 0.16);
+  --z-danger: #ff9592;
+  --z-danger-soft: rgba(255, 99, 105, 0.14);
+  --z-success: #3dd68c;
+  --z-warning: #ffca16;
+  --z-ring: rgba(130, 125, 240, 0.5);
+  --z-ink: #edeef0;
+  --z-ink-fg: #111113;
+  --z-grad-primary: linear-gradient(180deg, #6866dc 0%, #5b5bd6 100%);
+  --z-grad-soft: linear-gradient(135deg, rgba(110, 106, 222, 0.12) 0%, rgba(255, 255, 255, 0.02) 100%);
+  --z-grad-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0%, rgba(255, 255, 255, 0) 100%);
+  --z-grad-pill: linear-gradient(180deg, rgba(110, 106, 222, 0.22) 0%, rgba(110, 106, 222, 0.14) 100%);
+  --z-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -10px rgba(0, 0, 0, 0.5), 0 32px 64px -28px rgba(0, 0, 0, 0.5);
+  --z-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 20px -12px rgba(0, 0, 0, 0.45);
+  --z-story-grad: conic-gradient(from 210deg, #9b9ef0 0%, #6e6ade 35%, #c264d0 70%, #9b9ef0 100%);
+  --z-story-cf: conic-gradient(from 120deg, #30a46c 0%, #3dd68c 50%, #30a46c 100%);
+  --z-create-grad: linear-gradient(180deg, #6866dc 0%, #5b5bd6 100%);
+  --z-viz-start: #8b8dff;
+  --z-viz-end: #c27fe0;
+  --z-viz-idle: #6e6ade;
+  --z-accent-text: #b1a9ff;
+  --z-accent-fg: #ffffff;
+  --z-info: #70b8ff;
+  --z-success-soft: rgba(61, 214, 140, 0.14);
+  --z-warning-soft: rgba(255, 202, 22, 0.14);
+  --z-surface-overlay: rgba(17, 17, 19, 0.8);
+  --z-scrim: rgba(0, 0, 0, 0.6);
+  --z-glow: rgba(110, 106, 222, 0.35);
 }
 
 @theme inline {
+  /* Soften every Tailwind radius utility so legacy rounded-lg/xl/2xl
+     classes follow the Soft Studio scale without touching each screen. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
+  --radius-3xl: 32px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-body), "Space Grotesk", system-ui, sans-serif;
-  --font-display: var(--font-display), "Space Grotesk", system-ui, sans-serif;
-  --font-mono: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  --font-sans: var(--font-body), "Inter", system-ui, sans-serif;
+  --font-display: var(--font-display), "Geist", system-ui, sans-serif;
+  --font-mono: var(--font-mono), "Geist Mono", ui-monospace, monospace;
 }
 
 html {
@@ -183,10 +203,11 @@ html.z-high-contrast {
 body {
   background: var(--z-bg);
   color: var(--z-text);
-  font-family: var(--font-body), "Space Grotesk", system-ui, sans-serif;
-  font-size: 13px;
-  line-height: 1.45;
-  letter-spacing: -0.01em;
+  font-family: var(--font-body), "Inter", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.006em;
+  font-feature-settings: "cv11", "ss01", "ss03";
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
@@ -227,7 +248,7 @@ textarea:disabled,
   background-color: var(--z-bg);
   background-image: radial-gradient(
     ellipse 75% 45% at 50% -15%,
-    rgba(215, 25, 33, 0.09),
+    color-mix(in srgb, var(--z-accent) 9%, transparent),
     transparent 70%
   );
   background-attachment: fixed;
@@ -264,7 +285,7 @@ textarea:disabled,
 .ig-logo,
 .one-logo,
 .z-logo {
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -347,30 +368,43 @@ textarea:disabled,
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 28px;
+  padding-top: 8px;
+}
+.z-page-header > :last-child:not(:first-child) {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .z-page-title {
-  font-size: 1.65rem;
+  font-family: var(--font-display), "Geist", system-ui, sans-serif;
+  font-size: 1.875rem;
   font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
-  text-transform: uppercase;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
   color: var(--z-text);
+}
+/* Soft Studio: titles are calm ink, not gradient/uppercase shouts */
+.z-page-title * {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: inherit !important;
 }
 
 .z-page-sub {
-  margin-top: 4px;
-  font-size: 0.875rem;
+  margin-top: 6px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
   color: var(--z-muted);
+  max-width: 52ch;
 }
 
 .z-glyph {
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-body), "Inter", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
   color: var(--z-muted);
 }
 
@@ -417,7 +451,7 @@ textarea:disabled,
 .z-chip-active {
   background: var(--z-grad-primary);
   color: #ffffff;
-  box-shadow: 0 4px 14px -3px rgba(215, 25, 33, 0.45);
+  box-shadow: 0 4px 14px -3px color-mix(in srgb, var(--z-accent) 45%, transparent);
 }
 
 .z-list-row {
@@ -464,26 +498,23 @@ textarea:disabled,
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 48px 28px;
-  border-radius: var(--z-radius-lg);
+  padding: 56px 32px;
+  border-radius: 28px;
   background: var(--z-surface);
-  background-image: var(--z-grad-surface);
   border: 1px solid var(--z-border);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), var(--z-shadow-soft);
+  box-shadow: var(--z-shadow-soft);
 }
 
 .z-empty-icon {
   display: flex;
-  height: 52px;
-  width: 52px;
+  height: 60px;
+  width: 60px;
   align-items: center;
   justify-content: center;
-  margin-bottom: 16px;
-  border-radius: 9999px;
-  border: 1px solid var(--z-border-strong);
-  background: var(--z-grad-soft);
-  color: var(--z-accent);
-  box-shadow: 0 6px 18px -4px rgba(215, 25, 33, 0.25);
+  margin-bottom: 18px;
+  border-radius: 22px;
+  background: var(--z-accent-soft);
+  color: var(--z-accent-text);
 }
 
 .z-empty-title {
@@ -494,9 +525,10 @@ textarea:disabled,
 }
 
 .z-empty-sub {
-  margin-top: 6px;
-  max-width: 280px;
-  font-size: 0.8125rem;
+  margin-top: 8px;
+  max-width: 320px;
+  font-size: 0.875rem;
+  line-height: 1.5;
   color: var(--z-muted);
 }
 
@@ -512,12 +544,16 @@ textarea:disabled,
   background: linear-gradient(
     105deg,
     var(--z-surface-soft) 0%,
-    var(--z-surface-high) 45%,
+    color-mix(in srgb, var(--z-surface-high) 70%, var(--z-surface-soft)) 45%,
     var(--z-surface-soft) 90%
   );
   background-size: 220% 100%;
-  animation: z-shimmer 1.2s var(--z-ease-standard) infinite;
-  border-radius: var(--z-radius-sm);
+  /* Slower, gentler sweep — skeletons should calm, not flicker. */
+  animation: z-shimmer 1.8s var(--z-ease-standard) infinite;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .z-skeleton { animation: none; background: var(--z-surface-soft); }
 }
 
 @keyframes z-shimmer {
@@ -669,14 +705,12 @@ textarea:disabled,
 .z-moment {
   position: relative;
   overflow: hidden;
-  margin: 0 0 24px;
+  margin: 0 0 32px;
+  padding-bottom: 6px;
   border-radius: var(--z-radius-lg);
   background: var(--z-surface);
-  background-image: var(--z-grad-surface);
   border: 1px solid var(--z-border);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    var(--z-shadow-soft);
+  box-shadow: var(--z-shadow-soft);
   transition:
     border-color var(--z-dur-fast) var(--z-ease),
     box-shadow var(--z-dur-base) var(--z-ease),
@@ -685,13 +719,22 @@ textarea:disabled,
 }
 
 .z-moment:hover {
-  border-color: var(--z-border-strong);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
-    var(--z-shadow);
+  box-shadow: var(--z-shadow-lift);
 }
 
+/* Soft Studio post card: roomy header, inset rounded media */
+.z-moment > header {
+  padding: 16px 20px 14px !important;
+  background: transparent !important;
+}
+.z-moment > header p.truncate {
+  font-size: 14px;
+  font-weight: 600;
+}
 .z-moment-media {
+  margin-inline: 10px;
+  border-radius: calc(var(--z-radius-lg) - 8px);
+  overflow: hidden;
   background: #0c0e12;
   border: none;
   display: flex;
@@ -745,8 +788,8 @@ textarea:disabled,
   justify-content: space-between;
   padding: 48px;
   background:
-    radial-gradient(ellipse 80% 60% at 15% 20%, rgba(215, 25, 33, 0.28) 0%, transparent 65%),
-    radial-gradient(ellipse 70% 55% at 85% 75%, rgba(255, 40, 49, 0.18) 0%, transparent 65%),
+    radial-gradient(ellipse 80% 60% at 15% 20%, color-mix(in srgb, var(--z-accent) 28%, transparent) 0%, transparent 65%),
+    radial-gradient(ellipse 70% 55% at 85% 75%, color-mix(in srgb, #8e4ec6 18%, transparent) 0%, transparent 65%),
     #08080a;
   color: #f5f5f7;
   border-right: 1px solid rgba(255, 255, 255, 0.09);
@@ -781,7 +824,7 @@ textarea:disabled,
 
 .z-auth-kicker-label {
   flex-shrink: 0;
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
   font-style: normal;
   font-weight: 700;
@@ -798,40 +841,34 @@ textarea:disabled,
 
 .z-auth-eyebrow {
   margin-bottom: 10px;
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--z-muted);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--z-accent-text);
 }
 
+/* Soft Studio: sentence-case display title, no shouting caps. */
 .z-auth-title {
-  font-family: var(--font-display), "Space Grotesk", system-ui, sans-serif;
-  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-family: var(--font-display), "Inter", system-ui, sans-serif;
+  font-size: clamp(2.1rem, 3.8vw, 2.9rem);
   font-weight: 700;
-  line-height: 1.02;
-  letter-spacing: -0.04em;
-  text-transform: uppercase;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
   color: var(--z-text);
 }
 
 .z-auth-lede {
   margin-top: 14px;
   max-width: 28rem;
-  font-family: var(--font-body), "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-body), "Inter", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.55;
   color: var(--z-muted);
 }
 
 .z-auth-form label > span:first-child {
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--z-muted);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--z-text);
 }
 
 .z-auth-meta {
@@ -841,7 +878,7 @@ textarea:disabled,
   margin-top: 48px;
   padding-top: 24px;
   border-top: 1px solid var(--z-border);
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -948,7 +985,7 @@ textarea:disabled,
   gap: 0;
   min-height: 46px;
   padding: 10px;
-  border-radius: 12px;
+  border-radius: 16px;
   border: 1px solid transparent;
   color: var(--z-muted);
   font-size: 14px;
@@ -975,14 +1012,17 @@ textarea:disabled,
 .z-rail-item:hover {
   background: var(--z-hover);
   color: var(--z-text);
-  border-color: var(--z-border);
 }
 
+/* Active: a raised surface tile, accent icon — no gradient or border. */
 .z-rail-item[data-active="true"] {
-  background: var(--z-grad-soft);
+  background: var(--z-surface);
   color: var(--z-text);
   font-weight: 600;
-  border-color: var(--z-border-strong);
+  box-shadow: var(--z-shadow-soft);
+}
+.z-rail-item[data-active="true"] .z-rail-icon {
+  color: var(--z-accent-text);
 }
 
 /* Fixed icon column so labels share one vertical edge */
@@ -1027,7 +1067,7 @@ textarea:disabled,
   border-radius: 12px;
   background: var(--z-grad-primary);
   color: #ffffff;
-  box-shadow: 0 6px 20px -4px rgba(215, 25, 33, 0.45);
+  box-shadow: 0 6px 20px -4px color-mix(in srgb, var(--z-accent) 45%, transparent);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -1090,16 +1130,16 @@ textarea:disabled,
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   z-index: 40;
   display: flex;
-  height: 58px;
+  height: 60px;
   align-items: center;
   justify-content: space-around;
-  padding: 0 6px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--z-surface) 92%, transparent);
-  border: 1px solid var(--z-border-strong);
+  padding: 0 8px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--z-surface) 88%, transparent);
+  border: 1px solid var(--z-border);
+  box-shadow: var(--z-shadow-lift);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  box-shadow: none;
 }
 
 @media (min-width: 768px) {
@@ -1136,15 +1176,22 @@ textarea:disabled,
 }
 
 /* Stories tray ? solid mono, no glass */
+/* Home sections: borderless, generously padded, separated by space not
+   lines. Light mode sits white on the Slate-1 canvas; dark lifts one step. */
+.z-section,
 .z-stories-glass {
   position: relative;
-  overflow: hidden;
-  border-radius: var(--z-radius);
+  border-radius: var(--z-radius-lg);
   background: var(--z-surface);
-  background-image: var(--z-grad-surface);
-  border: 1px solid var(--z-border);
+  border: 1px solid transparent;
   box-shadow: var(--z-shadow-soft);
-  padding: 16px;
+  padding: 20px;
+}
+.z-stories-glass { overflow: hidden; }
+html[data-theme="dark"] .z-section,
+html[data-theme="dark"] .z-stories-glass {
+  box-shadow: none;
+  border-color: var(--z-border);
 }
 
 /* ImageKit / Video.js ? posts + reels */
@@ -1332,17 +1379,21 @@ textarea:disabled,
   border-bottom-color: var(--z-border-strong);
 }
 
+/* Soft Studio bubbles: flat accent for own, quiet surface for others —
+   no glow, so long threads read calmly. */
 .z-msg-bubble-own {
-  background: var(--z-grad-primary);
+  background: var(--z-accent);
   color: #ffffff;
-  box-shadow: 0 6px 18px -4px rgba(215, 25, 33, 0.35);
+  box-shadow: 0 1px 2px rgba(16, 16, 24, 0.06);
 }
 
 .z-msg-bubble-other {
   background: var(--z-surface);
-  background-image: var(--z-grad-surface);
-  border: 1px solid var(--z-border);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), var(--z-shadow-soft);
+  border: 1px solid color-mix(in srgb, var(--z-border) 70%, transparent);
+  box-shadow: 0 1px 2px rgba(16, 16, 24, 0.04);
+}
+html[data-theme="dark"] .z-msg-bubble-other {
+  background: var(--z-surface-high, var(--z-surface));
 }
 
 .z-msg-bubble-own-media,
@@ -1378,7 +1429,7 @@ textarea:disabled,
 .z-msg-day-sticky {
   border-radius: 9999px;
   padding: 5px 14px;
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -1582,12 +1633,12 @@ textarea:disabled,
   background: var(--z-grad-primary);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  box-shadow: 0 8px 24px -4px rgba(215, 25, 33, 0.5);
+  box-shadow: 0 8px 24px -4px color-mix(in srgb, var(--z-accent) 50%, transparent);
   animation: z-pill-drop 260ms var(--z-ease-standard) both;
   transition: transform 150ms var(--z-ease-standard);
 }
@@ -1730,4 +1781,17 @@ textarea:disabled,
 .z-feed-vjs .video-js .vjs-tech,
 .z-feed-vjs .video-js .vjs-poster {
   background-color: transparent;
+}
+
+/* Story music sticker equalizer */
+@keyframes z-eq { 0%,100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+.z-eq-bar { transform-origin: bottom; will-change: transform; animation: z-eq 900ms ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .z-eq-bar { animation: none; } }
+
+/* Keyboard-focused post (J/K navigation) */
+article.z-moment[data-kbd-focus] {
+  outline: 2px solid var(--z-ring);
+  outline-offset: 6px;
+  border-radius: var(--z-radius-md);
+  transition: outline-color var(--z-dur-fast) var(--z-ease);
 }

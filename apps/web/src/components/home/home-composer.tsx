@@ -42,7 +42,7 @@ export function HomeComposer({
             <button
               type="button"
               onClick={onOpen}
-              className="rounded-full bg-[image:var(--z-grad-primary)] px-4 py-2 text-[12px] font-semibold text-white shadow-[0_4px_14px_-3px_rgba(215,25,33,0.48)] transition-transform active:scale-95"
+              className="rounded-full bg-[image:var(--z-grad-primary)] px-4 py-2 text-[12px] font-semibold text-white shadow-[0_4px_14px_-3px_var(--z-glow)] transition-transform active:scale-95"
             >
               {t("Create")}
             </button>
@@ -64,7 +64,7 @@ export function HomeComposer({
             title={t("Post a Real")}
             className="flex items-center justify-center gap-1.5 rounded-[10px] border border-transparent bg-[var(--z-surface-soft)]/60 py-1.5 text-[12px] font-semibold text-[var(--z-muted)] transition-colors hover:border-[var(--z-border)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]"
           >
-            <BoltIcon size={14} className="text-[var(--z-accent)]" />
+            <BoltIcon size={14} className="text-[var(--z-accent-text)]" />
             <span>{t("Real")}</span>
           </Link>
           <Link
@@ -73,7 +73,7 @@ export function HomeComposer({
             title={t("Start a poll")}
             className="flex items-center justify-center gap-1.5 rounded-[10px] border border-transparent bg-[var(--z-surface-soft)]/60 py-1.5 text-[12px] font-semibold text-[var(--z-muted)] transition-colors hover:border-[var(--z-border)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]"
           >
-            <ChartIcon size={14} className="text-[var(--z-accent)]" />
+            <ChartIcon size={14} className="text-[var(--z-accent-text)]" />
             <span>{t("Poll")}</span>
           </Link>
         </div>

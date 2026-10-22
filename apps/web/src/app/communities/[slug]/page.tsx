@@ -13,10 +13,12 @@ import { EmptyIcon } from "@/components/ui/empty-icon";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { toast } from "@/components/ui/toaster";
 import { formatPostTime } from "@/components/feed/comment-tree";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { CameraIcon, CheckIcon, CloseIcon, GradCapIcon, HeartIcon } from "@/components/ui/icons";
 
 /** A campus community: header, join/leave, and its members-only feed. */
 export default function CommunityPage() {
+  const { confirm, dialog } = useConfirm();
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
@@ -71,7 +73,7 @@ export default function CommunityPage() {
     setBusy(true);
     try {
       if (community.joined) {
-        if (!window.confirm(`Leave ${community.name}?`)) return;
+        if (!(await confirm({ title: `Leave ${community.name}?`, description: "You can rejoin any time.", confirmLabel: "Leave", tone: "warning" }))) return;
         setCommunity(await api.leaveCommunity(slug));
         setPosts(null);
       } else {
@@ -129,6 +131,7 @@ export default function CommunityPage() {
 
   return (
     <AppShell>
+      {dialog}
       <main className="z-main z-enter">
         {error ? (
           <EmptyState
@@ -187,8 +190,8 @@ export default function CommunityPage() {
               {community.role === "ADMIN" ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!window.confirm(`Delete ${community.name} and all its posts? This can't be undone.`)) return;
+                  onClick={async () => {
+                    if (!(await confirm({ title: `Delete ${community.name}?`, description: "All of its posts will be deleted. This can't be undone.", confirmLabel: "Delete community", tone: "danger" }))) return;
                     void api
                       .deleteCommunity(slug)
                       .then(() => router.replace("/communities"))
@@ -272,8 +275,8 @@ export default function CommunityPage() {
                           </div>
                           {p.canDelete ? (
                             <button type="button" aria-label="Delete post"
-                              onClick={() => {
-                                if (!window.confirm("Delete this post?")) return;
+                              onClick={async () => {
+                                if (!(await confirm({ title: "Delete this post?", description: "This can't be undone.", confirmLabel: "Delete", tone: "danger" }))) return;
                                 void api.deleteCommunityPost(p.id).then(() =>
                                   setPosts((prev) => (prev ?? []).filter((x) => x.id !== p.id)),
                                 ).catch(() => toast.error("Could not delete"));

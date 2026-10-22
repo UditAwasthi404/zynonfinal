@@ -9,15 +9,33 @@ type Props = {
   bars?: number;
 };
 
-/** Canvas bars driven by Web Audio AnalyserNode (client-only). */
+type Palette = { start: string; end: string; idle: string };
+
+/** Read the theme's visualizer tokens (falls back to the iris accent). */
+function readPalette(el: Element): Palette {
+  const cs = getComputedStyle(el);
+  const v = (name: string, fb: string) => cs.getPropertyValue(name).trim() || fb;
+  const start = v("--z-viz-start", v("--z-accent", "#5b5bd6"));
+  return {
+    start,
+    end: v("--z-viz-end", "#8e4ec6"),
+    idle: v("--z-viz-idle", start),
+  };
+}
+
+/**
+ * Rounded, theme-coloured bars driven by a Web Audio AnalyserNode.
+ * Colours come from CSS variables and refresh when the theme changes;
+ * heights are eased per bar so playback doesn't flicker, and bars are
+ * clamped inside the canvas so caps never clip.
+ */
 export function MusicVisualizer({
   analyser,
   active = true,
   className = "",
-  bars = 40,
+  bars = 36,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -25,70 +43,104 @@ export function MusicVisualizer({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let palette = readPalette(canvas);
+    let grad: CanvasGradient | null = null;
+    let w = 0;
+    let h = 0;
+
     const resize = () => {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      canvas.width = Math.max(1, Math.floor(w * dpr));
-      canvas.height = Math.max(1, Math.floor(h * dpr));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      grad = null;
     };
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    const data = new Uint8Array(analyser?.frequencyBinCount ?? 64);
+    // Theme switches flip data-theme / class on <html>.
+    const mo = new MutationObserver(() => {
+      palette = readPalette(canvas);
+      grad = null;
+    });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
 
-    const drawIdle = (t: number) => {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      ctx.clearRect(0, 0, w, h);
-      const gap = 2;
-      const barW = Math.max(2, (w - gap * (bars - 1)) / bars);
-      for (let i = 0; i < bars; i++) {
-        const wave = (Math.sin(t / 400 + i * 0.35) + 1) * 0.5;
-        const bh = Math.max(3, wave * h * 0.35);
-        ctx.fillStyle = `rgba(10,10,10,${0.2 + wave * 0.35})`;
-        ctx.fillRect(i * (barW + gap), h - bh, barW, bh);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const data = new Uint8Array(analyser?.frequencyBinCount ?? 64);
+    const level = new Float32Array(bars); // eased 0..1 per bar
+    let raf = 0;
+
+    const fillFor = () => {
+      if (!grad) {
+        grad = ctx.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0, palette.start);
+        grad.addColorStop(1, palette.end);
       }
+      return grad;
+    };
+
+    const draw = (t: number) => {
+      ctx.clearRect(0, 0, w, h);
+      if (w < 2 || h < 2) return;
+      const live = !!analyser && active;
+      if (live) analyser!.getByteFrequencyData(data);
+
+      const gap = Math.max(2, Math.min(4, w / bars / 3));
+      const barW = Math.max(2, (w - gap * (bars - 1)) / bars);
+      const radius = Math.min(barW / 2, 3);
+      const minH = Math.max(barW, 3);
+      // Most musical energy sits in the lower ~70% of bins; spread bars over that.
+      const usable = Math.max(bars, Math.floor(data.length * 0.7));
+
+      for (let i = 0; i < bars; i++) {
+        let target: number;
+        if (live) {
+          const lo = Math.floor((i / bars) ** 1.4 * usable);
+          const hi = Math.max(lo + 1, Math.floor(((i + 1) / bars) ** 1.4 * usable));
+          let sum = 0;
+          for (let j = lo; j < hi; j++) sum += data[j] ?? 0;
+          // Gentle compression so loud low bins don't pin every bar to the top.
+          target = Math.pow(sum / (hi - lo) / 255, 1.6) * 0.92;
+        } else {
+          target = reduceMotion ? 0.12 : 0.1 + 0.12 * (Math.sin(t / 520 + i * 0.42) + 1) * 0.5;
+        }
+        // Fast attack, slow release: smooth without lag on beats.
+        const k = target > level[i] ? 0.45 : 0.12;
+        level[i] += (target - level[i]) * k;
+
+        const bh = Math.min(h, Math.max(minH, level[i] * h));
+        const x = i * (barW + gap);
+        const y = h - bh;
+        ctx.globalAlpha = live ? 0.55 + level[i] * 0.45 : 0.35;
+        ctx.fillStyle = live ? fillFor() : palette.idle;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, barW, bh, radius);
+        else ctx.rect(x, y, barW, bh);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     };
 
     const tick = (t: number) => {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      ctx.clearRect(0, 0, w, h);
-
-      if (!analyser || !active) {
-        drawIdle(t);
-        rafRef.current = requestAnimationFrame(tick);
-        return;
-      }
-
-      analyser.getByteFrequencyData(data);
-      const gap = 2;
-      const barW = Math.max(2, (w - gap * (bars - 1)) / bars);
-      const step = Math.max(1, Math.floor(data.length / bars));
-      for (let i = 0; i < bars; i++) {
-        const v = data[i * step] ?? 0;
-        const bh = Math.max(2, (v / 255) * h * 0.92);
-        const alpha = 0.35 + (v / 255) * 0.65;
-        ctx.fillStyle = `rgba(10,10,10,${alpha})`;
-        ctx.fillRect(i * (barW + gap), h - bh, barW, bh);
-      }
-      rafRef.current = requestAnimationFrame(tick);
+      draw(t);
+      raf = requestAnimationFrame(tick);
     };
+    raf = requestAnimationFrame(tick);
 
-    rafRef.current = requestAnimationFrame(tick);
     return () => {
-      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(raf);
       ro.disconnect();
+      mo.disconnect();
     };
   }, [analyser, active, bars]);
 
   return (
     <canvas
       ref={canvasRef}
-      className={["h-14 w-full", className].join(" ")}
+      className={["block h-12 w-full", className].join(" ")}
       aria-hidden
     />
   );

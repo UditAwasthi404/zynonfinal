@@ -71,7 +71,7 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
   }
 
   const inputClass = editorial
-    ? "!h-12 !rounded-none !border-0 !border-b !border-[var(--z-text)] !bg-transparent !px-0 !shadow-none focus:!ring-0 focus:!border-[var(--z-text)]"
+    ? "!h-13 !rounded-[16px] !border !border-[var(--z-border)] !bg-[var(--z-surface-soft)] !px-4 !text-[15px] !shadow-none focus:!border-[var(--z-accent)] focus:!bg-[var(--z-surface)] focus:!shadow-[0_0_0_4px_var(--z-ring)]"
     : "";
 
   return (
@@ -152,7 +152,7 @@ function LoginFormInner({ editorial }: { editorial?: boolean }) {
         type="submit"
         className={
           editorial
-            ? "!mt-2 !h-12 !w-full !rounded-xl !bg-[image:var(--z-grad-primary)] !text-[13px] !font-semibold !tracking-[0.06em] !uppercase !text-white !shadow-[0_10px_28px_-6px_rgba(215,25,33,0.55)]"
+            ? "!mt-2 !w-full"
             : "w-full"
         }
         disabled={pending}

@@ -72,7 +72,7 @@ export function DeactivationWizard() {
           <p className="text-sm text-[var(--z-muted)]">
             <Link
               href="/accounts/account"
-              className="font-medium text-[var(--z-accent)] hover:underline"
+              className="font-medium text-[var(--z-accent-text)] hover:underline"
             >
               Account ownership and control
             </Link>
@@ -147,7 +147,7 @@ export function DeactivationWizard() {
         <div>
           <button
             type="button"
-            className="text-sm font-medium text-[var(--z-accent)] hover:underline"
+            className="text-sm font-medium text-[var(--z-accent-text)] hover:underline"
             onClick={() => setStep("choose")}
           >
             ← Back
@@ -205,7 +205,7 @@ export function DeactivationWizard() {
       <div>
         <button
           type="button"
-          className="text-sm font-medium text-[var(--z-accent)] hover:underline"
+          className="text-sm font-medium text-[var(--z-accent-text)] hover:underline"
           onClick={() => setStep("info")}
         >
           ← Back

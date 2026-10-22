@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyError } from "@/lib/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cacheInvalidate,
@@ -47,7 +48,7 @@ export function useCachedQuery<T>(
         });
         setData(next);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load");
+        setError(friendlyError(err, "Couldn't load this. Please try again."));
       } finally {
         setLoading(false);
       }

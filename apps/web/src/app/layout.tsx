@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { Space_Grotesk, Space_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Inter, Pacifico, Playfair_Display } from "next/font/google";
 import { AuthProvider } from "@/providers/auth-provider";
 import { CallProvider } from "@/providers/call-provider";
 import { QueryProvider } from "@/providers/query-provider";
@@ -11,22 +11,40 @@ import { UsageTracker } from "@/components/wellbeing/usage-tracker";
 import { prefsBootScript } from "@/lib/prefs";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
+// "Soft Studio" type pairing: Inter for UI/body text (excellent small-size
+// legibility), Geist for display headings, Geist Mono for counters/code.
+const spaceGrotesk = Inter({
   variable: "--font-body",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
-const spaceDisplay = Space_Grotesk({
+const spaceDisplay = Geist({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["500", "600", "700", "800"],
 });
 
-const spaceMono = Space_Mono({
+const spaceMono = Geist_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["400", "700"],
+  weight: ["400", "600"],
+});
+
+// Story text fonts: loaded as webfonts so "Neon" and "Serif" look the same
+// on every OS instead of falling back to whatever script font is installed.
+const storyScript = Pacifico({
+  variable: "--font-story-script",
+  subsets: ["latin"],
+  weight: ["400"],
+  display: "swap",
+});
+
+const storySerif = Playfair_Display({
+  variable: "--font-story-serif",
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -63,7 +81,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${spaceDisplay.variable} ${spaceMono.variable} h-full`}
+      className={`${spaceGrotesk.variable} ${spaceDisplay.variable} ${spaceMono.variable} ${storyScript.variable} ${storySerif.variable} h-full`}
       suppressHydrationWarning
     >
       <head>

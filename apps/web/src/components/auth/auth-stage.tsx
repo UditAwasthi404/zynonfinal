@@ -56,14 +56,14 @@ export function AuthStage({
         <AuroraShaderCanvas intensity={1.2} />
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_75%_55%_at_18%_22%,rgba(215,25,33,0.34),transparent_65%),radial-gradient(ellipse_65%_50%_at_82%_78%,rgba(255,40,49,0.22),transparent_65%)]"
+          className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_75%_55%_at_18%_22%,rgba(91,91,214,0.34),transparent_65%),radial-gradient(ellipse_65%_50%_at_82%_78%,rgba(142,78,198,0.2),transparent_65%)]"
         />
         <div className="relative z-10">
-          <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.04] shadow-[0_8px_28px_-6px_rgba(215,25,33,0.45)] backdrop-blur-md">
-            <ZynonMark className="h-11 w-11 text-[var(--z-accent)]" />
+          <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.04] shadow-[0_8px_28px_-6px_var(--z-glow)] backdrop-blur-md">
+            <ZynonMark className="h-11 w-11 text-[var(--z-accent-text)]" />
           </div>
           <p className="z-auth-kicker-label mt-8 !text-white/70">{t("Modern Networking")}</p>
-          <h2 className="mt-6 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-bold uppercase leading-[1.02] tracking-[-0.04em] text-white">
+          <h2 className="mt-6 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.035em] text-white">
             <SplitTextReveal text={t("Connect and")} />
             <br />
             <SplitTextReveal text={t("Collaborate")} gradientLastWord />
@@ -90,9 +90,9 @@ export function AuthStage({
           <div className="mt-10 md:mt-14">
             <p className="z-auth-eyebrow">{t(eyebrow)}</p>
             <h1 className="z-auth-title">
-              <SplitTextReveal text={t(titleTop)} />
+              {t(titleTop)}
               <br />
-              <SplitTextReveal text={t(titleBottom)} gradientLastWord />
+              <span className="text-[var(--z-muted)]">{t(titleBottom)}</span>
             </h1>
             <p className="z-auth-lede">{t(lede)}</p>
           </div>

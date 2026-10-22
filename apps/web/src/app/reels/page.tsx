@@ -452,7 +452,7 @@ export default function ReelsPage() {
     <AppShell wide>
       <audio ref={musicRef} loop={!autoScroll} preload="auto" className="hidden" />
       <div className="z-reels relative mx-auto flex w-full max-w-[480px] flex-col md:max-w-6xl md:flex-row md:items-center md:justify-center md:gap-5 md:px-4 md:py-3">
-        <div className={`relative w-full overflow-hidden bg-black md:max-w-[420px] md:rounded-2xl md:ring-1 md:ring-white/10 ${slideH}`}>
+        <div className={`relative w-full overflow-hidden bg-black md:max-w-[420px] md:rounded-[28px] md:shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] md:ring-1 md:ring-white/10 ${slideH}`}>
           {/* Top chrome */}
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 pb-8 pt-[max(0.65rem,env(safe-area-inset-top))]">
             <div className="pointer-events-auto flex gap-0.5 rounded-full bg-black/40 p-1 backdrop-blur-md">
@@ -498,7 +498,7 @@ export default function ReelsPage() {
           </div>
 
           {error ? (
-            <div className="absolute inset-x-4 top-20 z-30 rounded-xl bg-black/75 px-3 py-2 text-center text-sm text-white">
+            <div className="absolute inset-x-4 top-20 z-30 rounded-[18px] bg-black/75 backdrop-blur-md px-3 py-2 text-center text-sm text-white">
               {error}{" "}
               <button
                 type="button"
@@ -605,7 +605,7 @@ export default function ReelsPage() {
                     ) : null}
 
                     {/* Action rail */}
-                    <div className="absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-2.5 z-10 flex flex-col items-center gap-3.5 md:bottom-28">
+                    <div className="absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-3 z-10 flex flex-col items-center gap-4 md:bottom-28">
                       {post.author ? (
                         <Link
                           href={`/${post.author.username}`}
@@ -704,7 +704,7 @@ export default function ReelsPage() {
                     </div>
 
                     {/* Caption */}
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] pt-28 text-white md:pb-7">
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/40 to-transparent pl-5 pr-20 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-32 text-white md:pb-8">
                       <div className="pointer-events-auto max-w-[78%]">
                         {post.author ? (
                           <Link
@@ -735,14 +735,14 @@ export default function ReelsPage() {
                         {post.audioTitle ? (
                           <Link
                             href={`/audio/${encodeURIComponent(post.audioTitle)}?from=${post.id}`}
-                            className="rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold backdrop-blur-sm hover:bg-white/25"
+                            className="rounded-full bg-white/15 px-3.5 py-2 text-[12px] font-semibold backdrop-blur-md hover:bg-white/25"
                           >
                             {t("Use audio")}
                           </Link>
                         ) : null}
                         <button
                           type="button"
-                          className="rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-semibold backdrop-blur-sm"
+                          className="rounded-full bg-white/15 px-3.5 py-2 text-[12px] font-semibold backdrop-blur-md"
                           onClick={() => {
                             setMuted((m) => !m);
                             setShowUnmuteHint(false);
@@ -869,12 +869,12 @@ function PlaybackSheet({
         aria-label="Close"
         onClick={onClose}
       />
-      <div className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] shadow-xl">
+      <div className="relative z-10 w-full max-w-sm overflow-hidden rounded-[28px] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-lift)]">
         <p className="border-b border-[var(--z-border)] px-4 py-3 text-center text-sm font-semibold">
           Options
         </p>
         <div className="px-4 py-4">
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+          <p className="mb-2 text-[12px] font-semibold tracking-[0.01em] text-[var(--z-muted)]">
             Speed
           </p>
           <div className="flex flex-wrap gap-2">
@@ -972,10 +972,10 @@ function RailButton({
       className={[
         "flex flex-col items-center gap-0.5 text-white drop-shadow",
         like && active ? "text-[var(--z-like)]" : "",
-        active && !like ? "text-[var(--z-accent)]" : "",
+        active && !like ? "text-[var(--z-accent-text)]" : "",
       ].join(" ")}
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm transition-transform active:scale-[0.97]">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/12 ring-1 ring-white/10 backdrop-blur-md transition-transform active:scale-[0.94]">
         {children}
       </span>
       {typeof count === "number" ? (

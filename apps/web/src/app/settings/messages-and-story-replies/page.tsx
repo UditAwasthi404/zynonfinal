@@ -29,7 +29,7 @@ export default function MessagesStoryRepliesPage() {
       <p className="mb-4 text-sm">
         <Link
           href="/messages"
-          className="font-semibold text-[var(--z-accent)] hover:opacity-80"
+          className="font-semibold text-[var(--z-accent-text)] hover:opacity-80"
         >
           Open Messages inbox →
         </Link>

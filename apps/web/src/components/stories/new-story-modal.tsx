@@ -13,11 +13,12 @@ import {
   type MusicTrack,
 } from "@/components/create/music-search-picker";
 import { MediaStudio } from "@/components/create/media-studio";
+import { StoryCanvasEditor } from "./canvas/story-canvas-editor";
 import {
   formatBytes,
   prepareMediaFile,
 } from "@/components/create/prepare-media";
-import { Field, Input } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MusicIcon, StarIcon } from "@/components/ui/icons";
 
@@ -44,12 +45,15 @@ export function NewStoryModal({
   onClose,
   onCreated,
   addYoursSeed = null,
+  initialFile = null,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
   /** Responding to an "Add Yours" chain from the story viewer. */
   addYoursSeed?: { rootId: string; prompt: string } | null;
+  /** Pre-picked media (e.g. the onboarding first-story template). */
+  initialFile?: File | null;
 }) {
   const [step, setStep] = useState(0);
   const t = useT();
@@ -60,12 +64,8 @@ export function NewStoryModal({
   const [lists, setLists] = useState<CloseFriendList[]>([]);
   const [listId, setListId] = useState("");
   const [ttlHours, setTtlHours] = useState(24);
-  const [stickerText, setStickerText] = useState("");
-  const [mention, setMention] = useState("");
-  const [pollQ, setPollQ] = useState("");
-  const [pollA, setPollA] = useState("");
-  const [pollB, setPollB] = useState("");
-  const [addYoursPrompt, setAddYoursPrompt] = useState("");
+  const [stickers, setStickers] = useState<StorySticker[]>([]);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [showMusic, setShowMusic] = useState(false);
   const [musicTrack, setMusicTrack] = useState<MusicTrack | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +79,7 @@ export function NewStoryModal({
   const dirty =
     Boolean(file) ||
     Boolean(caption.trim()) ||
-    Boolean(stickerText) ||
+    stickers.length > 0 ||
     Boolean(musicTrack);
 
   useEffect(() => {
@@ -88,6 +88,7 @@ export function NewStoryModal({
       return;
     }
     setStep(0);
+    if (initialFile) void pickFile(initialFile);
     void api
       .listCloseFriendLists()
       .then((rows) => {
@@ -106,12 +107,8 @@ export function NewStoryModal({
     setCaption("");
     setCloseFriendsOnly(false);
     setTtlHours(24);
-    setStickerText("");
-    setMention("");
-    setPollQ("");
-    setPollA("");
-    setPollB("");
-    setAddYoursPrompt("");
+    setStickers([]);
+    setEditorOpen(false);
     setShowMusic(false);
     setMusicTrack(null);
     setBusy(false);
@@ -171,31 +168,13 @@ export function NewStoryModal({
   }
 
   function buildStickers(): StorySticker[] {
-    const stickers: StorySticker[] = [];
-    if (stickerText.trim()) {
-      stickers.push({ type: "text", text: stickerText.trim() });
-    }
-    if (mention.trim()) {
-      stickers.push({
-        type: "mention",
-        username: mention.replace(/^@/, "").trim().toLowerCase(),
-      });
-    }
-    if (pollQ.trim() && pollA.trim() && pollB.trim()) {
-      stickers.push({
-        type: "poll",
-        question: pollQ.trim(),
-        options: [pollA.trim(), pollB.trim()],
-      });
-    }
-    if (addYoursSeed) {
-      stickers.push({
-        type: "add_yours",
-        prompt: addYoursSeed.prompt,
-        rootId: addYoursSeed.rootId,
-      });
-    } else if (addYoursPrompt.trim()) {
-      stickers.push({ type: "add_yours", prompt: addYoursPrompt.trim().slice(0, 80) });
+    // Music travels as audioTitle/audioUrl; the backend merges it into a
+    // positioned music sticker when one is present.
+    if (addYoursSeed && !stickers.some((s) => s.type === "add_yours")) {
+      return [
+        ...stickers,
+        { type: "add_yours", prompt: addYoursSeed.prompt, rootId: addYoursSeed.rootId },
+      ];
     }
     return stickers;
   }
@@ -268,6 +247,7 @@ export function NewStoryModal({
           if (!validate(step)) return;
           if (step === 1 && !canvasDone) {
             setCanvasDone(true);
+            setEditorOpen(true);
             return;
           }
           setStep((s) => s + 1);
@@ -386,8 +366,12 @@ export function NewStoryModal({
               setFile(next);
               setPreview(URL.createObjectURL(next));
               setCanvasDone(true);
+              setEditorOpen(true);
             }}
-            onSkip={() => setCanvasDone(true)}
+            onSkip={() => {
+              setCanvasDone(true);
+              setEditorOpen(true);
+            }}
           />
         ) : null}
 
@@ -424,6 +408,13 @@ export function NewStoryModal({
             >
               {t("Edit again")}
             </button>
+            <button
+              type="button"
+              className="z-press ml-3 mt-3 rounded-full bg-[var(--z-text)] px-4 py-2 text-[12px] font-semibold text-[var(--z-bg)]"
+              onClick={() => setEditorOpen(true)}
+            >
+              {stickers.length ? t("Edit stickers") : t("Add text & stickers")}
+            </button>
           </div>
         ) : null}
 
@@ -435,7 +426,6 @@ export function NewStoryModal({
                 onChange={setCaption}
                 maxLength={2200}
                 placeholder={t("Add a caption…")}
-                onMentionSelect={(u) => setMention(u)}
               />
             </Field>
 
@@ -497,60 +487,13 @@ export function NewStoryModal({
               </div>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
-                {t("Stickers")}
-              </p>
-              <Input
-                value={stickerText}
-                onChange={(e) => setStickerText(e.target.value)}
-                placeholder={t("Text sticker")}
-              />
-              <Input
-                value={mention}
-                onChange={(e) => setMention(e.target.value)}
-                placeholder="@mention"
-              />
-              <Input
-                value={pollQ}
-                onChange={(e) => setPollQ(e.target.value)}
-                placeholder={t("Poll question")}
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  value={pollA}
-                  onChange={(e) => setPollA(e.target.value)}
-                  placeholder={t("Option A")}
-                />
-                <Input
-                  value={pollB}
-                  onChange={(e) => setPollB(e.target.value)}
-                  placeholder={t("Option B")}
-                />
-              </div>
-              {addYoursSeed ? (
-                <div className="z-addyours-seed rounded-xl border border-[var(--z-border)] bg-[var(--z-surface)] px-3 py-2.5">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
-                    {t("Add Yours · joining chain")}
-                  </p>
-                  <p className="mt-0.5 text-[14px] font-semibold">{addYoursSeed.prompt}</p>
-                </div>
-              ) : (
-                <Input
-                  value={addYoursPrompt}
-                  onChange={(e) => setAddYoursPrompt(e.target.value.slice(0, 80))}
-                  placeholder={t("Add Yours prompt (e.g. Show your desk setup)")}
-                  aria-label={t("Add Yours prompt")}
-                />
-              )}
-            </div>
           </div>
         ) : null}
 
         {step === 3 ? (
           <div className="space-y-4">
             <fieldset className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4">
-              <legend className="px-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+              <legend className="px-1 text-[13px] font-semibold text-[var(--z-muted)]">
                 {t("Audience")}
               </legend>
               <div className="mt-1 space-y-2">
@@ -674,6 +617,24 @@ export function NewStoryModal({
               </p>
             </div>
           </div>
+        ) : null}
+
+        {preview ? (
+          <StoryCanvasEditor
+            open={editorOpen}
+            mediaUrl={preview}
+            isVideo={isVideo}
+            initialStickers={stickers}
+            initialMusic={musicTrack}
+            lockedAddYours={addYoursSeed}
+            onCancel={() => setEditorOpen(false)}
+            onDone={({ stickers: next, music }) => {
+              setStickers(next);
+              setMusicTrack(music);
+              setEditorOpen(false);
+              setStep(2);
+            }}
+          />
         ) : null}
 
         {fieldError ? (

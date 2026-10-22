@@ -9,7 +9,6 @@ import { Link005 } from "@/components/ui/skiper-ui/skiper40";
 import {
   AuroraShaderCanvas,
   MagneticWrap,
-  SplitTextReveal,
   Tilt3DCard,
 } from "@/components/ui/animmaster/animmaster-effects";
 
@@ -60,14 +59,23 @@ export default function MessagesInboxPage() {
 
   return (
     <div className="z-enter relative flex flex-1 flex-col items-center justify-center overflow-hidden px-8 text-center">
-      <AuroraShaderCanvas intensity={0.55} />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-45"
+        style={{
+          maskImage: "radial-gradient(ellipse 55% 50% at 50% 45%, black 0%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse 55% 50% at 50% 45%, black 0%, transparent 75%)",
+        }}
+      >
+        <AuroraShaderCanvas intensity={0.45} />
+      </div>
       <Tilt3DCard maxTilt={8} className="relative z-10">
-        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-accent)] shadow-[var(--z-shadow-soft)] backdrop-blur-md">
+        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-accent-text)] shadow-[var(--z-shadow-soft)] backdrop-blur-md">
           <PaperPlaneIcon className="h-11 w-11" />
         </div>
       </Tilt3DCard>
       <h2 className="z-page-title relative z-10">
-        <SplitTextReveal text={t("Your messages")} gradientLastWord />
+        {t("Your messages")}
       </h2>
       <p className="z-page-sub relative z-10 mt-2 max-w-sm">
         {t("Send photos, voice notes, and GIFs — or start a group chat with friends.")}
@@ -78,7 +86,7 @@ export default function MessagesInboxPage() {
           <button
             type="button"
             onClick={() => openCompose()}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[image:var(--z-grad-primary)] px-5 text-sm font-semibold text-white shadow-[0_8px_22px_-4px_rgba(215,25,33,0.5)] transition-opacity hover:opacity-92"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[image:var(--z-grad-primary)] px-5 text-sm font-semibold text-white shadow-[0_8px_22px_-4px_var(--z-glow)] transition-opacity hover:opacity-92"
           >
             <span>{t("Send message")}</span>
             <kbd className="hidden rounded border border-white/30 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] sm:inline-block">

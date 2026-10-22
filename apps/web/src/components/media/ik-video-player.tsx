@@ -49,6 +49,11 @@ type Props = {
  * Works with Cloudinary / absolute MP4 URLs; ImageKit-specific features
  * (ABS, seek thumbs) enable automatically for ik.imagekit.io sources.
  */
+function cloudinaryVideoPoster(u: string): string | null {
+  const m = u.match(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(.+)\.(mp4|mov|webm|m4v)(\?.*)?$/i);
+  return m ? `${m[1]}so_0,f_jpg,q_auto/${m[2]}.jpg` : null;
+}
+
 export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
   {
     src,
@@ -69,7 +74,12 @@ export const IkVideo = forwardRef<IkVideoHandle, Props>(function IkVideo(
 ) {
   const playerRef = useRef<IKVideoPlayerRef>(null);
   const url = mediaUrl(src);
-  const posterUrl = poster ? mediaUrl(poster) : undefined;
+  // The ImageKit player falls back to `<src>/ik-thumbnail.jpg` when no poster
+  // is given — that path only exists on ImageKit, so on Cloudinary videos it
+  // 404s and is blocked by ORB. Derive a real first-frame poster instead.
+  const posterUrl = poster
+    ? mediaUrl(poster)
+    : cloudinaryVideoPoster(url) ?? undefined;
   const onIk = isImagekitUrl(url);
 
   const ikOptions = useMemo(

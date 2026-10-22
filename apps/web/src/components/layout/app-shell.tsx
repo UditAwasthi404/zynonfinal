@@ -3,7 +3,7 @@
 import { NavProgress } from "./nav-progress";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import {
   MSG_UNREAD_EVENT,
@@ -19,6 +19,10 @@ import { Avatar } from "@/components/profile/avatar";
 import { CreateFlow } from "@/components/create/create-flow";
 import { ZynonMark } from "@/components/ui/zynon-mark";
 import { Link002 } from "@/components/ui/skiper-ui/skiper40";
+import { CommandPalette } from "@/components/command/command-palette";
+import { ShortcutsHelp, useGlobalShortcuts } from "@/components/command/use-shortcuts";
+import { inviteUrl } from "@/lib/invite";
+import { toast } from "@/components/ui/toaster";
 import { MagneticWrap } from "@/components/ui/animmaster/animmaster-effects";
 
 type NavKey =
@@ -263,6 +267,13 @@ export function AppShell({
   const [notifUnread, setNotifUnread] = useState(0);
   const [msgUnread, setMsgUnread] = useState(0);
   const moreRef = useRef<HTMLDivElement>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const openPalette = useCallback(() => setPaletteOpen((v) => !v), []);
+  const navigate = useCallback((href: string) => router.push(href), [router]);
+  const { helpOpen, setHelpOpen } = useGlobalShortcuts({
+    onPalette: openPalette,
+    onNavigate: navigate,
+  });
 
   useEffect(() => {
     if (!user?.id) return;
@@ -356,10 +367,7 @@ export function AppShell({
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.isContentEditable);
-      if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        router.push("/search");
-      }
+      // Cmd/Ctrl+K is owned by the command palette (useGlobalShortcuts).
       if (e.key === "/" && !typing) {
         e.preventDefault();
         router.push("/search");
@@ -478,6 +486,32 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh w-full text-[var(--z-text)]">
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        actions={[
+          { label: "Create post", hint: "Photo, video, poll", keywords: "new upload", run: () => launchCreate() },
+          { label: "Toggle dark mode", keywords: "theme light", run: toggleTheme },
+          { label: "Answer today’s prompt", keywords: "daily question challenge", run: () => router.push("/prompt") },
+          { label: "Schedule a post", hint: "Pick a time in the composer", keywords: "later queue publish", run: () => launchCreate() },
+          {
+            label: "Copy my invite link",
+            keywords: "invite friends referral share",
+            run: () => {
+              if (!user) return;
+              void navigator.clipboard
+                ?.writeText(inviteUrl(user.username))
+                .then(() => toast.message("Invite link copied", 1800))
+                .catch(() => router.push("/settings/follow-and-invite"));
+            },
+          },
+          { label: "Edit interests & onboarding", keywords: "setup college interests", run: () => router.push("/setup") },
+          { label: "Find my college", keywords: "campus community classmates", run: () => router.push("/communities") },
+          { label: "Keyboard shortcuts", keywords: "help keys", run: () => setHelpOpen(true) },
+          { label: "Log out", keywords: "sign out", run: () => void logout() },
+        ]}
+      />
+      <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       <a href="#z-content" className="z-skip-link">
         {t("Skip to content")}
       </a>
@@ -593,7 +627,7 @@ export function AppShell({
                 </div>
                 {moreSections.map((section) => (
                   <div key={section.title} className="mb-1">
-                    <p className="px-4 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+                    <p className="px-4 pb-1 pt-2 text-[12px] font-semibold tracking-[0.01em] text-[var(--z-muted)]">
                       {section.title}
                     </p>
                     {section.links.map((row) => (
@@ -604,7 +638,7 @@ export function AppShell({
                         className="group/item flex items-center gap-3 px-4 py-2 text-[13px] font-medium hover:bg-[var(--z-hover)]"
                         onClick={() => setMoreOpen(false)}
                       >
-                        <span className="z-rail-icon text-[var(--z-accent)]">
+                        <span className="z-rail-icon text-[var(--z-accent-text)]">
                           <NavIcon name={row.key} />
                         </span>
                         <span className="relative before:pointer-events-none before:absolute before:bottom-0 before:left-0 before:h-[1.5px] before:w-full before:origin-right before:scale-x-0 before:bg-[image:var(--z-grad-primary)] before:transition-transform before:duration-300 group-hover/item:before:origin-left group-hover/item:before:scale-x-100">

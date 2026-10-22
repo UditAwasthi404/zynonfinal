@@ -8,6 +8,9 @@ import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { StoryTrayGroup } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar } from "@/components/profile/avatar";
+import { useRouter } from "next/navigation";
+import { useContextMenu } from "@/components/ui/context-menu";
+import { toast } from "@/components/ui/toaster";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   LazyNewStoryModal as NewStoryModal,
@@ -119,7 +122,7 @@ export function StoriesTray({
     <>
       <div className="relative z-[1] mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--z-text)]">
+          <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--z-text)]">
             {t("Stories")}
           </span>
           {unseenCount > 0 ? (
@@ -206,7 +209,7 @@ export function StoriesTray({
                 className="!h-16 !w-16"
               />
             </span>
-            <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[image:var(--z-grad-primary)] text-[12px] font-bold text-white ring-2 ring-[var(--z-surface)] shadow-[0_2px_8px_rgba(215,25,33,0.5)]">
+            <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[image:var(--z-grad-primary)] text-[12px] font-bold text-white ring-2 ring-[var(--z-surface)] shadow-[0_2px_8px_var(--z-glow)]">
               +
             </span>
           </span>
@@ -228,7 +231,7 @@ export function StoriesTray({
           : null}
 
         {!loading && others.length === 0 ? (
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface-soft)]/50 px-4 py-3">
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] px-4 py-3">
             <div className="min-w-0">
               <p className="text-[12px] font-semibold text-[var(--z-text)]">
                 {t("Share a moment")}
@@ -240,7 +243,7 @@ export function StoriesTray({
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="shrink-0 rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
+              className="shrink-0 rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent-text)]"
             >
               {t("Add story")}
             </button>
@@ -256,8 +259,13 @@ export function StoriesTray({
               : "z-aurora-ring"
             : "z-aurora-ring-seen";
           return (
-            <button
+            <TrayChip
               key={g.user.id}
+              username={g.user.username}
+              onOpen={() => setViewerIndex(idx)}
+              onMuted={() => setGroups((prev) => prev.filter((x) => x.user.id !== g.user.id))}
+            >
+            <button
               type="button"
               onClick={() => setViewerIndex(idx)}
               role="listitem"
@@ -291,6 +299,7 @@ export function StoriesTray({
                 {g.user.username}
               </span>
             </button>
+            </TrayChip>
           );
         })}
       </div>
@@ -325,5 +334,43 @@ export function StoriesTray({
         />
       ) : null}
     </>
+  );
+}
+
+/** Story chip wrapper with a long-press / right-click menu. */
+function TrayChip({
+  username,
+  onOpen,
+  onMuted,
+  children,
+}: {
+  username: string;
+  onOpen: () => void;
+  onMuted: () => void;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const menu = useContextMenu(() => [
+    { label: "View story", onSelect: onOpen },
+    { label: `Go to @${username}`, onSelect: () => router.push(`/${username}`) },
+    { label: "Send message", onSelect: () => router.push(`/messages?to=${encodeURIComponent(username)}`) },
+    "separator",
+    {
+      label: `Mute @${username}’s stories`,
+      danger: true,
+      onSelect: () => {
+        onMuted();
+        void api
+          .muteUser(username, { muteStories: true })
+          .then(() => toast.message(`Muted @${username}’s stories`, 2200))
+          .catch(() => toast.error("Couldn’t mute — try again"));
+      },
+    },
+  ]);
+  return (
+    <div {...menu.bind} className="contents">
+      {children}
+      {menu.element}
+    </div>
   );
 }

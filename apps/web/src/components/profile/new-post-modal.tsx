@@ -107,6 +107,8 @@ export function NewPostModal({
   );
   const [canvasDone, setCanvasDone] = useState(false);
   const [audience, setAudience] = useState<"public" | "followers">("public");
+  /** datetime-local value ("" = post now). */
+  const [scheduleAt, setScheduleAt] = useState("");
   const [draftBanner, setDraftBanner] = useState<string | null>(null);
   const [draftPrompt, setDraftPrompt] = useState<{
     caption: string | null;
@@ -172,6 +174,7 @@ export function NewPostModal({
     setCanvasDone(false);
     setAspect("original");
     setAudience("public");
+    setScheduleAt("");
     setDraftBanner(null);
     setDraftPrompt(null);
     setError(null);
@@ -376,6 +379,14 @@ export function NewPostModal({
       const finalCaption = `${caption.trim()}${stickerSuffix}`.trim();
       const locationValue = location.trim() || undefined;
       const music = musicTrack ? trackLabel(musicTrack) : undefined;
+      let scheduledIso: string | undefined;
+      if (scheduleAt) {
+        const when = new Date(scheduleAt);
+        if (Number.isNaN(when.getTime()) || when.getTime() < Date.now() + 60_000) {
+          throw new ApiError("Pick a time at least a minute from now", 400);
+        }
+        scheduledIso = when.toISOString();
+      }
 
       if (mode === "upload") {
         if (!files.length || !previewUrl) {
@@ -398,6 +409,7 @@ export function NewPostModal({
           followersOnly: audience === "followers",
           collabUsernames: collabChips,
           remixOfId,
+          scheduledAt: scheduledIso,
         });
         setFiles([]);
         setPreviewUrl(null);
@@ -418,6 +430,7 @@ export function NewPostModal({
           aspectRatio: chosenRatio,
           followersOnly: audience === "followers",
           collabUsernames: collabChips,
+          scheduledAt: scheduledIso,
           remixOfId,
         });
       }
@@ -464,7 +477,7 @@ export function NewPostModal({
           if (!validateStep(0) || !canShare) return;
           share();
         }}
-        nextLabel={step === STEPS.length - 1 ? t("Share") : t("Next")}
+        nextLabel={step === STEPS.length - 1 ? (scheduleAt ? t("Schedule") : t("Share")) : t("Next")}
         nextDisabled={
           preparing || (step === 0 && !canShare && mode === "upload")
         }
@@ -569,7 +582,7 @@ export function NewPostModal({
               )}
 
               <details className="text-[12px]">
-                <summary className="cursor-pointer font-semibold text-[var(--z-muted)] hover:text-[var(--z-accent)]">
+                <summary className="cursor-pointer font-semibold text-[var(--z-muted)] hover:text-[var(--z-accent-text)]">
                   {t("Or use a media URL")}
                 </summary>
                 <div className="mt-2">
@@ -698,7 +711,7 @@ export function NewPostModal({
 
                 {showCollab ? (
                   <div className="space-y-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+                    <p className="text-[13px] font-semibold text-[var(--z-muted)]">
                       {t("Invite collaborators")}
                     </p>
                     <p className="text-[12px] leading-snug text-[var(--z-muted)]">
@@ -770,7 +783,7 @@ export function NewPostModal({
 
                 {showStickers ? (
                   <div className="space-y-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+                    <p className="text-[13px] font-semibold text-[var(--z-muted)]">
                       {t("Stickers")}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -898,6 +911,52 @@ export function NewPostModal({
                         {t(label)}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-1.5 text-[12px] font-semibold text-[var(--z-muted)]">
+                    {t("When")}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setScheduleAt("")}
+                      aria-pressed={!scheduleAt}
+                      className={[
+                        "rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
+                        !scheduleAt ? "bg-[var(--z-accent)] text-[var(--z-ink-fg)]" : "bg-[var(--z-surface-soft)] text-[var(--z-muted)]",
+                      ].join(" ")}
+                    >
+                      {t("Post now")}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={Boolean(scheduleAt)}
+                      onClick={() => {
+                        if (scheduleAt) return;
+                        const d = new Date(Date.now() + 60 * 60_000);
+                        d.setMinutes(0, 0, 0);
+                        d.setHours(d.getHours() + 1);
+                        const pad = (n: number) => String(n).padStart(2, "0");
+                        setScheduleAt(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
+                      }}
+                      className={[
+                        "rounded-full px-3.5 py-1.5 text-[12px] font-semibold",
+                        scheduleAt ? "bg-[var(--z-accent)] text-[var(--z-ink-fg)]" : "bg-[var(--z-surface-soft)] text-[var(--z-muted)]",
+                      ].join(" ")}
+                    >
+                      {t("Schedule")}
+                    </button>
+                    {scheduleAt ? (
+                      <input
+                        type="datetime-local"
+                        value={scheduleAt}
+                        onChange={(e) => setScheduleAt(e.target.value)}
+                        aria-label={t("Publish at")}
+                        className="h-9 rounded-full bg-[var(--z-surface-soft)] px-3 text-[13px] outline-none focus:ring-2 focus:ring-[var(--z-accent)]"
+                      />
+                    ) : null}
                   </div>
                 </div>
 

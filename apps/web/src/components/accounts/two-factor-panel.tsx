@@ -141,7 +141,7 @@ export function TwoFactorPanel() {
           className={[
             "rounded-full px-2.5 py-1 text-xs font-semibold",
             status.enabled
-              ? "bg-[#e8f5e9] text-[#2e7d32]"
+              ? "bg-[var(--z-success-soft)] text-[var(--z-success)]"
               : "bg-[var(--z-hover)] text-[var(--z-muted)]",
           ].join(" ")}
         >
@@ -236,7 +236,7 @@ export function TwoFactorPanel() {
       ) : null}
 
       {error ? <p className="text-sm text-[var(--z-danger)]">{error}</p> : null}
-      {message ? <p className="text-sm text-[var(--z-accent)]">{message}</p> : null}
+      {message ? <p className="text-sm text-[var(--z-accent-text)]">{message}</p> : null}
     </div>
   );
 }

@@ -47,7 +47,7 @@ export function FollowSuggestions() {
           </p>
           <Link
             href="/search"
-            className="mt-2.5 inline-flex rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent)]"
+            className="mt-2.5 inline-flex rounded-full border border-[var(--z-border-strong)] bg-[var(--z-surface)] px-3.5 py-1 text-[12px] font-semibold text-[var(--z-text)] transition-colors hover:border-[var(--z-accent)] hover:text-[var(--z-accent-text)]"
           >
             {t("Explore")}
           </Link>

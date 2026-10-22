@@ -4,6 +4,7 @@
  * Local video lab powered by FFmpeg.wasm — trim, mute, compress, convert,
  * speed. Same stack referenced by browser CapCut-style tools.
  */
+import { friendlyError } from "@/lib/api";
 import { useEffect, useRef, useState } from "react";
 import { fetchFile } from "@ffmpeg/util";
 import { extForMime, getFFmpeg } from "@/lib/ffmpeg-client";
@@ -176,7 +177,7 @@ export function FfmpegVideoLab({
       await ff.deleteFile(input).catch(() => undefined);
       await ff.deleteFile(outName).catch(() => undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Video processing failed"));
+      setError(friendlyError(err, t("Video processing failed")));
     } finally {
       setBusy(false);
     }

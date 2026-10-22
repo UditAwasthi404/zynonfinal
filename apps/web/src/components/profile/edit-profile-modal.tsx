@@ -120,7 +120,7 @@ export function EditProfileModal({
         </Field>
 
         <div className="space-y-3 rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-3">
-          <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+          <p className="text-[13px] font-semibold text-[var(--z-muted)]">
             Profile music
           </p>
           <MusicSearchPicker value={musicTrack} onChange={setMusicTrack} />

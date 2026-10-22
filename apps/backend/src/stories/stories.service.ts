@@ -97,18 +97,34 @@ export class StoriesService {
     const rawStickers = Array.isArray(opts.stickers) ? opts.stickers : [];
     const { stickers: baseStickers, rootId: addYoursRootId } =
       await this.normalizeAddYours(userId, rawStickers);
-    const stickerPayload = [
-      ...baseStickers,
-      ...(audioTitle
-        ? [
-            {
-              type: 'music',
-              title: audioTitle,
-              ...(audioUrl ? { url: audioUrl } : {}),
-            },
-          ]
-        : []),
-    ];
+    // A client may place its own positioned music sticker; if so, attach the
+    // audio to it instead of appending a second (unplaced) music entry.
+    const placedMusicIdx = baseStickers.findIndex(
+      (s) => (s as { type?: unknown })?.type === 'music',
+    );
+    const stickerPayload =
+      placedMusicIdx >= 0
+        ? baseStickers.map((s, i) =>
+            i === placedMusicIdx
+              ? {
+                  ...(s as Record<string, unknown>),
+                  ...(audioTitle ? { title: audioTitle } : {}),
+                  ...(audioUrl ? { url: audioUrl } : {}),
+                }
+              : s,
+          )
+        : [
+            ...baseStickers,
+            ...(audioTitle
+              ? [
+                  {
+                    type: 'music',
+                    title: audioTitle,
+                    ...(audioUrl ? { url: audioUrl } : {}),
+                  },
+                ]
+              : []),
+          ];
     const captionBase = opts.caption?.trim() || '';
     // Music lives only in the sticker (clients render one chip); don't also
     // bake "♪ title" into the caption or it shows twice.

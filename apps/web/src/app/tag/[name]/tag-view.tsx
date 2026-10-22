@@ -51,7 +51,7 @@ export function TagView({ tag }: { tag: string }) {
   return (
     <AppShell>
       <main className="mx-auto w-full max-w-4xl px-4 py-6">
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--z-muted)]">
+        <p className="text-[13px] font-semibold text-[var(--z-muted)]">
           Hashtag
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">

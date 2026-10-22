@@ -118,7 +118,7 @@ export function NewMessageModal({
                 setPicked(null);
                 setUsername("");
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--z-accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--z-accent)]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--z-accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--z-accent-text)]"
             >
               @{picked.username} ×
             </button>

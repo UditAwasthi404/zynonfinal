@@ -8,6 +8,7 @@
  * Steps: Crop → Filter → Adjust → Markup (images) · Trim (video)
  * Engines: Canvas 2D + ImageBitmap; MediaRecorder trim; optional FFmpeg mute.
  */
+import { friendlyError } from "@/lib/api";
 import {
   useCallback,
   useEffect,
@@ -271,7 +272,7 @@ export function InstaMediaStudio({
       const name = file.name.replace(/\.[^.]+$/, "") + "-edit.jpg";
       onDone(new File([blob], name, { type: "image/jpeg" }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not save edit"));
+      setError(friendlyError(err, t("Could not save edit")));
     } finally {
       setBusy(false);
     }

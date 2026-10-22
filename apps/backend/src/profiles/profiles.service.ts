@@ -33,6 +33,8 @@ export type PublicProfile = {
   hasPendingRequest: boolean;
   canViewContent: boolean;
   isBlockedByViewer: boolean;
+  /** Accounts that joined through this user's invite link. */
+  invitesCount: number;
 };
 
 @Injectable()
@@ -75,7 +77,7 @@ export class ProfilesService {
 
     const isOwnProfile = viewerId === user.id;
 
-    const [postsCount, followersCount, followingCount, follow, pending] =
+    const [postsCount, followersCount, followingCount, follow, pending, invitesCount] =
       await Promise.all([
         this.prisma.post.count({ where: { userId: user.id } }),
         this.prisma.follow.count({ where: { followingId: user.id } }),
@@ -95,6 +97,9 @@ export class ProfilesService {
               targetId: user.id,
             },
           },
+        }),
+        this.prisma.user.count({
+          where: { invitedById: user.id, status: UserStatus.ACTIVE },
         }),
       ]);
 
@@ -123,7 +128,33 @@ export class ProfilesService {
         pending?.status === FollowRequestStatus.PENDING,
       canViewContent,
       isBlockedByViewer: false,
+      invitesCount,
     };
+  }
+
+  /**
+   * Record who invited the viewer (from a ?ref= invite link). One-shot,
+   * only within 14 days of sign-up, never yourself.
+   */
+  async setInvitedBy(viewerId: string, inviterUsername: string) {
+    const me = await this.prisma.user.findUnique({
+      where: { id: viewerId },
+      select: { invitedById: true, createdAt: true },
+    });
+    if (!me) throw new NotFoundException('User not found');
+    if (me.invitedById) return { recorded: false, reason: 'already-set' as const };
+    if (Date.now() - me.createdAt.getTime() > 14 * 24 * 3600 * 1000) {
+      return { recorded: false, reason: 'too-late' as const };
+    }
+    const inviter = await this.requireActiveUser(inviterUsername);
+    if (inviter.id === viewerId) {
+      throw new BadRequestException('You cannot invite yourself');
+    }
+    await this.prisma.user.updateMany({
+      where: { id: viewerId, invitedById: null },
+      data: { invitedById: inviter.id },
+    });
+    return { recorded: true as const };
   }
 
   async follow(viewerId: string, username: string) {

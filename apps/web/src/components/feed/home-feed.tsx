@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@zynon/shared";
-import { api } from "@/lib/api";
+import { api , friendlyError } from "@/lib/api";
 import { postPath } from "@/lib/post-url";
 import type { FeedMode, FeedPage } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
@@ -32,6 +32,7 @@ import { FeedPostCard } from "./feed-post-card";
 import { FollowSuggestions } from "./follow-suggestions";
 import { PullToRefresh } from "./pull-to-refresh";
 import { Link000, Link001, Link004 } from "@/components/ui/skiper-ui/skiper40";
+import { HomeDailyPrompt } from "@/components/home/home-daily-prompt";
 import {
   ScrollRevealItem,
   SpotlightCard,
@@ -202,7 +203,7 @@ export function HomeFeed() {
   }
 
   const errMsg =
-    error instanceof Error ? error.message : error ? "Failed to load feed" : null;
+    error ? friendlyError(error, "Couldn't load your feed. Pull to refresh or try again.") : null;
 
   return (
     <AppShell>
@@ -258,6 +259,7 @@ export function HomeFeed() {
           <HomeInstants />
 
           <HomeNotes />
+          <HomeDailyPrompt />
 
           <HomeComposer
             username={user.username}
@@ -272,7 +274,7 @@ export function HomeFeed() {
               <span>{t("Couldn’t refresh")}</span>
               <button
                 type="button"
-                className="font-bold text-[var(--z-accent)]"
+                className="font-bold text-[var(--z-accent-text)]"
                 onClick={() => void softRefresh()}
               >
                 {t("Retry")}
@@ -414,7 +416,7 @@ export function HomeFeed() {
                   </div>
                   <Link004
                     href="/settings"
-                    className="shrink-0 text-[12px] font-semibold text-[var(--z-accent)]"
+                    className="shrink-0 text-[12px] font-semibold text-[var(--z-accent-text)]"
                   >
                     {t("Switch")}
                   </Link004>

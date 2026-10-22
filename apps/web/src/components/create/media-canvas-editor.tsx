@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyError } from "@/lib/api";
 import {
   useCallback,
   useEffect,
@@ -448,7 +449,7 @@ export function MediaCanvasEditor({
       const name = file.name.replace(/\.[^.]+$/, "") + "-edit.jpg";
       onDone(new File([blob], name, { type: "image/jpeg" }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not save edit"));
+      setError(friendlyError(err, t("Could not save edit")));
     } finally {
       setBusy(false);
     }
@@ -676,7 +677,7 @@ export function MediaCanvasEditor({
       {panel === "stickers" && !isVideo ? (
         <div className="space-y-3 rounded-[12px] border border-[var(--z-border)] bg-[var(--z-surface)] p-3">
           <div>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+            <p className="mb-1.5 text-[13px] font-semibold text-[var(--z-muted)]">
               {t("Emoji")}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -693,7 +694,7 @@ export function MediaCanvasEditor({
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+            <p className="mb-1.5 text-[13px] font-semibold text-[var(--z-muted)]">
               {t("Open photos")} · Picsum
             </p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">

@@ -125,7 +125,7 @@ export function ConfirmDialog({
       <div className="fixed inset-0 z-[260] flex items-center justify-center p-4">
         <button
           type="button"
-          className="absolute inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity"
+          className="absolute inset-0 bg-black/40 backdrop-blur-[6px] transition-opacity"
           aria-label="Dismiss"
           disabled={busy}
           onClick={onCancel}
@@ -135,12 +135,8 @@ export function ConfirmDialog({
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={description ? descId : undefined}
-          className="relative z-10 w-full max-w-[400px] overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border-strong)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),var(--z-shadow)] z-scale-in"
+          className="relative z-10 w-full max-w-[400px] overflow-hidden rounded-[28px] border border-[var(--z-border)] bg-[var(--z-surface)] p-6 shadow-[var(--z-shadow-lift)] z-scale-in"
         >
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-[image:var(--z-grad-primary)] opacity-85"
-          />
           <div className="flex items-start gap-3.5">
             <div
               className={[
@@ -149,7 +145,7 @@ export function ConfirmDialog({
                   ? "border-[var(--z-danger)]/35 bg-[var(--z-danger-soft)] text-[var(--z-danger)]"
                   : tone === "warning"
                     ? "border-[var(--z-warning)]/35 bg-[color-mix(in_srgb,var(--z-warning)_14%,transparent)] text-[var(--z-warning)]"
-                    : "border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-accent)]",
+                    : "border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-accent-text)]",
               ].join(" ")}
             >
               <ToneGlyph tone={tone} />
@@ -178,7 +174,7 @@ export function ConfirmDialog({
             </div>
           ) : null}
 
-          <div className="mt-5 flex items-center justify-end gap-2">
+          <div className="mt-6 flex items-center justify-end gap-2">
             <Button
               ref={cancelRef}
               type="button"
@@ -274,7 +270,7 @@ export function PromptDialog({
       <div className="fixed inset-0 z-[260] flex items-center justify-center p-4">
         <button
           type="button"
-          className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+          className="absolute inset-0 bg-black/40 backdrop-blur-[6px]"
           aria-label="Dismiss"
           disabled={busy}
           onClick={onCancel}
@@ -288,12 +284,8 @@ export function PromptDialog({
             e.preventDefault();
             submit();
           }}
-          className="relative z-10 w-full max-w-[420px] overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border-strong)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] p-5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),var(--z-shadow)] z-scale-in"
+          className="relative z-10 w-full max-w-[420px] overflow-hidden rounded-[28px] border border-[var(--z-border)] bg-[var(--z-surface)] p-6 shadow-[var(--z-shadow-lift)] z-scale-in"
         >
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-[image:var(--z-grad-primary)] opacity-85"
-          />
           <div className="flex items-center justify-between gap-2">
             <h2
               id={titleId}
@@ -352,7 +344,7 @@ export function PromptDialog({
             )}
           </div>
 
-          <div className="mt-5 flex items-center justify-end gap-2">
+          <div className="mt-6 flex items-center justify-end gap-2">
             <Button
               type="button"
               variant="secondary"

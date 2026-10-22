@@ -41,13 +41,13 @@ export function InboxNotesWidget() {
         <button
           type="button"
           onClick={() => setComposerOpen(true)}
-          className="text-[12px] font-semibold text-[var(--z-accent)]"
+          className="text-[12px] font-semibold text-[var(--z-accent-text)]"
         >
           New
         </button>
       </div>
 
-      <div className="flex gap-3 overflow-x-auto pb-1 pt-5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex gap-3 overflow-x-auto pb-1 pt-9 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={() => setComposerOpen(true)}

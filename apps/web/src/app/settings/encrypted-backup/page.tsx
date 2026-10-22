@@ -2,7 +2,7 @@
 
 import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api , friendlyError } from "@/lib/api";
 import {
   createEncryptedBackup,
   restoreEncryptedBackup,
@@ -86,7 +86,7 @@ export default function EncryptedBackupPage() {
       setPassphrase("");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not restore backup",
+        friendlyError(err, "Could not restore backup"),
       );
     } finally {
       setBusy(false);
@@ -104,7 +104,7 @@ export default function EncryptedBackupPage() {
         ) : (
           <div className="space-y-3 px-4 py-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+              <p className="text-[13px] font-medium text-[var(--z-muted)]">
                 {t("Last backup")}
               </p>
               <p className="mt-1 text-sm">
@@ -114,7 +114,7 @@ export default function EncryptedBackupPage() {
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+              <p className="text-[13px] font-medium text-[var(--z-muted)]">
                 {t("Fingerprint")}
               </p>
               <p className="mt-1 break-all font-mono text-xs text-[var(--z-muted)]">
@@ -122,7 +122,7 @@ export default function EncryptedBackupPage() {
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+              <p className="text-[13px] font-medium text-[var(--z-muted)]">
                 {t("Size")}
               </p>
               <p className="mt-1 text-sm">
@@ -130,7 +130,7 @@ export default function EncryptedBackupPage() {
               </p>
             </div>
             <label className="block">
-              <span className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+              <span className="text-[13px] font-medium text-[var(--z-muted)]">
                 {t("Passphrase")}
               </span>
               <input

@@ -51,7 +51,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         <p className="text-center text-sm text-[var(--z-muted)]">
           <Link
             href="/forgot-password"
-            className="font-semibold text-[var(--z-accent)]"
+            className="font-semibold text-[var(--z-accent-text)]"
           >
             {t("Request a new link")}
           </Link>
@@ -87,7 +87,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         {pending ? t("Updating…") : t("Update password")}
       </Button>
       <p className="text-center text-sm text-[var(--z-muted)]">
-        <Link href="/login" className="font-semibold text-[var(--z-accent)]">
+        <Link href="/login" className="font-semibold text-[var(--z-accent-text)]">
           {t("Back to log in")}
         </Link>
       </p>

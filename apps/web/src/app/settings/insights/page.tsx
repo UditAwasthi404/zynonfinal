@@ -27,11 +27,11 @@ function hourLabel(h: number): string {
 
 function Delta({ cur, prev }: { cur: number; prev: number }) {
   if (prev === 0 && cur === 0) return <span className="text-[var(--z-muted)]">—</span>;
-  if (prev === 0) return <span className="text-emerald-600 dark:text-emerald-400">new</span>;
+  if (prev === 0) return <span className="text-[var(--z-success)]">new</span>;
   const pct = Math.round(((cur - prev) / prev) * 100);
   const up = pct >= 0;
   return (
-    <span className={up ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
+    <span className={up ? "text-[var(--z-success)]" : "text-[var(--z-danger)]"}>
       {up ? "▲" : "▼"} {Math.abs(pct)}%
     </span>
   );
@@ -128,10 +128,10 @@ export default function InsightsPage() {
             onClick={() => setDays(d)}
             aria-pressed={days === d}
             className={[
-              "rounded-full px-3 py-1.5 text-xs font-semibold",
+              "rounded-full px-4 py-2 text-[13px] font-semibold transition-colors",
               days === d
                 ? "bg-[var(--z-text)] text-[var(--z-bg)]"
-                : "border border-[var(--z-border)] text-[var(--z-muted)]",
+                : "bg-[var(--z-surface-soft)] text-[var(--z-muted)] hover:bg-[var(--z-hover)]",
             ].join(" ")}
           >
             {t("{d} days", { d })}
@@ -144,7 +144,7 @@ export default function InsightsPage() {
         <SettingsCard>
           <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-16 animate-pulse rounded-xl bg-[var(--z-border)]/60" />
+              <div key={i} className="z-skeleton h-[88px] rounded-[22px]" />
             ))}
           </div>
         </SettingsCard>
@@ -160,7 +160,7 @@ export default function InsightsPage() {
                 [t("New followers"), loaded.totals.newFollowers, loaded.previous.newFollowers],
               ] as const
             ).map(([label, cur, prev]) => (
-              <div key={label} className="rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface)] p-3.5 shadow-[var(--z-shadow-soft)]">
+              <div key={label} className="rounded-[22px] border border-[var(--z-border)] bg-[var(--z-surface)] p-4 shadow-[var(--z-shadow-soft)]">
                 <p className="text-xs text-[var(--z-muted)]">{label}</p>
                 <p className="mt-1 font-display text-2xl font-bold tabular-nums">{compact(cur)}</p>
                 <p className="mt-0.5 text-[11px] font-medium">
@@ -177,15 +177,15 @@ export default function InsightsPage() {
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">{t("Views and engagement")}</h2>
                 <div className="flex gap-3 text-[11px] text-[var(--z-muted)]">
-                  <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-[#6366f1]" />{t("Views")}</span>
-                  <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-[#f43f5e]" />{t("Engagement")}</span>
+                  <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-[#3e63dd]" />{t("Views")}</span>
+                  <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full bg-[#5b5bd6]" />{t("Engagement")}</span>
                 </div>
               </div>
               <LineChart
                 labels={loaded.daily.map((r) => r.day)}
                 series={[
-                  { name: "views", color: "#6366f1", values: loaded.daily.map((r) => r.views), fill: true },
-                  { name: "engagement", color: "#f43f5e", values: loaded.daily.map((r) => r.engagement) },
+                  { name: "views", color: "#3e63dd", values: loaded.daily.map((r) => r.views), fill: true },
+                  { name: "engagement", color: "#5b5bd6", values: loaded.daily.map((r) => r.engagement) },
                 ]}
               />
               <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs sm:grid-cols-5">
@@ -198,7 +198,7 @@ export default function InsightsPage() {
                     [t("Reels"), loaded.reelsPublished],
                   ] as const
                 ).map(([l, v]) => (
-                  <div key={l} className="rounded-lg bg-[var(--z-bg)] px-2 py-1.5">
+                  <div key={l} className="rounded-[14px] bg-[var(--z-surface-soft)] px-2.5 py-2">
                     <p className="font-semibold tabular-nums">{compact(v)}</p>
                     <p className="text-[var(--z-muted)]">{l}</p>
                   </div>
@@ -214,7 +214,7 @@ export default function InsightsPage() {
                 <h2 className="text-sm font-semibold">{t("Follower growth")}</h2>
                 <p className="text-xs text-[var(--z-muted)]">
                   <b className="text-[var(--z-text)] tabular-nums">{compact(loaded.totals.followers)}</b> {t("followers")} ·{" "}
-                  <span className="text-emerald-600 dark:text-emerald-400">+{compact(Math.max(0, followerDelta))}</span>
+                  <span className="text-[var(--z-success)]">+{compact(Math.max(0, followerDelta))}</span>
                 </p>
               </div>
               <LineChart
@@ -240,8 +240,8 @@ export default function InsightsPage() {
                     const img = isVideo ? src.replace(/\.(mp4|mov|webm|m4v)(\?.*)?$/i, ".jpg") : src;
                     return (
                       <li key={p.id}>
-                        <Link href={`/p/${p.id}`} className="group block overflow-hidden rounded-xl border border-[var(--z-border)]">
-                          <div className="relative aspect-square bg-[var(--z-border)]">
+                        <Link href={`/p/${p.id}`} className="group block overflow-hidden rounded-[18px] bg-[var(--z-surface-soft)]">
+                          <div className="relative aspect-square bg-[var(--z-surface-soft)]">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={img} alt={p.caption ?? ""} loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
                             <span className="absolute left-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-[11px] font-bold text-white">{i + 1}</span>
@@ -280,7 +280,7 @@ export default function InsightsPage() {
               <h2 className="text-sm font-semibold">{t("Best time to post")}</h2>
               {best ? (
                 <p className="mt-1 text-sm">
-                  <span className="font-semibold text-[var(--z-accent,#2563eb)]">
+                  <span className="font-semibold text-[var(--z-accent-text)]">
                     {t(WEEKDAYS[best.weekday])} {hourLabel(best.hour)}–{hourLabel((best.hour + 1) % 24)} IST
                   </span>
                   {loaded.bestTimes.bestHour !== null ? (
@@ -306,7 +306,7 @@ export default function InsightsPage() {
                             <span
                               key={h}
                               title={`${WEEKDAYS[wd]} ${hourLabel(h)}: ${v}`}
-                              className={`h-[14px] rounded-[3px] ${isBest ? "ring-2 ring-[var(--z-accent,#2563eb)]" : ""}`}
+                              className={`h-[14px] rounded-[3px] ${isBest ? "ring-2 ring-[var(--z-accent)]" : ""}`}
                               style={{
                                 backgroundColor: v ? `rgba(99,102,241,${0.15 + 0.85 * (v / heatMax)})` : "var(--z-border)",
                                 opacity: v ? 1 : 0.45,

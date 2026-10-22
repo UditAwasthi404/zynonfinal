@@ -1310,6 +1310,21 @@ export class MessagesService {
       expiresAt = new Date(Date.now() + convMeta.disappearAfterSec * 1000);
     }
 
+    // Idempotent resend: a client retrying the same clientId (e.g. after a
+    // dropped connection) gets the already-stored message back instead of a
+    // unique-constraint error, so web can silently retry sends.
+    if (input.clientId) {
+      const existing = await this.prisma.message.findUnique({
+        where: {
+          conversationId_clientId: { conversationId, clientId: input.clientId },
+        },
+        select: messageSelect,
+      });
+      if (existing && existing.senderId === userId) {
+        return { ...this.toMessageDto(existing, userId), conversationId };
+      }
+    }
+
     const message = await this.prisma.$transaction(async (tx) => {
       const created = await tx.message.create({
         data: {

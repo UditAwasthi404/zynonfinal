@@ -36,7 +36,7 @@ export function ProfileTabs({
     <div
       role="tablist"
       aria-label={tr("Profile content")}
-      className="mt-2 flex border-t border-[var(--z-border)]"
+      className="mt-2 mb-4 flex gap-1 rounded-full bg-[var(--z-surface-soft)] p-1"
       onKeyDown={(e) => {
         const i = tabs.indexOf(tab);
         const next =
@@ -69,7 +69,7 @@ export function ProfileTabs({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(t)}
             className={[
-              "relative -mt-px flex flex-1 items-center justify-center gap-1.5 py-3.5 text-[12px] font-semibold uppercase tracking-[0.08em] transition-colors",
+              "relative flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-[13px] font-semibold transition-colors",
               active
                 ? "text-[var(--z-text)]"
                 : "text-[var(--z-muted)] hover:text-[var(--z-text)]",
@@ -79,14 +79,14 @@ export function ProfileTabs({
               <motion.span
                 layoutId="z-profile-tab-indicator"
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="pointer-events-none absolute inset-x-4 top-0 h-[2.5px] rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_2px_10px_rgba(215,25,33,0.5)]"
+                className="pointer-events-none absolute inset-0 rounded-full bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)]"
               />
             ) : null}
             <svg
               viewBox="0 0 24 24"
               className={[
-                "h-4 w-4 transition-colors",
-                active ? "text-[var(--z-accent)]" : "",
+                "relative h-4 w-4 transition-colors",
+                active ? "text-[var(--z-accent-text)]" : "",
               ].join(" ")}
               fill={t === "posts" ? "currentColor" : "none"}
               stroke="currentColor"
@@ -96,7 +96,7 @@ export function ProfileTabs({
             >
               <path d={ICONS[t]} />
             </svg>
-            <span className="hidden sm:inline">{tr(TAB_LABEL[t])}</span>
+            <span className="relative hidden sm:inline">{tr(TAB_LABEL[t])}</span>
             <span className="sr-only sm:hidden">{t}</span>
           </button>
         );

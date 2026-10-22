@@ -54,7 +54,7 @@ export function Modal({
       >
         <button
           type="button"
-          className="z-fade absolute inset-0 bg-black/55 backdrop-blur-[4px]"
+          className="z-fade absolute inset-0 bg-black/40 backdrop-blur-[6px]"
           aria-label="Close"
           onClick={onClose}
         />
@@ -63,17 +63,13 @@ export function Modal({
           aria-modal="true"
           aria-label={title}
           className={[
-            "z-enter relative z-10 flex w-full flex-col overflow-hidden rounded-t-[var(--z-radius-lg)] border border-[var(--z-border-strong)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),var(--z-shadow)] sm:rounded-[var(--z-radius-lg)]",
+            "z-enter relative z-10 flex w-full flex-col overflow-hidden rounded-t-[28px] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-lift)] sm:rounded-[28px]",
             "h-[min(94dvh,820px)] max-h-[min(94dvh,820px)]",
             maxW,
           ].join(" ")}
         >
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-[image:var(--z-grad-primary)] opacity-85"
-          />
-          <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--z-border)] bg-[color-mix(in_srgb,var(--z-surface)_80%,transparent)] px-4 sm:px-5">
-            <h2 className="font-display text-base font-semibold tracking-[-0.02em] text-[var(--z-text)]">
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-[var(--z-border)] px-5 sm:px-6">
+            <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[var(--z-text)]">
               {title}
             </h2>
             <button

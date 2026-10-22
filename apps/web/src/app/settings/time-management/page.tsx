@@ -95,13 +95,13 @@ export default function TimeManagementPage() {
           <div className="p-4 sm:p-5">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">Today</p>
+                <p className="text-[13px] font-medium text-[var(--z-muted)]">Today</p>
                 <p className="font-display text-3xl font-bold tabular-nums">
                   {usage ? formatDuration(usage.todaySeconds) : "—"}
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">Daily average</p>
+                <p className="text-[13px] font-medium text-[var(--z-muted)]">Daily average</p>
                 <p className="text-lg font-semibold tabular-nums">{usage ? formatDuration(usage.averageSeconds) : "—"}</p>
               </div>
             </div>

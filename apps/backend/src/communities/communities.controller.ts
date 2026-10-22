@@ -30,6 +30,12 @@ export class CommunitiesController {
     return this.communities.mine(user.id);
   }
 
+  @Get('mine/classmates')
+  classmates(@CurrentUser() user: AuthUser, @Query('limit') limit?: string) {
+    const n = Number.parseInt(limit ?? '', 10);
+    return this.communities.classmates(user.id, Number.isFinite(n) ? n : 20);
+  }
+
   @Get('user/:username')
   ofUser(@Param('username') username: string) {
     return this.communities.ofUser(username);

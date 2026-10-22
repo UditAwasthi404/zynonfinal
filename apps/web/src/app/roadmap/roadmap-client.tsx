@@ -83,7 +83,7 @@ export default function RoadmapPage() {
 
   const body = (
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
-      <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--z-muted)]">
+      <p className="text-[13px] font-semibold text-[var(--z-muted)]">
         Zynon
       </p>
       <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--z-text)]">
@@ -110,7 +110,7 @@ export default function RoadmapPage() {
               <span
                 className={
                   phase.status === "now"
-                    ? "text-xs font-medium text-[var(--z-accent)]"
+                    ? "text-xs font-medium text-[var(--z-accent-text)]"
                     : "text-xs text-[var(--z-muted)]"
                 }
               >

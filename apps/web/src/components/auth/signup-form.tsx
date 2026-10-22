@@ -9,6 +9,7 @@ import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { captureInviteRef } from "@/lib/invite";
 import { InlineAlert } from "@/components/ui/inline-alert";
 
 type UsernameStatus =
@@ -34,6 +35,11 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>("idle");
   const bloomRef = useRef<BloomFilter | null>(null);
   const checkGen = useRef(0);
+
+  // Invite links (?ref=username) are remembered until setup records them.
+  useEffect(() => {
+    captureInviteRef(window.location.search);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -112,7 +118,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   }
 
   const inputClass = editorial
-    ? "!h-12 !rounded-none !border-0 !border-b !border-[var(--z-text)] !bg-transparent !px-0 !shadow-none focus:!ring-0 focus:!border-[var(--z-text)]"
+    ? "!h-13 !rounded-[16px] !border !border-[var(--z-border)] !bg-[var(--z-surface-soft)] !px-4 !text-[15px] !shadow-none focus:!border-[var(--z-accent)] focus:!bg-[var(--z-surface)] focus:!shadow-[0_0_0_4px_var(--z-ring)]"
     : "";
 
   const usernameError =
@@ -191,7 +197,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
         type="submit"
         className={
           editorial
-            ? "!mt-2 !h-12 !w-full !rounded-xl !bg-[image:var(--z-grad-primary)] !text-[13px] !font-semibold !tracking-[0.06em] !uppercase !text-white !shadow-[0_10px_28px_-6px_rgba(215,25,33,0.55)]"
+            ? "!mt-2 !w-full"
             : "w-full"
         }
         disabled={
