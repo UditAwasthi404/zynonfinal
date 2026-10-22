@@ -133,10 +133,12 @@ export function RpsCard({
   reactions,
   own,
   onPick,
+  onRematch,
 }: {
   reactions: MessageReaction[];
   own: boolean;
   onPick: (emoji: string) => void;
+  onRematch?: () => void;
 }) {
   const plays = reactions.filter((r) => RPS.some((x) => x.emoji === r.emoji)).slice(0, 2);
   const mine = plays.find((p) => p.isOwn);
@@ -160,6 +162,18 @@ export function RpsCard({
             {plays[0].emoji} <span className="text-[14px] align-middle opacity-60">vs</span> {plays[1].emoji}
           </p>
           <p className="mt-2 text-[13px] font-semibold">{result}</p>
+          {onRematch && plays.some((p) => p.isOwn) ? (
+            <button
+              type="button"
+              onClick={onRematch}
+              className={[
+                "z-press mt-3 h-8 rounded-full px-4 text-[12px] font-semibold",
+                own ? "bg-white/20 hover:bg-white/30" : "bg-[var(--z-surface-soft)] hover:bg-[var(--z-hover)]",
+              ].join(" ")}
+            >
+              Rematch
+            </button>
+          ) : null}
         </>
       ) : (
         <>

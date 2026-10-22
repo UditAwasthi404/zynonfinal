@@ -23,7 +23,7 @@ import { REACTIONS } from "./message-actions";
 import { Avatar } from "@/components/profile/avatar";
 import { LockIcon, MusicIcon } from "@/components/ui/icons";
 import { Portal } from "@/components/ui/portal";
-import { PollCard, RpsCard, isRps, parsePoll } from "./chat-interactive";
+import { PollCard, RpsCard, isRps, parsePoll, rpsText } from "./chat-interactive";
 import { toast } from "@/components/ui/toaster";
 
 export type LocalMessage = Omit<ChatMessage, "clientId"> & {
@@ -584,6 +584,7 @@ function MessageBubble({
   onReactEmoji,
   onReply,
   onJumpTo,
+  onSendText,
 }: {
   m: LocalMessage;
   showAvatar: boolean;
@@ -600,6 +601,8 @@ function MessageBubble({
   onReactEmoji?: (m: LocalMessage, emoji: string) => void;
   onReply?: (m: LocalMessage) => void;
   onJumpTo?: (messageId: string) => void;
+  /** Send a plain text message (e.g. an RPS rematch). */
+  onSendText?: (text: string) => void;
 }) {
   const own = m.isOwn;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -984,6 +987,7 @@ function MessageBubble({
             reactions={m.reactions ?? []}
             own={own}
             onPick={(emoji) => canInteract && onReactEmoji?.(m, emoji)}
+            onRematch={onSendText ? () => onSendText(rpsText()) : undefined}
           />
         ) : null}
 
@@ -1335,6 +1339,7 @@ export function MessageList({
   onReactEmoji,
   onReply,
   onSeenInfo,
+  onSendText,
 }: {
   messages: LocalMessage[];
   otherUser?: OtherUser | null;
@@ -1355,6 +1360,7 @@ export function MessageList({
   onReactEmoji?: (m: LocalMessage, emoji: string) => void;
   onReply?: (m: LocalMessage) => void;
   onSeenInfo?: (m: LocalMessage) => void;
+  onSendText?: (text: string) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -1602,6 +1608,7 @@ export function MessageList({
                     onRetry={onRetry}
                     onOpenActions={onOpenActions}
                     onReactEmoji={onReactEmoji}
+                    onSendText={onSendText}
                     onReply={onReply}
                     onJumpTo={jumpTo}
                   />

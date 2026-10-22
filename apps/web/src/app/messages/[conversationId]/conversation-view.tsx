@@ -1549,6 +1549,7 @@ export function ConversationView({
 
         <MessageList
           key={conversationId}
+          onSendText={(text) => sendMessage({ type: "TEXT", text })}
           messages={messages}
           otherUser={thread.otherUser}
           members={thread.members}
