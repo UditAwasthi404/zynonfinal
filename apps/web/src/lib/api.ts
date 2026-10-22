@@ -135,6 +135,50 @@ async function refreshTokens(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Requests that are safe to replay transparently: reads, idempotent toggles
+ * (like/save/follow/pin/react) and message sends that carry a clientId (the
+ * server returns the stored message on a duplicate clientId).
+ */
+const IDEMPOTENT_TOGGLE = /\/(like|save|follow|pin|react|vote)$/;
+function isRetrySafe(method: string, path: string, body: unknown) {
+  if (method === "GET" || method === "HEAD") return true;
+  const bare = path.split("?")[0];
+  if ((method === "POST" || method === "DELETE") && IDEMPOTENT_TOGGLE.test(bare)) return true;
+  if (method === "POST" && /^\/messages\/[^/]+$/.test(bare)) {
+    return Boolean(body && typeof body === "object" && (body as { clientId?: unknown }).clientId);
+  }
+  return false;
+}
+
+const TRANSIENT = new Set([408, 429, 502, 503, 504]);
+
+/**
+ * Optimistic UI's safety net: retry transient failures (network drop,
+ * 429/5xx gateway errors) a couple of times with jittered backoff before
+ * surfacing an error, so a flaky connection doesn't roll back a like or a
+ * send. Offline requests are left to the offline mutation queue.
+ */
+async function fetchWithSilentRetry(url: string, init: RequestInit, retries: number) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      if (attempt < retries && TRANSIENT.has(res.status)) {
+        const ra = Number(res.headers.get("retry-after"));
+        await sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 4000) : backoff(attempt));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      if (attempt >= retries || offline || !(err instanceof TypeError)) throw err;
+      await sleep(backoff(attempt));
+    }
+  }
+}
+const backoff = (n: number) => 350 * 2 ** n + Math.random() * 200;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -151,11 +195,16 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers["If-None-Match"] = options.ifNoneMatch;
   }
 
-  const res = await fetch(`${apiUrl()}${path}`, {
-    method: options.method ?? "GET",
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  const method = options.method ?? "GET";
+  const res = await fetchWithSilentRetry(
+    `${apiUrl()}${path}`,
+    {
+      method,
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    },
+    isRetrySafe(method, path, options.body) ? 2 : 0,
+  );
 
   if (res.status === 304) {
     return undefined as T;
