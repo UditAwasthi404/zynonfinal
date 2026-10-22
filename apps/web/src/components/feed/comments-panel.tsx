@@ -3,6 +3,7 @@
 import { useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { toast } from "@/components/ui/toaster";
 import {
   CacheTTL,
   cachePeek,
@@ -56,6 +57,30 @@ export function CommentsPanel({
   const [confirmDelete, setConfirmDelete] = useState<CommentItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
+  const isPostOwner = Boolean(post.isOwn || (user && post.author?.username === user.username));
+
+  /** Optimistically move the comment to the top (or back), roll back on error. */
+  async function togglePin(c: CommentItem) {
+    const prev = comments;
+    const pinning = !c.isPinned;
+    setComments((list) => {
+      if (!list) return list;
+      const cleared = list.map((x) => ({ ...x, isPinned: false }));
+      if (!pinning) {
+        return [...cleared].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+      }
+      const target = cleared.find((x) => x.id === c.id);
+      return target ? [{ ...target, isPinned: true }, ...cleared.filter((x) => x.id !== c.id)] : cleared;
+    });
+    try {
+      if (pinning) await api.pinComment(post.id, c.id);
+      else await api.unpinComment(post.id);
+      toast.success(pinning ? t("Comment pinned") : t("Comment unpinned"));
+    } catch {
+      setComments(prev);
+      toast.error(t("Couldn’t update the pinned comment"));
+    }
+  }
 
   useEffect(() => {
     if (!active) return;
@@ -246,6 +271,7 @@ export function CommentsPanel({
             onReply={(c) => setReplyTo(c)}
             onDelete={(c) => setConfirmDelete(c)}
             onToggleLike={(c) => void toggleLike(c)}
+            onTogglePin={isPostOwner ? (c) => void togglePin(c) : undefined}
           />
         )}
       </div>

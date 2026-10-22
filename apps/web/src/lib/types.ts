@@ -451,6 +451,8 @@ export type CommentItem = {
   isOwn: boolean;
   likesCount?: number;
   likedByViewer?: boolean;
+  /** Pinned to the top by the post author. */
+  isPinned?: boolean;
   replies?: CommentItem[];
 };
 

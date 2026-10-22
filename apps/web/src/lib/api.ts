@@ -1286,6 +1286,20 @@ export const api = {
     );
   },
 
+  pinComment(postId: string, commentId: string) {
+    return request<{ pinnedCommentId: string | null }>(
+      `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}/pin`,
+      { method: "POST" },
+    );
+  },
+
+  unpinComment(postId: string) {
+    return request<{ pinnedCommentId: string | null }>(
+      `/posts/${encodeURIComponent(postId)}/comments/pin`,
+      { method: "DELETE" },
+    );
+  },
+
   likeComment(postId: string, commentId: string) {
     return request<{ liked: true; likesCount: number }>(
       `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}/like`,
