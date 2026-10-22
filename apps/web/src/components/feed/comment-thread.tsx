@@ -6,6 +6,8 @@ import { useState } from "react";
 import type { CommentItem } from "@/lib/types";
 import { Avatar } from "@/components/profile/avatar";
 import { formatPostTime } from "./comment-tree";
+import { useContextMenu, type ContextMenuItem } from "@/components/ui/context-menu";
+import { toast } from "@/components/ui/toaster";
 
 /** Visual nest depth cap — deeper replies stay indented at this level. */
 const MAX_INDENT_DEPTH = 3;
@@ -68,13 +70,39 @@ function CommentRow({
   const replies = comment.replies ?? [];
   const nestNext = depth < MAX_INDENT_DEPTH;
   const pending = comment.id.startsWith("tmp-");
+  const menu = useContextMenu(() =>
+    pending
+      ? []
+      : ([
+          { label: t("Reply"), onSelect: () => onReply(comment) },
+          ...(onToggleLike
+            ? [{ label: comment.likedByViewer ? t("Unlike") : t("Like"), onSelect: () => onToggleLike(comment) }]
+            : []),
+          {
+            label: t("Copy text"),
+            onSelect: () => {
+              void navigator.clipboard
+                ?.writeText(comment.text)
+                .then(() => toast.message(t("Copied"), 1500))
+                .catch(() => undefined);
+            },
+          },
+          ...(onTogglePin
+            ? [{ label: comment.isPinned ? t("Unpin") : t("Pin to top"), onSelect: () => onTogglePin(comment) }]
+            : []),
+          ...(comment.isOwn
+            ? (["separator", { label: t("Delete"), danger: true, onSelect: () => onDelete(comment) }] as ContextMenuItem[])
+            : []),
+        ] as ContextMenuItem[]),
+  );
 
   return (
     <li
       className={["min-w-0 transition-opacity", pending ? "opacity-60" : ""].join(" ")}
       aria-busy={pending || undefined}
     >
-      <div className="flex min-w-0 gap-2.5">
+      {menu.element}
+      <div className="flex min-w-0 gap-2.5" {...menu.bind}>
         <Link
           href={`/${comment.author.username}`}
           className="shrink-0 pt-0.5"

@@ -50,10 +50,13 @@ export function useContextMenu(getItems: () => ContextMenuItem[]) {
     onContextMenu: (e: React.MouseEvent) => {
       if ((e.target as HTMLElement).closest("input,textarea,[contenteditable=true]")) return;
       e.preventDefault();
+      // Innermost menu wins (e.g. a reply inside a comment thread).
+      e.stopPropagation();
       show(e.clientX, e.clientY);
     },
     onPointerDown: (e: React.PointerEvent) => {
       if (e.pointerType !== "touch") return;
+      e.stopPropagation();
       const st = { t: 0, x: e.clientX, y: e.clientY, fired: false };
       st.t = window.setTimeout(() => {
         st.fired = true;
