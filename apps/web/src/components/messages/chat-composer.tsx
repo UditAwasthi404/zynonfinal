@@ -318,6 +318,7 @@ export function ChatComposer({
   const [gifs, setGifs] = useState<GifItem[]>([]);
   const [gifLoading, setGifLoading] = useState(false);
   const [musicQ, setMusicQ] = useState("");
+  const [listenTogether, setListenTogether] = useState(false);
   const [musicItems, setMusicItems] = useState<MusicTrack[]>([]);
   const [musicLoading, setMusicLoading] = useState(false);
   const [musicImporting, setMusicImporting] = useState<string | null>(null);
@@ -599,6 +600,7 @@ export function ChatComposer({
         artist: t.artist,
         artworkUrl: t.thumbnailUrl,
         trackId: t.id,
+        together: listenTogether || undefined,
       }),
       durationMs: t.durationSec ? t.durationSec * 1000 : undefined,
       vanishMode: vanishMode || undefined,
@@ -960,6 +962,19 @@ export function ChatComposer({
           <div className="p-2">
             {mediaTab === "music" ? (
               <>
+                <label className="mb-2 flex cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-[var(--z-surface-soft)] px-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold">🎧 Listen together</span>
+                    <span className="block text-[11px] text-[var(--z-muted)]">Everyone who joins hears the same moment</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={listenTogether}
+                    onChange={(e) => setListenTogether(e.target.checked)}
+                    className="h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-[var(--z-border-strong)] transition-colors before:block before:h-4 before:w-4 before:translate-x-0.5 before:translate-y-0.5 before:rounded-full before:bg-white before:shadow before:transition-transform checked:bg-[var(--z-accent)] checked:before:translate-x-[18px]"
+                  />
+                </label>
                 {musicError ? (
                   <p className="mb-2 px-1 text-center text-xs text-[var(--z-danger)]">
                     {musicError}
