@@ -198,6 +198,8 @@ export type PublicProfile = {
   hasPendingRequest: boolean;
   canViewContent: boolean;
   isBlockedByViewer: boolean;
+  /** Accounts that joined via this user's invite link. */
+  invitesCount?: number;
 };
 
 export type FollowRequestItem = {

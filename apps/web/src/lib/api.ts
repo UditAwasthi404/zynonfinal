@@ -871,6 +871,21 @@ export const api = {
     return request<Community[]>(`/communities${qs ? `?${qs}` : ""}`);
   },
 
+  /** Same-college people you don't follow yet (onboarding / suggestions). */
+  classmates(limit = 20) {
+    return request<(ProfileListUser & { community: { name: string; slug: string } | null })[]>(
+      `/communities/mine/classmates?limit=${limit}`,
+    );
+  },
+
+  /** Record the invite link you signed up through (one-shot, server-validated). */
+  setInvitedBy(username: string) {
+    return request<{ recorded: boolean }>("/profiles/me/invited-by", {
+      method: "POST",
+      body: { username },
+    });
+  },
+
   myCommunities() {
     return request<Community[]>("/communities/mine");
   },

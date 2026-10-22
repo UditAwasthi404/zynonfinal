@@ -9,6 +9,7 @@ import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { captureInviteRef } from "@/lib/invite";
 import { InlineAlert } from "@/components/ui/inline-alert";
 
 type UsernameStatus =
@@ -34,6 +35,11 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>("idle");
   const bloomRef = useRef<BloomFilter | null>(null);
   const checkGen = useRef(0);
+
+  // Invite links (?ref=username) are remembered until setup records them.
+  useEffect(() => {
+    captureInviteRef(window.location.search);
+  }, []);
 
   useEffect(() => {
     let alive = true;
