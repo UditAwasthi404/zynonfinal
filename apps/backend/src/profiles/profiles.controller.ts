@@ -1,4 +1,6 @@
 import {
+  BadRequestException,
+  Body,
   Controller,
   Delete,
   Get,
@@ -27,6 +29,18 @@ export class ProfilesController {
   @Get('suggestions')
   suggestions(@CurrentUser() user: AuthUser) {
     return this.profilesService.suggestions(user.id);
+  }
+
+  @Post('me/invited-by')
+  invitedBy(
+    @CurrentUser() user: AuthUser,
+    @Body() body: { username?: string },
+  ) {
+    const username = String(body?.username ?? '').replace(/^@/, '').trim();
+    if (!/^[a-zA-Z0-9._]{1,30}$/.test(username)) {
+      throw new BadRequestException('Invalid username');
+    }
+    return this.profilesService.setInvitedBy(user.id, username);
   }
 
   @Get(':username')
