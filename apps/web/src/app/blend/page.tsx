@@ -78,7 +78,7 @@ export default function BlendHubPage() {
               {t("A feed you share with one friend — built from what you both like, the people you both follow and the tags you both love.")}
             </p>
           </div>
-          <Button onClick={() => setPicking((v) => !v)} data-testid="blend-new">
+          <Button className="shrink-0 whitespace-nowrap" onClick={() => setPicking((v) => !v)} data-testid="blend-new">
             {picking ? t("Close") : t("New Blend")}
           </Button>
         </header>
@@ -140,7 +140,7 @@ export default function BlendHubPage() {
           <div className="space-y-6">
             {list.incoming.length ? (
               <section>
-                <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">{t("Invites")}</h2>
+                <h2 className="mb-2 text-[17px] font-semibold text-[var(--z-text)]">{t("Invites")}</h2>
                 <ul className="space-y-2">
                   {list.incoming.map((b) => (
                     <li key={b.id} data-testid="blend-invite" className="flex items-center gap-3 rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface)] p-3">
@@ -162,7 +162,7 @@ export default function BlendHubPage() {
 
             {list.active.length ? (
               <section>
-                <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">{t("Your Blends")}</h2>
+                <h2 className="mb-2 text-[17px] font-semibold text-[var(--z-text)]">{t("Your Blends")}</h2>
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {list.active.map((b) => (
                     <li key={b.id}>
@@ -187,7 +187,7 @@ export default function BlendHubPage() {
 
             {list.outgoing.length ? (
               <section>
-                <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">{t("Waiting for a reply")}</h2>
+                <h2 className="mb-2 text-[17px] font-semibold text-[var(--z-text)]">{t("Waiting for a reply")}</h2>
                 <ul className="space-y-2">
                   {list.outgoing.map((b) => (
                     <li key={b.id} className="flex items-center gap-3 rounded-[14px] border border-dashed border-[var(--z-border)] p-3">

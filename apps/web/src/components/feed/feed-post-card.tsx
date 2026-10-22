@@ -20,6 +20,8 @@ import { createIdempotencyKey } from "@zynon/shared";
 import type { PostItem } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { toast } from "@/components/ui/toaster";
+import { useContextMenu } from "@/components/ui/context-menu";
+import { postAbsoluteUrl, postPath } from "@/lib/post-url";
 import { FeedMedia, postSlides } from "@/components/media/feed-media";
 import { Avatar } from "@/components/profile/avatar";
 import { formatPostTime } from "./comment-tree";
@@ -220,8 +222,64 @@ export function FeedPostCard({
     post.rankReason &&
     post.rankReason.toLowerCase().includes("suggested");
 
+  const menu = useContextMenu(() => {
+    const a = post.author;
+    return [
+      { label: t("Open post"), onSelect: () => router.push(postPath(post.id)) },
+      {
+        label: t("Copy link"),
+        onSelect: () => {
+          void navigator.clipboard
+            ?.writeText(postAbsoluteUrl(post.id, window.location.origin))
+            .then(() => toast.message(t("Link copied"), 1800))
+            .catch(() => toast.error(t("Couldn’t copy link")));
+        },
+      },
+      { label: t("Share…"), onSelect: () => setShareOpen(true) },
+      ...(post.caption?.trim()
+        ? [
+            {
+              label: t("Copy caption"),
+              onSelect: () => {
+                void navigator.clipboard
+                  ?.writeText(post.caption ?? "")
+                  .then(() => toast.message(t("Caption copied"), 1600))
+                  .catch(() => undefined);
+              },
+            },
+          ]
+        : []),
+      { label: post.savedByViewer ? t("Remove from saved") : t("Save"), onSelect: () => void toggleSave() },
+      { label: t("Comment"), onSelect: () => setCommentsOpen(true) },
+      "separator",
+      ...(a
+        ? [
+            { label: t("Go to @{u}", { u: a.username }), onSelect: () => router.push(`/${a.username}`) },
+            ...(!post.isOwn
+              ? [
+                  {
+                    label: t("Mute @{u}’s posts", { u: a.username }),
+                    danger: true,
+                    onSelect: () => {
+                      void api
+                        .muteUser(a.username, { mutePosts: true })
+                        .then(() => {
+                          toast.message(t("You won’t see @{u}’s posts in your feed", { u: a.username }), 2600);
+                          onRemoved?.(post.id);
+                        })
+                        .catch(() => toast.error(t("Couldn’t mute")));
+                    },
+                  },
+                ]
+              : []),
+          ]
+        : []),
+    ];
+  });
+
   return (
-    <article ref={cardRef} className="z-moment">
+    <article ref={cardRef} className="z-moment" {...menu.bind}>
+      {menu.element}
       <header className="flex items-center justify-between gap-3 bg-[color-mix(in_srgb,var(--z-surface)_40%,transparent)] px-4 py-3">
         {author ? (
           <Link
@@ -408,7 +466,7 @@ export function FeedPostCard({
         ) : null}
       </FeedMedia>
 
-      <div className="px-4 pb-4 pt-3">
+      <div className="px-5 pb-4 pt-3.5">
         {post.poll ? (
           <PostPollCard postId={post.id} initial={post.poll} isOwn={Boolean(post.isOwn)} />
         ) : null}
@@ -429,6 +487,7 @@ export function FeedPostCard({
           <div className="flex items-center gap-4">
             <button
               type="button"
+              data-action="like"
               aria-label={post.likedByViewer ? t("Unlike") : t("Like")}
               aria-pressed={Boolean(post.likedByViewer)}
               disabled={post.likedByViewer === undefined}
@@ -449,6 +508,7 @@ export function FeedPostCard({
             </button>
             <button
               type="button"
+              data-action="comment"
               aria-label={t("Comment")}
               onClick={() => setCommentsOpen(true)}
               className="flex items-center gap-1.5 text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)]"
@@ -463,6 +523,7 @@ export function FeedPostCard({
             </button>
             <button
               type="button"
+              data-action="share"
               aria-label={t("Share")}
               onClick={() => setShareOpen(true)}
               className="text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)]"
@@ -472,6 +533,7 @@ export function FeedPostCard({
           </div>
           <button
             type="button"
+            data-action="save"
             aria-label={post.savedByViewer ? t("Unsave") : t("Save")}
             aria-pressed={Boolean(post.savedByViewer)}
             disabled={post.savedByViewer === undefined}

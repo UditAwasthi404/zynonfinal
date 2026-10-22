@@ -14,16 +14,15 @@ export function Toaster() {
       toastOptions={{
         className: "z-toast",
         style: {
-          background: "var(--z-surface)",
-          backgroundImage: "var(--z-grad-surface)",
-          color: "var(--z-text)",
-          border: "1px solid var(--z-border-strong)",
-          borderRadius: "14px",
-          boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.1), var(--z-shadow)",
-          fontSize: "0.8125rem",
-          fontWeight: 500,
-          padding: "12px 14px",
-          backdropFilter: "blur(16px)",
+          // Soft Studio: an inverted ink pill — reads instantly on any surface.
+          background: "var(--z-text)",
+          color: "var(--z-bg)",
+          border: "none",
+          borderRadius: "18px",
+          boxShadow: "var(--z-shadow-lift)",
+          fontSize: "0.875rem",
+          fontWeight: 600,
+          padding: "13px 18px",
         },
       }}
       closeButton

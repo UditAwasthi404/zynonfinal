@@ -107,7 +107,7 @@ export default function NotesPage() {
             }
           />
         ) : (
-          <ul className="divide-y divide-[var(--z-border)] rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)]">
+          <ul className="overflow-hidden rounded-[22px] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
             {notes.map((n) => (
               <li
                 key={n.id}

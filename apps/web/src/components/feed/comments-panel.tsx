@@ -3,6 +3,7 @@
 import { useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { toast } from "@/components/ui/toaster";
 import {
   CacheTTL,
   cachePeek,
@@ -56,6 +57,30 @@ export function CommentsPanel({
   const [confirmDelete, setConfirmDelete] = useState<CommentItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
+  const isPostOwner = Boolean(post.isOwn || (user && post.author?.username === user.username));
+
+  /** Optimistically move the comment to the top (or back), roll back on error. */
+  async function togglePin(c: CommentItem) {
+    const prev = comments;
+    const pinning = !c.isPinned;
+    setComments((list) => {
+      if (!list) return list;
+      const cleared = list.map((x) => ({ ...x, isPinned: false }));
+      if (!pinning) {
+        return [...cleared].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+      }
+      const target = cleared.find((x) => x.id === c.id);
+      return target ? [{ ...target, isPinned: true }, ...cleared.filter((x) => x.id !== c.id)] : cleared;
+    });
+    try {
+      if (pinning) await api.pinComment(post.id, c.id);
+      else await api.unpinComment(post.id);
+      toast.success(pinning ? t("Comment pinned") : t("Comment unpinned"));
+    } catch {
+      setComments(prev);
+      toast.error(t("Couldn’t update the pinned comment"));
+    }
+  }
 
   useEffect(() => {
     if (!active) return;
@@ -246,17 +271,18 @@ export function CommentsPanel({
             onReply={(c) => setReplyTo(c)}
             onDelete={(c) => setConfirmDelete(c)}
             onToggleLike={(c) => void toggleLike(c)}
+            onTogglePin={isPostOwner ? (c) => void togglePin(c) : undefined}
           />
         )}
       </div>
 
       <div className="shrink-0 border-t border-[var(--z-border)] px-4 py-3 sm:px-5">
         {replyTo ? (
-          <p className="mb-2 flex items-center gap-2 text-xs text-[var(--z-muted)]">
-            Replying to @{replyTo.author.username}
+          <p className="mb-2 flex w-fit items-center gap-2 rounded-full bg-[var(--z-surface-soft)] py-1 pl-3 pr-1 text-[12px] text-[var(--z-muted)]">
+            {t("Replying to")} <span className="font-semibold text-[var(--z-text)]">@{replyTo.author.username}</span>
             <button
               type="button"
-              className="font-semibold text-[var(--z-accent)]"
+              className="rounded-full px-2 py-0.5 font-semibold text-[var(--z-text)] hover:bg-[var(--z-hover)]"
               onClick={() => setReplyTo(null)}
             >
               {t("Cancel")}
@@ -297,7 +323,7 @@ export function CommentsPanel({
                 : t("Add a comment… (@ to tag)")
             }
           />
-          <Button type="submit" disabled={!text.trim() || !user}>
+          <Button type="submit" size="sm" className="h-11" disabled={!text.trim() || !user}>
             {t("Post")}
           </Button>
         </form>

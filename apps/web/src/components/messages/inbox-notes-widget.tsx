@@ -47,7 +47,7 @@ export function InboxNotesWidget() {
         </button>
       </div>
 
-      <div className="flex gap-3 overflow-x-auto pb-1 pt-5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex gap-3 overflow-x-auto pb-1 pt-9 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={() => setComposerOpen(true)}

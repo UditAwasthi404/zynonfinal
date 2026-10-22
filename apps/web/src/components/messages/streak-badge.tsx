@@ -10,22 +10,31 @@ export function StreakBadge({
   className?: string;
 }) {
   if (!streak || streak.count < 1) return null;
+  const milestone = streak.count >= 100 ? "💯" : streak.count >= 30 ? "🏆" : streak.count >= 7 ? "✨" : null;
   const title = streak.atRisk
     ? `${streak.count}-day streak ends in ${streak.hoursLeft}h — message to keep it`
     : `${streak.count}-day streak`;
   return (
     <span
       className={[
-        "z-streak inline-flex shrink-0 items-center gap-0.5 text-[12px] font-semibold tabular-nums",
-        streak.atRisk ? "text-[var(--z-muted)]" : "text-[var(--z-text)]",
+        "z-streak inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[11px] font-semibold tabular-nums",
+        streak.atRisk
+          ? "bg-[color-mix(in_srgb,var(--z-warning)_14%,transparent)] text-[var(--z-warning)]"
+          : "bg-[color-mix(in_srgb,#ff8a3d_14%,transparent)] text-[#e8590c] dark:text-[#ffa45c]",
         className,
       ].join(" ")}
       title={title}
       aria-label={title}
     >
-      <FlameIcon size={12} />
+      <FlameIcon size={11} />
       {streak.count}
-      {streak.atRisk ? <HourglassIcon size={11} /> : null}
+      {milestone ? <span aria-hidden className="text-[10px] leading-none">{milestone}</span> : null}
+      {streak.atRisk ? (
+        <>
+          <HourglassIcon size={10} />
+          <span className="text-[10px]">{streak.hoursLeft < 1 ? "<1h" : `${streak.hoursLeft}h`}</span>
+        </>
+      ) : null}
     </span>
   );
 }

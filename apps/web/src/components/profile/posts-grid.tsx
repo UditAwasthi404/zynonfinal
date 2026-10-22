@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useContextMenu, type ContextMenuItem } from "@/components/ui/context-menu";
+import { toast } from "@/components/ui/toaster";
 import { ApiError, api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
-import { postPath } from "@/lib/post-url";
+import { postAbsoluteUrl, postPath } from "@/lib/post-url";
 import { setPostNav } from "@/lib/post-nav";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Button } from "@/components/ui/button";
@@ -134,6 +137,15 @@ export function PostsGrid({
                 mode="grid"
                 className="transition duration-200 group-hover:scale-[1.02]"
               />
+              {post.scheduledAt && Date.parse(post.scheduledAt) > Date.now() ? (
+                <span
+                  className="absolute left-2 top-2 z-[1] inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur"
+                  title={`Scheduled for ${new Date(post.scheduledAt).toLocaleString()}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" strokeLinecap="round" /></svg>
+                  {new Date(post.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                </span>
+              ) : null}
               { !selectMode ? (
                 <div
                   className="pointer-events-none absolute inset-0 flex items-center justify-center gap-5 bg-gradient-to-t from-black/65 via-black/35 to-black/20 text-[15px] font-bold text-white opacity-0 backdrop-blur-[1.5px] transition-all duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -187,18 +199,81 @@ export function PostsGrid({
           }
 
           return (
-            <Link
+            <GridTile
               key={post.id}
-              href={postPath(post.id)}
-              onClick={() => setPostNav(posts.map((p) => p.id))}
-              aria-label={`${post.mediaType === "VIDEO" || post.isReel ? "Reel" : "Post"}${post.caption ? `: ${post.caption.slice(0, 80)}` : ""}${typeof post.likesCount === "number" ? `, ${post.likesCount} likes` : ""}`}
-              className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
+              post={post}
+              allIds={posts.map((p) => p.id)}
+              canManage={isOwnProfile && selectable}
+              onSelect={() => {
+                setSelectMode(true);
+                setSelected(new Set([post.id]));
+              }}
+              onArchive={async () => {
+                try {
+                  await api.bulkArchivePosts([post.id]);
+                  onDeleted(post.id);
+                  toast.message("Archived", 1800);
+                } catch (err) {
+                  toast.error(err instanceof ApiError ? err.message : "Could not archive");
+                }
+              }}
             >
               {inner}
-            </Link>
+            </GridTile>
           );
         })}
       </div>
     </div>
+  );
+}
+
+/** Grid tile with a right-click / long-press menu. */
+function GridTile({
+  post,
+  allIds,
+  canManage,
+  onSelect,
+  onArchive,
+  children,
+}: {
+  post: PostItem;
+  allIds: string[];
+  canManage: boolean;
+  onSelect: () => void;
+  onArchive: () => void;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const menu = useContextMenu(() => [
+    { label: "Open", onSelect: () => { setPostNav(allIds); router.push(postPath(post.id)); } },
+    {
+      label: "Copy link",
+      onSelect: () => {
+        void navigator.clipboard
+          ?.writeText(postAbsoluteUrl(post.id, window.location.origin))
+          .then(() => toast.message("Link copied", 1800))
+          .catch(() => toast.error("Couldn’t copy link"));
+      },
+    },
+    ...(typeof navigator !== "undefined" && "share" in navigator
+      ? [{ label: "Share…", onSelect: () => void navigator.share({ url: postAbsoluteUrl(post.id, window.location.origin) }).catch(() => {}) }]
+      : []),
+    ...(canManage
+      ? (["separator", { label: "Select", onSelect }, { label: "Archive", danger: true, onSelect: onArchive }] as ContextMenuItem[])
+      : []),
+  ]);
+  return (
+    <>
+      <Link
+        href={postPath(post.id)}
+        onClick={() => setPostNav(allIds)}
+        {...menu.bind}
+        aria-label={`${post.mediaType === "VIDEO" || post.isReel ? "Reel" : "Post"}${post.caption ? `: ${post.caption.slice(0, 80)}` : ""}${typeof post.likesCount === "number" ? `, ${post.likesCount} likes` : ""}`}
+        className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
+      >
+        {children}
+      </Link>
+      {menu.element}
+    </>
   );
 }

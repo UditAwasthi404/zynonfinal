@@ -130,7 +130,7 @@ export default function DraftsPage() {
                 ) : null}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">
+                <p className="text-[13px] font-medium text-[var(--z-muted)]">
                   {t("Post draft")} · {t("Edited {when}", { when: timeAgo(draft.updatedAt, t) })}
                 </p>
                 <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap text-[15px] leading-snug text-[var(--z-text)]">

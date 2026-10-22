@@ -308,6 +308,23 @@ export class PostsController {
     return this.postsService.createComment(user.id, postId, dto);
   }
 
+  @Post('posts/:postId/comments/:commentId/pin')
+  pinComment(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+    @Param('commentId') commentId: string,
+  ) {
+    return this.postsService.setPinnedComment(user.id, postId, commentId);
+  }
+
+  @Delete('posts/:postId/comments/pin')
+  unpinComment(
+    @CurrentUser() user: AuthUser,
+    @Param('postId') postId: string,
+  ) {
+    return this.postsService.setPinnedComment(user.id, postId, null);
+  }
+
   @Post('posts/:postId/comments/:commentId/like')
   likeComment(
     @CurrentUser() user: AuthUser,

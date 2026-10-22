@@ -32,6 +32,7 @@ import { FeedPostCard } from "./feed-post-card";
 import { FollowSuggestions } from "./follow-suggestions";
 import { PullToRefresh } from "./pull-to-refresh";
 import { Link000, Link001, Link004 } from "@/components/ui/skiper-ui/skiper40";
+import { HomeDailyPrompt } from "@/components/home/home-daily-prompt";
 import {
   ScrollRevealItem,
   SpotlightCard,
@@ -258,6 +259,7 @@ export function HomeFeed() {
           <HomeInstants />
 
           <HomeNotes />
+          <HomeDailyPrompt />
 
           <HomeComposer
             username={user.username}

@@ -74,7 +74,7 @@ export default function AddYoursChainPage() {
       <main className="z-main z-enter">
         <header className="z-page-header">
           <div className="min-w-0">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--z-muted)]">
+            <p className="text-[12px] font-semibold tracking-[0.01em] text-[var(--z-muted)]">
               Add Yours
             </p>
             <h1 className="z-page-title break-words">

@@ -129,7 +129,7 @@ function AudioPageInner() {
                 />
               ) : null}
               <div className="min-w-0 flex-1 text-center sm:text-left">
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--z-muted,#6b7280)]">
+                <p className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--z-muted)]">
                   <MusicIcon size={14} aria-hidden />
                   {t("Audio")}
                 </p>

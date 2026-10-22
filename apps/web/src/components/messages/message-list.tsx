@@ -15,6 +15,7 @@ import { mediaUrl } from "@/lib/media-url";
 import {
   decodeMusicMessageMeta,
   musicMessagePreview,
+  listenTogetherState,
 } from "@/lib/music-message";
 import { MediaFrame } from "@/components/media/media-frame";
 import { MediaLightbox } from "@/components/media/media-lightbox";
@@ -22,6 +23,7 @@ import { REACTIONS } from "./message-actions";
 import { Avatar } from "@/components/profile/avatar";
 import { LockIcon, MusicIcon } from "@/components/ui/icons";
 import { Portal } from "@/components/ui/portal";
+import { PollCard, RpsCard, isRps, parsePoll, rpsText } from "./chat-interactive";
 import { toast } from "@/components/ui/toaster";
 
 export type LocalMessage = Omit<ChatMessage, "clientId"> & {
@@ -194,16 +196,58 @@ function MusicCard({
   text,
   durationMs,
   own,
+  createdAt,
+  listeners = [],
+  onJoinTogether,
 }: {
   src: string;
   text?: string | null;
   durationMs?: number | null;
   own?: boolean;
+  createdAt?: string;
+  /** People who joined the listen-together session (🎧 reactions). */
+  listeners?: { username: string; isOwn: boolean }[];
+  onJoinTogether?: () => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const meta = decodeMusicMessageMeta(text);
+  const together = Boolean(meta?.together && createdAt);
+  const [, forceTick] = useState(0);
+  const session = together ? listenTogetherState(createdAt!, durationMs) : null;
+
+  // While a session is live, re-render every 15s (live → ended) and keep a
+  // playing listener within 1.5s of the shared clock.
+  useEffect(() => {
+    if (!together || !session?.live) return;
+    const id = window.setInterval(() => {
+      forceTick((n) => n + 1);
+      const audio = audioRef.current;
+      if (!audio || audio.paused || !createdAt) return;
+      const st = listenTogetherState(createdAt, durationMs);
+      if (!st.live) {
+        audio.pause();
+        setPlaying(false);
+      } else if (Math.abs(audio.currentTime - st.positionSec) > 1.5) {
+        audio.currentTime = st.positionSec;
+      }
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [together, session?.live, createdAt, durationMs]);
+
+  function joinTogether() {
+    const audio = audioRef.current;
+    if (!audio || !createdAt) return;
+    const st = listenTogetherState(createdAt, durationMs);
+    audio.loop = true;
+    audio.currentTime = st.positionSec;
+    void audio
+      .play()
+      .then(() => setPlaying(true))
+      .catch(() => undefined);
+    if (!listeners.some((l) => l.isOwn)) onJoinTogether?.();
+  }
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -224,7 +268,7 @@ function MusicCard({
     };
   }, []);
 
-  return (
+  const card = (
     <div
       className={[
         "flex min-w-[220px] max-w-[260px] items-center gap-2.5 py-0.5",
@@ -318,6 +362,53 @@ function MusicCard({
           </svg>
         )}
       </button>
+    </div>
+  );
+  if (!together || !session) return card;
+  return (
+    <div className="max-w-[260px]">
+      {card}
+      <div
+        className={[
+          "mt-2 flex items-center gap-2 rounded-[14px] px-2.5 py-2",
+          own ? "bg-white/15" : "bg-[var(--z-surface-soft)]",
+        ].join(" ")}
+      >
+        <span aria-hidden className={session.live ? "flex h-3.5 items-end gap-[2px]" : "text-[13px]"}>
+          {session.live ? (
+            <>
+              {[0, 180, 360].map((d) => (
+                <i
+                  key={d}
+                  className={["block h-full w-[3px] rounded-full bg-current", playing ? "z-eq-bar" : "scale-y-50"].join(" ")}
+                  style={{ animationDelay: `${d}ms` }}
+                />
+              ))}
+            </>
+          ) : (
+            "🎧"
+          )}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">
+          {session.live
+            ? listeners.length
+              ? `${listeners.length} listening together`
+              : "Listen together · live"
+            : `Listened together${listeners.length ? ` · ${listeners.length}` : ""}`}
+        </span>
+        {session.live ? (
+          <button
+            type="button"
+            onClick={joinTogether}
+            className={[
+              "z-press h-7 shrink-0 rounded-full px-3 text-[12px] font-semibold",
+              own ? "bg-white text-[var(--z-accent)]" : "bg-[var(--z-accent)] text-white",
+            ].join(" ")}
+          >
+            {playing ? "Synced" : listeners.some((l) => l.isOwn) ? "Rejoin" : "Join"}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -493,6 +584,7 @@ function MessageBubble({
   onReactEmoji,
   onReply,
   onJumpTo,
+  onSendText,
 }: {
   m: LocalMessage;
   showAvatar: boolean;
@@ -509,6 +601,8 @@ function MessageBubble({
   onReactEmoji?: (m: LocalMessage, emoji: string) => void;
   onReply?: (m: LocalMessage) => void;
   onJumpTo?: (messageId: string) => void;
+  /** Send a plain text message (e.g. an RPS rematch). */
+  onSendText?: (text: string) => void;
 }) {
   const own = m.isOwn;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -547,8 +641,10 @@ function MessageBubble({
     ? m.decryptedText ?? null
     : m.text;
   const undecryptable = encrypted && !m.decryptedText;
+  const poll = type === "TEXT" && !undecryptable ? parsePoll(rawText) : null;
+  const rps = type === "TEXT" && !undecryptable && isRps(rawText);
   const displayText =
-    type === "MUSIC"
+    type === "MUSIC" || poll || rps
       ? null
       : undecryptable
         ? "Couldn't decrypt this message"
@@ -623,7 +719,7 @@ function MessageBubble({
   }
 
   const replyPreview = m.replyTo;
-  const reactionGroups = (() => {
+  const reactionGroups = rps || poll ? [] : (() => {
     const map = new Map<string, { emoji: string; count: number; mine: boolean }>();
     for (const r of m.reactions ?? []) {
       const cur = map.get(r.emoji);
@@ -700,7 +796,7 @@ function MessageBubble({
         className={[
           "z-msg-bubble group relative text-[15px] leading-[1.35]",
           clusterClass,
-          isTexty ? "px-3.5 py-2" : "overflow-hidden p-0.5",
+          poll || rps ? "p-1" : isTexty ? "px-4 py-2.5" : "overflow-hidden p-0.5",
           isTexty
             ? own
               ? "z-msg-bubble-own"
@@ -811,6 +907,9 @@ function MessageBubble({
             text={rawText}
             durationMs={m.durationMs}
             own={own}
+            createdAt={m.createdAt}
+            listeners={(m.reactions ?? []).filter((r) => r.emoji === "🎧")}
+            onJoinTogether={() => canInteract && onReactEmoji?.(m, "🎧")}
           />
         ) : null}
 
@@ -872,6 +971,24 @@ function MessageBubble({
               </p>
             </div>
           </div>
+        ) : null}
+
+        {poll ? (
+          <PollCard
+            question={poll.question}
+            options={poll.options}
+            reactions={m.reactions ?? []}
+            own={own}
+            onVote={(emoji) => canInteract && onReactEmoji?.(m, emoji)}
+          />
+        ) : null}
+        {rps ? (
+          <RpsCard
+            reactions={m.reactions ?? []}
+            own={own}
+            onPick={(emoji) => canInteract && onReactEmoji?.(m, emoji)}
+            onRematch={onSendText ? () => onSendText(rpsText()) : undefined}
+          />
         ) : null}
 
         {displayText ? (
@@ -1222,6 +1339,7 @@ export function MessageList({
   onReactEmoji,
   onReply,
   onSeenInfo,
+  onSendText,
 }: {
   messages: LocalMessage[];
   otherUser?: OtherUser | null;
@@ -1242,6 +1360,7 @@ export function MessageList({
   onReactEmoji?: (m: LocalMessage, emoji: string) => void;
   onReply?: (m: LocalMessage) => void;
   onSeenInfo?: (m: LocalMessage) => void;
+  onSendText?: (text: string) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -1489,6 +1608,7 @@ export function MessageList({
                     onRetry={onRetry}
                     onOpenActions={onOpenActions}
                     onReactEmoji={onReactEmoji}
+                    onSendText={onSendText}
                     onReply={onReply}
                     onJumpTo={jumpTo}
                   />

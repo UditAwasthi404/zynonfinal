@@ -4,8 +4,8 @@ import { useTheme, type ThemeMode } from "@/providers/theme-provider";
 
 const options: { id: ThemeMode; label: string; hint: string }[] = [
   { id: "system", label: "System", hint: "Match your device" },
-  { id: "light", label: "Light", hint: "Cool slate on white" },
-  { id: "dark", label: "Dark", hint: "Slate + cobalt" },
+  { id: "light", label: "Light", hint: "Warm white, soft surfaces" },
+  { id: "dark", label: "Dark", hint: "Deep charcoal, easy on the eyes" },
 ];
 
 export function ThemeSwitcher() {

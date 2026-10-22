@@ -63,7 +63,7 @@ export function AuthStage({
             <ZynonMark className="h-11 w-11 text-[var(--z-accent)]" />
           </div>
           <p className="z-auth-kicker-label mt-8 !text-white/70">{t("Modern Networking")}</p>
-          <h2 className="mt-6 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-bold uppercase leading-[1.02] tracking-[-0.04em] text-white">
+          <h2 className="mt-6 font-display text-[clamp(2.25rem,4vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.035em] text-white">
             <SplitTextReveal text={t("Connect and")} />
             <br />
             <SplitTextReveal text={t("Collaborate")} gradientLastWord />
@@ -90,9 +90,9 @@ export function AuthStage({
           <div className="mt-10 md:mt-14">
             <p className="z-auth-eyebrow">{t(eyebrow)}</p>
             <h1 className="z-auth-title">
-              <SplitTextReveal text={t(titleTop)} />
+              {t(titleTop)}
               <br />
-              <SplitTextReveal text={t(titleBottom)} gradientLastWord />
+              <span className="text-[var(--z-muted)]">{t(titleBottom)}</span>
             </h1>
             <p className="z-auth-lede">{t(lede)}</p>
           </div>

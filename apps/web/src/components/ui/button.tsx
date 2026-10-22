@@ -3,21 +3,22 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 type Size = "sm" | "md" | "lg";
 
+// Soft Studio: flat fills, pill shapes, one soft shadow — no gradients or glows.
 const styles: Record<Variant, string> = {
   primary:
-    "bg-[image:var(--z-grad-primary)] text-white border border-white/15 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.22),0_6px_18px_-4px_rgba(215,25,33,0.45)] hover:brightness-105 hover:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.28),0_8px_22px_-4px_rgba(215,25,33,0.55)]",
+    "bg-[var(--z-accent)] text-white border border-transparent shadow-[0_1px_2px_rgba(16,16,24,0.08),0_6px_16px_-8px_color-mix(in_srgb,var(--z-accent)_60%,transparent)] hover:brightness-[1.06]",
   secondary:
-    "bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] text-[var(--z-text)] border border-[var(--z-border-strong)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),var(--z-shadow-soft)] hover:bg-[var(--z-hover)] hover:border-[var(--z-accent)]/55",
+    "bg-[var(--z-surface-soft)] text-[var(--z-text)] border border-transparent hover:bg-[var(--z-hover)]",
   danger:
-    "bg-[var(--z-danger)] text-white border border-white/15 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2),0_6px_16px_-4px_rgba(225,29,72,0.4)] hover:brightness-105",
+    "bg-[var(--z-danger)] text-white border border-transparent shadow-[0_1px_2px_rgba(16,16,24,0.08)] hover:brightness-[1.06]",
   ghost:
     "bg-transparent text-[var(--z-text)] border border-transparent hover:bg-[var(--z-hover)]",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3.5 text-[12px] rounded-[8px]",
-  md: "h-10 px-4 text-[13px] rounded-[10px]",
-  lg: "h-11 px-5 text-[14px] rounded-[12px]",
+  sm: "h-9 px-4 text-[13px] rounded-full",
+  md: "h-11 px-5 text-[14px] rounded-full",
+  lg: "h-12 px-6 text-[15px] rounded-full",
 };
 
 export const Button = forwardRef<

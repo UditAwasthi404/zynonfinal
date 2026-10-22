@@ -13,6 +13,7 @@ import { EmptyIcon } from "@/components/ui/empty-icon";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { toast } from "@/components/ui/toaster";
 import { formatPostTime } from "@/components/feed/comment-tree";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { CloseIcon, MegaphoneIcon, SmileIcon } from "@/components/ui/icons";
 
 /**
@@ -20,6 +21,7 @@ import { CloseIcon, MegaphoneIcon, SmileIcon } from "@/components/ui/icons";
  * emoji (one per broadcast). Owners also get a composer and delete.
  */
 export default function ChannelPage() {
+  const { confirm, dialog } = useConfirm();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
@@ -110,7 +112,7 @@ export default function ChannelPage() {
 
   async function membership(action: "join" | "leave" | "mute" | "unmute" | "delete") {
     if (!channel || busy) return;
-    if (action === "delete" && !window.confirm(`Delete “${channel.name}” and all its broadcasts?`)) return;
+    if (action === "delete" && !(await confirm({ title: `Delete “${channel.name}”?`, description: "All of its broadcasts will be deleted. This can't be undone.", confirmLabel: "Delete channel", tone: "danger" }))) return;
     setBusy(true);
     try {
       if (action === "join") {
@@ -137,6 +139,7 @@ export default function ChannelPage() {
 
   return (
     <AppShell>
+      {dialog}
       <main className="z-main z-enter flex min-h-[calc(100dvh-4rem)] flex-col">
         <header className="z-page-header !items-center">
           <div className="flex min-w-0 items-center gap-3">
@@ -238,8 +241,8 @@ export default function ChannelPage() {
                           <button
                             type="button"
                             aria-label="Delete broadcast"
-                            onClick={() => {
-                              if (!window.confirm("Delete this broadcast?")) return;
+                            onClick={async () => {
+                              if (!(await confirm({ title: "Delete this broadcast?", description: "Members will no longer see it.", confirmLabel: "Delete", tone: "danger" }))) return;
                               void api.deleteChannelMessage(m.id).then(() =>
                                 setChannel((prev) => prev ? { ...prev, messages: prev.messages.filter((x) => x.id !== m.id) } : prev),
                               ).catch(() => toast.error("Could not delete"));

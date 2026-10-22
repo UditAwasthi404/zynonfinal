@@ -43,6 +43,7 @@ import { InboxNotesWidget } from "@/components/messages/inbox-notes-widget";
 import { toast } from "@/components/ui/toaster";
 import { CameraIcon } from "@/components/ui/icons";
 import { CaptureStudio } from "@/components/capture/capture-studio";
+import { useContextMenu, type ContextMenuItem } from "@/components/ui/context-menu";
 import { StreakBadge } from "./streak-badge";
 
 function formatTime(iso: string) {
@@ -1054,12 +1055,29 @@ export function MessagesShell({
                     const pinned = Boolean(t.pinnedAt);
 
                     return (
-                      <li key={t.id} className="group relative">
+                      <InboxRow
+                        key={t.id}
+                        items={() => [
+                          { label: pinned ? "Unpin" : "Pin to top", onSelect: () => toggleThreadPin(t) },
+                          { label: muted ? "Unmute" : "Mute for 7 days", onSelect: () => toggleThreadMute(t) },
+                          {
+                            label: "Copy chat link",
+                            onSelect: () => {
+                              void navigator.clipboard
+                                ?.writeText(`${window.location.origin}/messages/${t.id}`)
+                                .then(() => toast.message("Link copied", 1800));
+                            },
+                          },
+                          ...(t.otherUser
+                            ? ["separator" as const, { label: `View @${t.otherUser.username}`, onSelect: () => router.push(`/${t.otherUser!.username}`) }]
+                            : []),
+                        ]}
+                      >
                         <Link
                           href={`/messages/${t.id}`}
                           prefetch
                           className={[
-                            "z-msg-thread flex items-center gap-3 px-3 py-2.5 transition-colors",
+                            "z-msg-thread mx-2 flex items-center gap-3.5 rounded-[18px] px-3 py-3 transition-colors",
                             active
                               ? "bg-[var(--z-accent-soft)]"
                               : "hover:bg-[var(--z-hover)]",
@@ -1198,7 +1216,7 @@ export function MessagesShell({
                             </button>
                           </div>
                         ) : null}
-                      </li>
+                      </InboxRow>
                     );
                   })}
                 </ul>
@@ -1241,5 +1259,22 @@ export function MessagesShell({
         />
       </MessagesUiProvider>
     </AppShell>
+  );
+}
+
+/** Inbox row with right-click / long-press actions. */
+function InboxRow({
+  items,
+  children,
+}: {
+  items: () => ContextMenuItem[];
+  children: ReactNode;
+}) {
+  const menu = useContextMenu(items);
+  return (
+    <li className="group relative" {...menu.bind}>
+      {children}
+      {menu.element}
+    </li>
   );
 }

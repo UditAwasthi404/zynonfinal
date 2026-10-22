@@ -1549,6 +1549,7 @@ export function ConversationView({
 
         <MessageList
           key={conversationId}
+          onSendText={(text) => sendMessage({ type: "TEXT", text })}
           messages={messages}
           otherUser={thread.otherUser}
           members={thread.members}
@@ -1865,7 +1866,7 @@ export function ConversationView({
               {sharedMedia.length > 0 || sharedLinks.length > 0 ? (
                 <div className="border-t border-[var(--z-border)] px-3 py-3">
                   <div className="mb-2.5 flex items-center justify-between px-1">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+                    <p className="text-[13px] font-semibold text-[var(--z-muted)]">
                       Shared content
                     </p>
                     <div className="flex gap-1">
@@ -1955,7 +1956,7 @@ export function ConversationView({
 
               {isGroup && thread.members?.length ? (
                 <div className="border-t border-[var(--z-border)] px-2 py-2">
-                  <p className="px-2 py-2 text-xs font-medium uppercase tracking-wide text-[var(--z-muted)]">
+                  <p className="px-2 py-2 text-[13px] font-semibold text-[var(--z-muted)]">
                     Members
                   </p>
                   <ul>

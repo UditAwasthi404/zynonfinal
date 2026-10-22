@@ -24,6 +24,12 @@ import { useEscapeLayer } from "@/lib/escape-stack";
 import { ShareStoryModal } from "./share-story-modal";
 import { StoryPoll } from "./story-poll";
 import { AddYoursSticker } from "./add-yours-sticker";
+import {
+  DrawingLayer,
+  StickerVisual,
+  isPositioned,
+  placementStyle,
+} from "./canvas/sticker-visual";
 
 /** Compact age like Instagram: "3h", "12m", "now". */
 function storyAge(createdAt: string): string {
@@ -383,7 +389,7 @@ export function StoryViewer({
         {prevGroup ? (
           <button
             type="button"
-            className="z-story-peer absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-center gap-2 rounded-2xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:flex"
+            className="z-story-peer absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-center gap-2 rounded-[22px] p-2.5 text-white/70 transition hover:bg-white/10 hover:text-white lg:flex"
             onClick={() => jumpGroup(groupIdx - 1)}
             aria-label={`View @${prevGroup.user.username}'s story`}
           >
@@ -408,7 +414,7 @@ export function StoryViewer({
         {nextGroup ? (
           <button
             type="button"
-            className="z-story-peer absolute right-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-center gap-2 rounded-2xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white lg:flex"
+            className="z-story-peer absolute right-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-center gap-2 rounded-[22px] p-2.5 text-white/70 transition hover:bg-white/10 hover:text-white lg:flex"
             onClick={() => jumpGroup(groupIdx + 1)}
             aria-label={`View @${nextGroup.user.username}'s story`}
           >
@@ -431,7 +437,7 @@ export function StoryViewer({
 
         {/* Story frame */}
         <div
-          className="relative z-10 flex h-[min(96dvh,900px)] w-full max-w-[min(100vw,420px)] flex-col overflow-hidden bg-black shadow-[0_0_80px_rgba(0,0,0,0.65)] sm:rounded-2xl sm:ring-1 sm:ring-white/10"
+          className="relative z-10 flex h-[min(96dvh,900px)] w-full max-w-[min(100vw,420px)] flex-col overflow-hidden bg-black shadow-[0_40px_120px_-30px_rgba(0,0,0,0.8)] sm:rounded-[28px] sm:ring-1 sm:ring-white/10"
           onPointerDown={onSwipeStart}
           onPointerUp={onSwipeEnd}
           onPointerCancel={() => {
@@ -439,12 +445,12 @@ export function StoryViewer({
           }}
         >
           {/* Top chrome */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 bg-gradient-to-b from-black/75 via-black/35 to-transparent px-3 pb-10 pt-3">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 bg-gradient-to-b from-black/60 via-black/25 to-transparent px-3.5 pb-12 pt-3.5">
             <div className="mb-2.5 flex gap-1">
               {group.items.map((s, i) => (
                 <div
                   key={s.id}
-                  className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/30"
+                  className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/25"
                 >
                   {i === itemIdx && !isVideo ? (
                     <div
@@ -592,7 +598,7 @@ export function StoryViewer({
               </button>
             ) : null}
 
-            {storyMusic ? (
+            {storyMusic && !isPositioned(storyMusic) ? (
               <MusicChip
                 className="absolute inset-x-3 top-[4.75rem] z-[12]"
                 title={storyMusic.title}
@@ -605,9 +611,69 @@ export function StoryViewer({
               />
             ) : null}
 
+            {item.stickers?.some(isPositioned) || item.stickers?.some((s) => s.type === "drawing") ? (
+              <div
+                className="pointer-events-none absolute inset-0 z-[4]"
+                style={{ containerType: "inline-size" }}
+              >
+                {item.stickers.map((s, i) => {
+                  if (s.type === "drawing") {
+                    return <DrawingLayer key={`d${i}`} strokes={s.strokes} />;
+                  }
+                  if (!isPositioned(s)) return null;
+                  const interactiveChild =
+                    s.type === "poll" ? (
+                      <StoryPoll
+                        storyId={item.id}
+                        stickerIndex={i}
+                        question={s.question}
+                        options={s.options}
+                        isOwn={Boolean(item.isOwn)}
+                      />
+                    ) : s.type === "add_yours" ? (
+                      <AddYoursSticker
+                        prompt={s.prompt}
+                        rootId={s.rootId ?? item.id}
+                        summary={item.addYours}
+                        isOwn={Boolean(item.isOwn)}
+                        onAdd={() => onAddYours?.({ rootId: s.rootId ?? item.id, prompt: s.prompt })}
+                        onOpenChain={() => onCloseRef.current()}
+                      />
+                    ) : null;
+                  return (
+                    <div
+                      key={`${item.id}:p${i}`}
+                      style={{
+                        ...placementStyle(s),
+                        pointerEvents: interactiveChild ? "auto" : undefined,
+                      }}
+                    >
+                      {interactiveChild ??
+                        (s.type === "music" && hasPlayableMusic ? (
+                          <button
+                            type="button"
+                            className="pointer-events-auto"
+                            aria-label={song.soundOn ? "Mute music" : "Play music"}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleStorySound();
+                            }}
+                          >
+                            <StickerVisual sticker={s} />
+                          </button>
+                        ) : (
+                          <StickerVisual sticker={s} interactive />
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+
             {item.stickers?.length ? (
               <div className="pointer-events-none absolute inset-0 z-[4] flex flex-col items-center justify-center gap-2 p-6">
                 {item.stickers.map((s, i) => {
+                  if (isPositioned(s) || s.type === "drawing") return null;
                   if (s.type === "text") {
                     return (
                       <span
@@ -719,7 +785,7 @@ export function StoryViewer({
             ) : null}
 
             {/* Bottom actions */}
-            <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-12">
+            <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-14">
               {item.isOwn ? (
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-3 text-sm text-white">
@@ -804,7 +870,7 @@ export function StoryViewer({
                           ? "Reply sent"
                           : `Reply to @${group.user.username}…`
                       }
-                      className="h-11 min-w-0 flex-1 rounded-full border border-white/30 bg-white/10 px-4 text-sm text-white placeholder:text-white/55 outline-none backdrop-blur-md transition focus:border-white/60 focus:bg-white/15"
+                      className="h-12 min-w-0 flex-1 rounded-full border border-white/25 bg-white/10 px-5 text-sm text-white placeholder:text-white/55 outline-none backdrop-blur-md transition focus:border-white/60 focus:bg-white/15"
                       onFocus={() => setReplyFocused(true)}
                       onBlur={() => setReplyFocused(false)}
                       onChange={(e) => setReply(e.target.value)}
@@ -825,7 +891,7 @@ export function StoryViewer({
                     aria-label={item.likedByViewer ? "Unlike" : "Like"}
                     disabled={likeBusy}
                     className={[
-                      "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 backdrop-blur-md transition active:scale-90",
+                      "inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 backdrop-blur-md transition active:scale-90",
                       item.likedByViewer ? "text-[#ff3040]" : "text-white",
                     ].join(" ")}
                     onClick={(e) => {
@@ -838,7 +904,7 @@ export function StoryViewer({
                   <button
                     type="button"
                     aria-label="Send story"
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20"
+                    className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSheet("share");
@@ -901,7 +967,7 @@ export function StoryViewer({
             aria-label="Close menu"
             onClick={() => setSheet(null)}
           />
-          <div className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-text)] shadow-xl">
+          <div className="relative z-10 w-full max-w-sm overflow-hidden rounded-[28px] border border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-text)] shadow-[var(--z-shadow-lift)]">
             <p className="border-b border-[var(--z-border)] px-4 py-3 text-center text-sm font-semibold">
               Story options
             </p>

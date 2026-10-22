@@ -13,14 +13,14 @@ import { MediaFrame } from "@/components/media/media-frame";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { GridSkeleton } from "@/components/ui/skeleton";
+import { interestLabel, readInterests } from "@/lib/interests";
 import { compactCount } from "@/lib/format";
 
 const EXPLORE_KEY = "explore:first";
 
 type ExploreCache = { items: PostItem[]; nextCursor: string | null };
 
-const FILTERS = [
-  "All",
+const BASE_FILTERS = [
   "Architecture",
   "Design",
   "3D Art",
@@ -28,7 +28,7 @@ const FILTERS = [
   "Nature",
   "Minimal",
   "Abstract",
-] as const;
+];
 
 const isVideo = (p: PostItem) => p.mediaType === "VIDEO" || Boolean(p.isReel);
 
@@ -84,7 +84,7 @@ function ExploreTile({
       onClick={onOpen}
       aria-label={label}
       className={[
-        "group relative block overflow-hidden bg-[var(--z-surface)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--z-text)]",
+        "group relative block overflow-hidden rounded-[10px] bg-[var(--z-surface-soft)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--z-text)] md:rounded-[16px]",
         tall ? "h-full" : "aspect-square",
         className,
       ].join(" ")}
@@ -146,7 +146,15 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [filter, setFilter] = useState<string>("All");
+  // Onboarding interests come first, then the stock topics.
+  const [filters, setFilters] = useState<string[]>(["All", ...BASE_FILTERS]);
+  useEffect(() => {
+    const mine = readInterests().map(interestLabel);
+    if (!mine.length) return;
+    const seen = new Set<string>();
+    setFilters(["All", ...mine, ...BASE_FILTERS].filter((f) => (seen.has(f) ? false : (seen.add(f), true))));
+  }, []);
   const booted = useRef(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -244,7 +252,7 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
     <div>
       {showFilters ? (
         <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {FILTERS.map((f) => {
+          {filters.map((f) => {
             const active = filter === f;
             return (
               <button
@@ -252,17 +260,17 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
                 type="button"
                 onClick={() => setFilter(f)}
                 className={[
-                  "relative shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors",
+                  "relative shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition-colors",
                   active
-                    ? "text-white"
-                    : "border border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-muted)] hover:border-[var(--z-border-strong)] hover:text-[var(--z-text)]",
+                    ? "text-[var(--z-bg)]"
+                    : "bg-[var(--z-surface-soft)] text-[var(--z-muted)] hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]",
                 ].join(" ")}
               >
                 {active ? (
                   <motion.span
                     layoutId="z-explore-filter-pill"
                     transition={{ type: "spring", stiffness: 400, damping: 28 }}
-                    className="pointer-events-none absolute inset-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_6px_16px_-4px_rgba(215,25,33,0.45)]"
+                    className="pointer-events-none absolute inset-0 rounded-full bg-[var(--z-text)]"
                   />
                 ) : null}
                 <span className="relative z-10">{f}</span>
@@ -286,10 +294,10 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
         />
       ) : (
         <>
-          <div className="flex flex-col gap-1 overflow-hidden md:rounded-xl">
+          <div className="flex flex-col gap-1.5 md:gap-2.5">
             {blocks.map((block, bi) =>
               block.tall ? (
-                <div key={bi} className="grid grid-cols-3 grid-rows-2 gap-1">
+                <div key={bi} className="grid grid-cols-3 grid-rows-2 gap-1.5 md:gap-2.5">
                   <ExploreTile
                     post={block.tall}
                     onOpen={openFromGrid}
@@ -305,7 +313,7 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
                   ))}
                 </div>
               ) : (
-                <div key={bi} className="grid grid-cols-3 gap-1">
+                <div key={bi} className="grid grid-cols-3 gap-1.5 md:gap-2.5">
                   {block.items.map((post) => (
                     <ExploreTile key={post.id} post={post} onOpen={openFromGrid} />
                   ))}

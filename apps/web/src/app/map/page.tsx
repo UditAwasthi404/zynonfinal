@@ -204,7 +204,7 @@ export default function FriendMapPage() {
                   onChange={(e) => setCityQ(e.target.value)}
                   placeholder="Search cities…"
                   aria-label="Search cities"
-                  className="mb-2 h-10 w-full rounded-lg border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm"
+                  className="mb-2 h-12 w-full rounded-[16px] bg-[var(--z-surface-soft)] px-4 text-[15px] outline-none focus:bg-[var(--z-surface)] focus:ring-2 focus:ring-[var(--z-accent)]"
                 />
                 <div className="z-city-list flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
                   {filteredCities.map((c) => (
@@ -320,7 +320,7 @@ export default function FriendMapPage() {
 
           {/* List */}
           <section aria-label="Friends by city">
-            <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+            <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.01em] text-[var(--z-text)]">
               {focused ? focused.city.name : "Friends by city"}
             </h2>
             <ul className="space-y-3">

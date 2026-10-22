@@ -219,7 +219,7 @@ export function MusicSearchPicker({
   return (
     <div className="relative space-y-2">
       <label className="block">
-        <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+        <span className="mb-1.5 block text-[13px] font-semibold text-[var(--z-muted)]">
           Search music
         </span>
         <input
