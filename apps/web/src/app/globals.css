@@ -1,71 +1,72 @@
 @import "tailwindcss";
 
 /*
-  Zynon — Carbon, Chalk & Crimson color system
-  with Apple frosted-glass depth, Google Material 3 elevation, and Instagram social clarity.
+  Zynon — "Soft Studio" design system (see docs/design-system.md)
+  Calm warm-neutral canvas, one coral-rose accent, soft large radii,
+  layered low-contrast shadows, generous 4px-grid spacing, spring motion.
 */
 :root,
 html[data-theme="light"] {
   --font-apple: var(--font-body);
-  --z-bg: #f4f4f2;
+  --z-bg: #f6f6f3;
   --z-bg-elevated: #ffffff;
   --z-surface: #ffffff;
-  --z-surface-soft: #eaeae6;
-  --z-surface-high: #dcdcd6;
-  --z-text: #0b0b0e;
-  --z-muted: #68686e;
-  --z-border: rgba(11, 11, 14, 0.09);
-  --z-border-strong: rgba(11, 11, 14, 0.2);
-  --z-hover: rgba(11, 11, 14, 0.045);
-  --z-accent: #d71921;
-  --z-accent-hover: #b81219;
-  --z-accent-press: #990d13;
-  --z-accent-soft: rgba(215, 25, 33, 0.1);
-  --z-accent-tint: rgba(215, 25, 33, 0.06);
+  --z-surface-soft: #efefeb;
+  --z-surface-high: #e6e6e1;
+  --z-text: #15151a;
+  --z-muted: #6c6c74;
+  --z-border: rgba(21, 21, 26, 0.07);
+  --z-border-strong: rgba(21, 21, 26, 0.14);
+  --z-hover: rgba(21, 21, 26, 0.04);
+  --z-accent: #ff3b5c;
+  --z-accent-hover: #f02a4c;
+  --z-accent-press: #d91f40;
+  --z-accent-soft: rgba(255, 59, 92, 0.1);
+  --z-accent-tint: rgba(255, 59, 92, 0.06);
   --z-accent-ink: #ffffff;
-  --z-secondary: #1c1c1f;
-  --z-tertiary: #68686e;
-  --z-like: #d71921;
-  --z-like-soft: rgba(215, 25, 33, 0.12);
-  --z-danger: #d71921;
-  --z-danger-soft: rgba(215, 25, 33, 0.1);
-  --z-success: #15803d;
-  --z-warning: #b45309;
-  --z-ring: rgba(215, 25, 33, 0.32);
-  --z-ink: #0b0b0e;
+  --z-secondary: #2a2a31;
+  --z-tertiary: #6c6c74;
+  --z-like: #ff3b5c;
+  --z-like-soft: rgba(255, 59, 92, 0.12);
+  --z-danger: #e5484d;
+  --z-danger-soft: rgba(229, 72, 77, 0.1);
+  --z-success: #18a058;
+  --z-warning: #d97706;
+  --z-ring: rgba(255, 59, 92, 0.28);
+  --z-ink: #15151a;
   --z-ink-fg: #ffffff;
-  --z-grad-primary: linear-gradient(135deg, #f0242c 0%, #d71921 52%, #a50f15 100%);
-  --z-grad-soft: linear-gradient(135deg, rgba(215, 25, 33, 0.11) 0%, rgba(11, 11, 14, 0.04) 100%);
-  --z-grad-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(247, 247, 245, 0.72) 100%);
-  --z-grad-pill: linear-gradient(135deg, rgba(215, 25, 33, 0.14) 0%, rgba(215, 25, 33, 0.05) 100%);
-  --z-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.1), 0 2px 8px -2px rgba(0, 0, 0, 0.04);
-  --z-shadow-soft: 0 4px 18px -4px rgba(0, 0, 0, 0.05);
-  --z-radius-sm: 10px;
-  --z-radius: 16px;
-  --z-radius-md: 18px;
-  --z-radius-lg: 22px;
+  --z-grad-primary: linear-gradient(135deg, #ff5f7a 0%, #ff3b5c 50%, #f2295a 100%);
+  --z-grad-soft: linear-gradient(135deg, rgba(255, 59, 92, 0.08) 0%, rgba(21, 21, 26, 0.02) 100%);
+  --z-grad-surface: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
+  --z-grad-pill: linear-gradient(135deg, rgba(255, 59, 92, 0.12) 0%, rgba(255, 59, 92, 0.05) 100%);
+  --z-shadow: 0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px -6px rgba(16, 16, 24, 0.08), 0 24px 48px -16px rgba(16, 16, 24, 0.08);
+  --z-shadow-soft: 0 1px 2px rgba(16, 16, 24, 0.04), 0 6px 16px -8px rgba(16, 16, 24, 0.06);
+  --z-radius-sm: 12px;
+  --z-radius: 18px;
+  --z-radius-md: 22px;
+  --z-radius-lg: 28px;
+  --z-radius-xl: 32px;
   --z-radius-full: 9999px;
-  --z-sidebar: 248px;
-  --z-sidebar-collapsed: 72px;
+  /* 4px spacing grid */
+  --z-space-1: 4px;
+  --z-space-2: 8px;
+  --z-space-3: 12px;
+  --z-space-4: 16px;
+  --z-space-5: 20px;
+  --z-space-6: 24px;
+  --z-space-8: 32px;
+  --z-space-10: 40px;
+  --z-space-12: 48px;
+  --z-shadow-lift: 0 2px 4px rgba(16, 16, 24, 0.04), 0 16px 40px -12px rgba(16, 16, 24, 0.14);
+  --z-sidebar: 260px;
+  --z-sidebar-collapsed: 80px;
   --z-content: 630px;
-  --z-pad: 16px;
-  --z-nav-h: 60px;
+  --z-pad: 20px;
+  --z-nav-h: 64px;
   /* Crimson & Monochrome story rings */
-  --z-story-grad: conic-gradient(
-    from 180deg,
-    #0b0b0e 0%,
-    #d71921 32%,
-    #ff3b42 62%,
-    #0b0b0e 100%
-  );
-  --z-story-cf: conic-gradient(
-    from 120deg,
-    #d71921 0%,
-    #ff575d 45%,
-    #0b0b0e 80%,
-    #d71921 100%
-  );
-  --z-create-grad: linear-gradient(135deg, #f0242c 0%, #d71921 55%, #a50f15 100%);
+  --z-story-grad: conic-gradient(from 200deg, #ffb35c 0%, #ff3b5c 40%, #d63ad6 75%, #ffb35c 100%);
+  --z-story-cf: conic-gradient(from 120deg, #3dd68c 0%, #1fb57a 50%, #3dd68c 100%);
+  --z-create-grad: linear-gradient(135deg, #ff6a5c 0%, #ff3b5c 55%, #e0307a 100%);
   --z-dur-press: 100ms;
   --z-dur-fast: 180ms;
   --z-dur-base: 280ms;
@@ -83,57 +84,53 @@ html[data-theme="light"] {
 }
 
 html[data-theme="dark"] {
-  --z-bg: #070709;
-  --z-bg-elevated: #0e0e11;
-  --z-surface: #121216;
-  --z-surface-soft: #1a1a20;
-  --z-surface-high: #24242c;
-  --z-text: #f5f5f7;
-  --z-muted: #8e8e98;
-  --z-border: rgba(255, 255, 255, 0.09);
-  --z-border-strong: rgba(255, 255, 255, 0.2);
-  --z-hover: rgba(255, 255, 255, 0.055);
-  --z-accent: #ff2831;
-  --z-accent-hover: #ff424a;
-  --z-accent-press: #d71921;
-  --z-accent-soft: rgba(215, 25, 33, 0.16);
-  --z-accent-tint: rgba(215, 25, 33, 0.1);
+  --z-bg: #0b0b0d;
+  --z-bg-elevated: #121215;
+  --z-surface: #141417;
+  --z-surface-soft: #1c1c21;
+  --z-surface-high: #26262c;
+  --z-text: #f3f3f5;
+  --z-muted: #93939c;
+  --z-border: rgba(255, 255, 255, 0.07);
+  --z-border-strong: rgba(255, 255, 255, 0.14);
+  --z-hover: rgba(255, 255, 255, 0.05);
+  --z-accent: #ff5470;
+  --z-accent-hover: #ff6a83;
+  --z-accent-press: #ff3b5c;
+  --z-accent-soft: rgba(255, 84, 112, 0.14);
+  --z-accent-tint: rgba(255, 84, 112, 0.08);
   --z-accent-ink: #ffffff;
   --z-secondary: #e4e4e7;
   --z-tertiary: #8e8e98;
-  --z-like: #ff2831;
-  --z-like-soft: rgba(255, 40, 49, 0.16);
-  --z-danger: #ff2831;
-  --z-danger-soft: rgba(255, 40, 49, 0.14);
-  --z-success: #4ade80;
-  --z-warning: #facc15;
-  --z-ring: rgba(255, 40, 49, 0.4);
-  --z-ink: #d71921;
-  --z-ink-fg: #ffffff;
-  --z-grad-primary: linear-gradient(135deg, #ff333b 0%, #d71921 54%, #9e0e14 100%);
-  --z-grad-soft: linear-gradient(135deg, rgba(215, 25, 33, 0.18) 0%, rgba(255, 255, 255, 0.05) 100%);
-  --z-grad-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.008) 100%);
-  --z-grad-pill: linear-gradient(135deg, rgba(215, 25, 33, 0.22) 0%, rgba(255, 255, 255, 0.05) 100%);
-  --z-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.72), 0 0 24px -8px rgba(215, 25, 33, 0.16);
-  --z-shadow-soft: 0 6px 22px -6px rgba(0, 0, 0, 0.48);
-  --z-story-grad: conic-gradient(
-    from 180deg,
-    #ffffff 0%,
-    #ff2831 32%,
-    #d71921 62%,
-    #ffffff 100%
-  );
-  --z-story-cf: conic-gradient(
-    from 120deg,
-    #ff2831 0%,
-    #ffffff 45%,
-    #71717a 80%,
-    #ff2831 100%
-  );
-  --z-create-grad: linear-gradient(135deg, #ff333b 0%, #d71921 55%, #9e0e14 100%);
+  --z-like: #ff5470;
+  --z-like-soft: rgba(255, 84, 112, 0.16);
+  --z-danger: #ff6369;
+  --z-danger-soft: rgba(255, 99, 105, 0.14);
+  --z-success: #3dd68c;
+  --z-warning: #f5b44a;
+  --z-ring: rgba(255, 84, 112, 0.36);
+  --z-ink: #f3f3f5;
+  --z-ink-fg: #0b0b0d;
+  --z-grad-primary: linear-gradient(135deg, #ff7a8f 0%, #ff5470 50%, #f03a6a 100%);
+  --z-grad-soft: linear-gradient(135deg, rgba(255, 84, 112, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%);
+  --z-grad-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0) 100%);
+  --z-grad-pill: linear-gradient(135deg, rgba(255, 84, 112, 0.18) 0%, rgba(255, 255, 255, 0.04) 100%);
+  --z-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -8px rgba(0, 0, 0, 0.5), 0 32px 64px -24px rgba(0, 0, 0, 0.45);
+  --z-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 20px -10px rgba(0, 0, 0, 0.4);
+  --z-story-grad: conic-gradient(from 200deg, #ffb35c 0%, #ff3b5c 40%, #d63ad6 75%, #ffb35c 100%);
+  --z-story-cf: conic-gradient(from 120deg, #3dd68c 0%, #1fb57a 50%, #3dd68c 100%);
+  --z-create-grad: linear-gradient(135deg, #ff7a6a 0%, #ff5470 55%, #e8458a 100%);
 }
 
 @theme inline {
+  /* Soften every Tailwind radius utility so legacy rounded-lg/xl/2xl
+     classes follow the Soft Studio scale without touching each screen. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
+  --radius-3xl: 32px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-body), "Inter", system-ui, sans-serif;
