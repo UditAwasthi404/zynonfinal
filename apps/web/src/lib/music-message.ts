@@ -5,6 +5,9 @@ export type MusicMessageMeta = {
   artist: string;
   artworkUrl?: string | null;
   trackId?: string | null;
+  /** Listen-together session: everyone who joins hears the same position,
+   *  clocked from the message's createdAt. */
+  together?: boolean;
 };
 
 export function encodeMusicMessageMeta(meta: MusicMessageMeta): string {
@@ -15,6 +18,7 @@ export function encodeMusicMessageMeta(meta: MusicMessageMeta): string {
     artist: meta.artist,
     artworkUrl: meta.artworkUrl ?? null,
     trackId: meta.trackId ?? null,
+    ...(meta.together ? { together: true } : {}),
   });
 }
 
@@ -36,6 +40,7 @@ export function decodeMusicMessageMeta(
         artworkUrl:
           typeof o.artworkUrl === "string" ? o.artworkUrl : null,
         trackId: typeof o.trackId === "string" ? o.trackId : null,
+        together: o.together === true,
       };
     }
   } catch {
@@ -58,4 +63,13 @@ export function musicMessagePreview(
   const meta = decodeMusicMessageMeta(text);
   if (!meta) return "Music";
   return meta.artist ? `${meta.title} · ${meta.artist}` : meta.title;
+}
+
+/** A listen-together session stays joinable for 3 plays or 10 minutes. */
+export function listenTogetherState(createdAt: string, durationMs?: number | null, now = Date.now()) {
+  const start = Date.parse(createdAt);
+  const dur = durationMs && durationMs > 0 ? durationMs : 30_000;
+  const elapsed = Math.max(0, now - start);
+  const live = elapsed < Math.max(dur * 3, 10 * 60_000);
+  return { live, positionSec: (elapsed % dur) / 1000 };
 }
