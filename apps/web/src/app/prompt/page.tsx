@@ -43,7 +43,7 @@ export default function DailyPromptPage() {
   const load = useCallback(() => {
     setError(null);
     void api
-      .postsByTag(prompt.tag, { limit: 60 })
+      .postsByTag(prompt.tag, { limit: 50 })
       .then((r) => setAnswers(r.items))
       .catch((e) => {
         if (e instanceof ApiError && e.status === 404) setAnswers([]);
