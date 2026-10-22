@@ -236,6 +236,19 @@ export function FeedPostCard({
         },
       },
       { label: t("Share…"), onSelect: () => setShareOpen(true) },
+      ...(post.caption?.trim()
+        ? [
+            {
+              label: t("Copy caption"),
+              onSelect: () => {
+                void navigator.clipboard
+                  ?.writeText(post.caption ?? "")
+                  .then(() => toast.message(t("Caption copied"), 1600))
+                  .catch(() => undefined);
+              },
+            },
+          ]
+        : []),
       { label: post.savedByViewer ? t("Remove from saved") : t("Save"), onSelect: () => void toggleSave() },
       { label: t("Comment"), onSelect: () => setCommentsOpen(true) },
       "separator",
