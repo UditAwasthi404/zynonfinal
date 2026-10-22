@@ -7,7 +7,7 @@ export default function LoginPage() {
       brandLede="Enhance your connections and expand your network."
       eyebrow="Welcome back"
       titleTop="Sign in and"
-      titleBottom="Collaborate"
+      titleBottom="collaborate"
       lede="Continue where your conversations left off."
       metaTop="Posts, people,"
       metaBottom="and messages."
