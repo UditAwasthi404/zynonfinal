@@ -408,7 +408,7 @@ export function FeedPostCard({
         ) : null}
       </FeedMedia>
 
-      <div className="px-4 pb-4 pt-3">
+      <div className="px-5 pb-4 pt-3.5">
         {post.poll ? (
           <PostPollCard postId={post.id} initial={post.poll} isOwn={Boolean(post.isOwn)} />
         ) : null}
