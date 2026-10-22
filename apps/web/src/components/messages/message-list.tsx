@@ -22,6 +22,7 @@ import { REACTIONS } from "./message-actions";
 import { Avatar } from "@/components/profile/avatar";
 import { LockIcon, MusicIcon } from "@/components/ui/icons";
 import { Portal } from "@/components/ui/portal";
+import { PollCard, RpsCard, isRps, parsePoll } from "./chat-interactive";
 import { toast } from "@/components/ui/toaster";
 
 export type LocalMessage = Omit<ChatMessage, "clientId"> & {
@@ -547,8 +548,10 @@ function MessageBubble({
     ? m.decryptedText ?? null
     : m.text;
   const undecryptable = encrypted && !m.decryptedText;
+  const poll = type === "TEXT" && !undecryptable ? parsePoll(rawText) : null;
+  const rps = type === "TEXT" && !undecryptable && isRps(rawText);
   const displayText =
-    type === "MUSIC"
+    type === "MUSIC" || poll || rps
       ? null
       : undecryptable
         ? "Couldn't decrypt this message"
@@ -623,7 +626,7 @@ function MessageBubble({
   }
 
   const replyPreview = m.replyTo;
-  const reactionGroups = (() => {
+  const reactionGroups = rps || poll ? [] : (() => {
     const map = new Map<string, { emoji: string; count: number; mine: boolean }>();
     for (const r of m.reactions ?? []) {
       const cur = map.get(r.emoji);
@@ -872,6 +875,23 @@ function MessageBubble({
               </p>
             </div>
           </div>
+        ) : null}
+
+        {poll ? (
+          <PollCard
+            question={poll.question}
+            options={poll.options}
+            reactions={m.reactions ?? []}
+            own={own}
+            onVote={(emoji) => canInteract && onReactEmoji?.(m, emoji)}
+          />
+        ) : null}
+        {rps ? (
+          <RpsCard
+            reactions={m.reactions ?? []}
+            own={own}
+            onPick={(emoji) => canInteract && onReactEmoji?.(m, emoji)}
+          />
         ) : null}
 
         {displayText ? (

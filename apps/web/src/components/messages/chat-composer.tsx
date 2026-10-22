@@ -13,6 +13,7 @@ import {
   togglePreview,
 } from "@/lib/music-playback";
 import { cachePeek, cachedQuery } from "@/lib/query-cache";
+import { QuickPollForm, pollText, rpsText } from "./chat-interactive";
 import type { GifItem, MusicSearchItem } from "@/lib/types";
 
 const EMOJI_CATEGORIES: { id: string; label: string; emojis: string[] }[] = [
@@ -308,6 +309,8 @@ export function ChatComposer({
   onSnap?: () => void;
 }) {
   const [text, setText] = useState("");
+  const [playOpen, setPlayOpen] = useState(false);
+  const [playMode, setPlayMode] = useState<"poll" | null>(null);
   const [panel, setPanel] = useState<Panel>("none");
   const [emojiCat, setEmojiCat] = useState(EMOJI_CATEGORIES[0]!.id);
   const [mediaTab, setMediaTab] = useState<MediaTab>("gif");
@@ -1424,6 +1427,50 @@ export function ChatComposer({
                     <CameraIcon size={20} />
                   </button>
                 ) : null}
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={["z-icon-btn !h-9 !w-9", playOpen ? "!bg-[var(--z-accent-soft)] !text-[var(--z-accent)]" : ""].join(" ")}
+                    aria-label="Polls and games"
+                    aria-expanded={playOpen}
+                    onClick={() => setPlayOpen((v) => !v)}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M5 20V10M12 20V4M19 20v-7" /></svg>
+                  </button>
+                  {playOpen ? (
+                    <div className="absolute bottom-12 left-1/2 z-30 w-[min(320px,86vw)] -translate-x-1/2 rounded-[22px] border border-[var(--z-border)] bg-[var(--z-surface)] p-2 shadow-[var(--z-shadow)] z-scale-in" role="dialog" aria-label="Polls and games">
+                      {playMode === "poll" ? (
+                        <QuickPollForm
+                          onCancel={() => setPlayMode(null)}
+                          onSubmit={(q, opts) => {
+                            onSend({ type: "TEXT", text: pollText(q, opts) });
+                            setPlayMode(null);
+                            setPlayOpen(false);
+                          }}
+                        />
+                      ) : (
+                        <div className="grid gap-1">
+                          <button type="button" onClick={() => setPlayMode("poll")} className="flex items-center gap-3 rounded-[16px] px-3 py-2.5 text-left hover:bg-[var(--z-hover)]">
+                            <span aria-hidden className="text-[20px]">📊</span>
+                            <span><span className="block text-[14px] font-semibold">Quick poll</span><span className="block text-[12px] text-[var(--z-muted)]">Everyone votes with one tap</span></span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSend({ type: "TEXT", text: rpsText() });
+                              setPlayOpen(false);
+                            }}
+                            className="flex items-center gap-3 rounded-[16px] px-3 py-2.5 text-left hover:bg-[var(--z-hover)]"
+                          >
+                            <span aria-hidden className="text-[20px]">✊</span>
+                            <span><span className="block text-[14px] font-semibold">Rock Paper Scissors</span><span className="block text-[12px] text-[var(--z-muted)]">Challenge the chat</span></span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
                 <button
                   type="button"
                   disabled={busy}
