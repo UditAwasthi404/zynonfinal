@@ -962,7 +962,7 @@ textarea:disabled,
   gap: 0;
   min-height: 46px;
   padding: 10px;
-  border-radius: 12px;
+  border-radius: 16px;
   border: 1px solid transparent;
   color: var(--z-muted);
   font-size: 14px;
@@ -989,14 +989,17 @@ textarea:disabled,
 .z-rail-item:hover {
   background: var(--z-hover);
   color: var(--z-text);
-  border-color: var(--z-border);
 }
 
+/* Active: a raised surface tile, accent icon — no gradient or border. */
 .z-rail-item[data-active="true"] {
-  background: var(--z-grad-soft);
+  background: var(--z-surface);
   color: var(--z-text);
   font-weight: 600;
-  border-color: var(--z-border-strong);
+  box-shadow: var(--z-shadow-soft);
+}
+.z-rail-item[data-active="true"] .z-rail-icon {
+  color: var(--z-accent);
 }
 
 /* Fixed icon column so labels share one vertical edge */
@@ -1104,16 +1107,16 @@ textarea:disabled,
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   z-index: 40;
   display: flex;
-  height: 58px;
+  height: 60px;
   align-items: center;
   justify-content: space-around;
-  padding: 0 6px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--z-surface) 92%, transparent);
-  border: 1px solid var(--z-border-strong);
+  padding: 0 8px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--z-surface) 88%, transparent);
+  border: 1px solid var(--z-border);
+  box-shadow: var(--z-shadow-lift);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  box-shadow: none;
 }
 
 @media (min-width: 768px) {
