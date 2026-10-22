@@ -71,17 +71,17 @@ export function HighlightsRow({
 
   return (
     <div className="mb-6">
-      <div className="flex gap-4 overflow-x-auto px-1 pb-1">
+      <div className="flex gap-5 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
         {isOwnProfile ? (
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="flex w-16 shrink-0 flex-col items-center gap-1.5"
+            className="flex w-[72px] shrink-0 flex-col items-center gap-2"
           >
-            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-[var(--z-border)] text-xl text-[var(--z-muted)]">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--z-surface-soft)] text-2xl text-[var(--z-muted)] transition-colors hover:bg-[var(--z-hover)] hover:text-[var(--z-text)]">
               +
             </span>
-            <span className="truncate text-[11px] font-medium text-[var(--z-muted)]">
+            <span className="truncate text-[12px] font-medium text-[var(--z-muted)]">
               New
             </span>
           </button>
@@ -91,9 +91,9 @@ export function HighlightsRow({
             key={h.id}
             type="button"
             onClick={() => setOpenId(h.id)}
-            className="flex w-16 shrink-0 flex-col items-center gap-1.5"
+            className="flex w-[72px] shrink-0 flex-col items-center gap-2"
           >
-            <span className="h-14 w-14 overflow-hidden rounded-full border border-[var(--z-border)] bg-[var(--z-surface-soft)]">
+            <span className="h-16 w-16 overflow-hidden rounded-full bg-[var(--z-surface-soft)] ring-2 ring-[var(--z-surface)] outline outline-1 outline-[var(--z-border-strong)] outline-offset-2">
               {h.coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -103,7 +103,7 @@ export function HighlightsRow({
                 />
               ) : null}
             </span>
-            <span className="w-full truncate text-center text-[11px] font-medium">
+            <span className="w-full truncate text-center text-[12px] font-medium">
               {h.title}
             </span>
           </button>
@@ -125,7 +125,7 @@ export function HighlightsRow({
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title"
             maxLength={40}
-            className="h-10 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] px-3 text-sm"
+            className="h-12 w-full rounded-[16px] bg-[var(--z-surface-soft)] px-4 text-[15px] outline-none focus:bg-[var(--z-surface)] focus:ring-2 focus:ring-[var(--z-accent)]"
           />
           <Button
             className="w-full"
