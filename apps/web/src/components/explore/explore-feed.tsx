@@ -13,14 +13,14 @@ import { MediaFrame } from "@/components/media/media-frame";
 import { EmptyState } from "@/components/ui/empty-state";
 import { EmptyIcon } from "@/components/ui/empty-icon";
 import { GridSkeleton } from "@/components/ui/skeleton";
+import { interestLabel, readInterests } from "@/lib/interests";
 import { compactCount } from "@/lib/format";
 
 const EXPLORE_KEY = "explore:first";
 
 type ExploreCache = { items: PostItem[]; nextCursor: string | null };
 
-const FILTERS = [
-  "All",
+const BASE_FILTERS = [
   "Architecture",
   "Design",
   "3D Art",
@@ -28,7 +28,7 @@ const FILTERS = [
   "Nature",
   "Minimal",
   "Abstract",
-] as const;
+];
 
 const isVideo = (p: PostItem) => p.mediaType === "VIDEO" || Boolean(p.isReel);
 
@@ -146,7 +146,15 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [filter, setFilter] = useState<string>("All");
+  // Onboarding interests come first, then the stock topics.
+  const [filters, setFilters] = useState<string[]>(["All", ...BASE_FILTERS]);
+  useEffect(() => {
+    const mine = readInterests().map(interestLabel);
+    if (!mine.length) return;
+    const seen = new Set<string>();
+    setFilters(["All", ...mine, ...BASE_FILTERS].filter((f) => (seen.has(f) ? false : (seen.add(f), true))));
+  }, []);
   const booted = useRef(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -244,7 +252,7 @@ export function ExploreFeed({ showFilters = true }: { showFilters?: boolean }) {
     <div>
       {showFilters ? (
         <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {FILTERS.map((f) => {
+          {filters.map((f) => {
             const active = filter === f;
             return (
               <button
