@@ -73,6 +73,7 @@ type PostRow = {
   remixOfId?: string | null;
   distributionDial?: string | null;
   pinnedAt?: Date | null;
+  scheduledAt?: Date | null;
   isTrialReel?: boolean;
   captionsUrl?: string | null;
   templateId?: string | null;
@@ -207,6 +208,7 @@ export class PostsService {
         audioUrl: true,
         remixOfId: true,
         pinnedAt: true,
+        scheduledAt: true,
         isTrialReel: true,
         followersOnly: true,
         user: { select: authorSelect },
@@ -859,6 +861,7 @@ export class PostsService {
         archivedAt: true,
         isReel: true,
         pinnedAt: true,
+        scheduledAt: true,
         user: { select: authorSelect },
       },
     });
@@ -1814,6 +1817,11 @@ export class PostsService {
         remixOfId: p.remixOfId ?? null,
         distributionDial: p.distributionDial ?? null,
         pinnedAt: p.pinnedAt?.toISOString?.() ?? p.pinnedAt ?? null,
+        // Only the author ever sees a pending schedule.
+        scheduledAt:
+          p.user.id === viewerId && p.scheduledAt
+            ? p.scheduledAt.toISOString()
+            : null,
         isTrialReel: Boolean(p.isTrialReel),
         captionsUrl: p.captionsUrl ?? null,
         templateId: p.templateId ?? null,
