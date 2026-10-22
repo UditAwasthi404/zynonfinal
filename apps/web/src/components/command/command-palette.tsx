@@ -197,7 +197,7 @@ export function CommandPalette({
               lastGroup = it.group;
               return (
                 <li key={it.id} role="presentation">
-                  {header ? <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--z-muted)]">{header}</p> : null}
+                  {header ? <p className="px-3 pb-1 pt-3 text-[13px] font-semibold text-[var(--z-muted)]">{header}</p> : null}
                   <div
                     id={`cmdk-${it.id}`}
                     data-idx={i}

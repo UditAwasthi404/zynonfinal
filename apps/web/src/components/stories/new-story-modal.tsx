@@ -493,7 +493,7 @@ export function NewStoryModal({
         {step === 3 ? (
           <div className="space-y-4">
             <fieldset className="rounded-xl border border-[var(--z-border)] bg-[var(--z-bg)] p-4">
-              <legend className="px-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+              <legend className="px-1 text-[13px] font-semibold text-[var(--z-muted)]">
                 {t("Audience")}
               </legend>
               <div className="mt-1 space-y-2">
