@@ -16,6 +16,8 @@ import { AppShell } from "@/components/layout/app-shell";
 import { MusicPreviewPlayer } from "@/components/music/music-preview-player";
 import { musicSourceUrl } from "@/components/create/music-search-picker";
 import { Avatar } from "./avatar";
+import { useContextMenu } from "@/components/ui/context-menu";
+import { toast } from "@/components/ui/toaster";
 import { EditProfileModal } from "./edit-profile-modal";
 import { FollowListModal } from "./follow-list-modal";
 import { HighlightsRow } from "@/components/stories/highlights-row";
@@ -42,6 +44,32 @@ function profilePostsKey(username: string) {
 
 export function ProfileView({ username }: { username: string }) {
   const router = useRouter();
+  const [profileForMenu, setProfileForMenu] = useState<{ username: string; isOwn: boolean } | null>(null);
+  const profileMenu = useContextMenu(() => {
+    const p = profileForMenu;
+    if (!p) return [];
+    const url = `${window.location.origin}/${p.username}`;
+    return [
+      {
+        label: t("Copy profile link"),
+        onSelect: () => {
+          void navigator.clipboard
+            ?.writeText(url)
+            .then(() => toast.message(t("Link copied"), 1800))
+            .catch(() => toast.error(t("Couldn’t copy link")));
+        },
+      },
+      ...("share" in navigator
+        ? [{ label: t("Share profile…"), onSelect: () => void navigator.share({ url, title: `@${p.username}` }).catch(() => {}) }]
+        : []),
+      {
+        label: t("Message"),
+        onSelect: () => router.push(`/messages?to=${encodeURIComponent(p.username)}`),
+        disabled: p.isOwn,
+      },
+      ...(p.isOwn ? [{ label: t("Edit profile"), onSelect: () => setEditOpen(true) }] : []),
+    ];
+  });
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const t = useT();
@@ -259,6 +287,16 @@ export function ProfileView({ username }: { username: string }) {
             <AuroraShaderCanvas intensity={0.7} />
           </div>
           <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-10 md:gap-14">
+            <div
+              className="shrink-0"
+              {...profileMenu.bind}
+              onPointerEnter={() => setProfileForMenu({ username: profile.username, isOwn: profile.isOwnProfile })}
+              onFocus={() => setProfileForMenu({ username: profile.username, isOwn: profile.isOwnProfile })}
+              onPointerDown={(e) => {
+                setProfileForMenu({ username: profile.username, isOwn: profile.isOwnProfile });
+                profileMenu.bind.onPointerDown(e);
+              }}
+            >
             <Tilt3DCard maxTilt={7} className="shrink-0">
               {profile.isOwnProfile ? (
                 <button
@@ -295,6 +333,8 @@ export function ProfileView({ username }: { username: string }) {
                 </div>
               )}
             </Tilt3DCard>
+            </div>
+            {profileMenu.element}
 
             <div className="min-w-0 w-full flex-1 text-center sm:pt-1 sm:text-left">
               <div className="flex flex-col items-center gap-4 sm:items-start md:flex-row md:flex-wrap md:items-center">
