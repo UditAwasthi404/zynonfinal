@@ -137,6 +137,15 @@ export function PostsGrid({
                 mode="grid"
                 className="transition duration-200 group-hover:scale-[1.02]"
               />
+              {post.scheduledAt && Date.parse(post.scheduledAt) > Date.now() ? (
+                <span
+                  className="absolute left-2 top-2 z-[1] inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur"
+                  title={`Scheduled for ${new Date(post.scheduledAt).toLocaleString()}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" strokeLinecap="round" /></svg>
+                  {new Date(post.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                </span>
+              ) : null}
               { !selectMode ? (
                 <div
                   className="pointer-events-none absolute inset-0 flex items-center justify-center gap-5 bg-gradient-to-t from-black/65 via-black/35 to-black/20 text-[15px] font-bold text-white opacity-0 backdrop-blur-[1.5px] transition-all duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"

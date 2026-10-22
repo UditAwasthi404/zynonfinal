@@ -16,6 +16,7 @@ import { inferMediaKind } from "@/lib/media-kind";
 import { mediaUrl } from "@/lib/media-url";
 import { prependCachedPost } from "@/lib/optimistic-cache";
 import { cacheInvalidate } from "@/lib/query-cache";
+import { toast } from "@/components/ui/toaster";
 import type { MediaKind, PostItem } from "@/lib/types";
 
 export type UploadJob = {
@@ -40,6 +41,8 @@ export type UploadJob = {
   followersOnly?: boolean;
   collabUsernames?: string[];
   taggedUsernames?: string[];
+  /** ISO time to publish at (scheduled post). */
+  scheduledAt?: string;
   mode: "file" | "url";
   file?: File;
   /** Carousel uploads (Z1). When set, all files are uploaded then published together. */
@@ -71,6 +74,7 @@ type UploadQueueContextValue = {
   followersOnly?: boolean;
   collabUsernames?: string[];
     taggedUsernames?: string[];
+    scheduledAt?: string;
     previewUrl: string;
   }) => string;
   dismissJob: (id: string) => void;
@@ -178,15 +182,23 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             collabUsernames: next.collabUsernames?.length
               ? next.collabUsernames
               : undefined,
+            scheduledAt: next.scheduledAt,
           });
 
           void api.clearDraft().catch(() => undefined);
           cacheInvalidate("feed:");
           cacheInvalidate("explore:");
           cacheInvalidate("profile-posts:");
-          prependCachedPost(post);
+          // A scheduled post isn't live yet: keep it out of the cached feed.
+          if (!next.scheduledAt) prependCachedPost(post);
           notifyUploaded(post);
           updateJob(next.id, { status: "done", progress: 100, post });
+          if (next.scheduledAt) {
+            toast.message(
+              `Scheduled for ${new Date(next.scheduledAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}`,
+              3200,
+            );
+          }
 
           // Auto-dismiss success after a beat
           window.setTimeout(() => {

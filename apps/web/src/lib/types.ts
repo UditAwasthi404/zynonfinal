@@ -327,6 +327,8 @@ export type PostMediaItem = {
 };
 
 export type PostItem = {
+  /** Author-only: pending scheduled publish time (ISO). */
+  scheduledAt?: string | null;
   id: string;
   imageUrl: string;
   mediaType?: MediaKind;
