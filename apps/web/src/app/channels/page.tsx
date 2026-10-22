@@ -118,7 +118,7 @@ export default function ChannelsPage() {
         </header>
 
         <form
-          className="mb-6 space-y-2 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] p-4"
+          className="mb-8 space-y-3 rounded-[22px] border border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow-soft)]"
           onSubmit={(e) => {
             e.preventDefault();
             void create();
@@ -132,14 +132,14 @@ export default function ChannelsPage() {
             onChange={(e) => setName(e.target.value.slice(0, 60))}
             placeholder="Channel name"
             aria-label="Channel name"
-            className="h-10 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm"
+            className="h-12 w-full rounded-[16px] bg-[var(--z-surface-soft)] px-4 text-[15px] outline-none focus:bg-[var(--z-surface)] focus:ring-2 focus:ring-[var(--z-accent)]"
           />
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value.slice(0, 280))}
             placeholder="What will you share? (optional)"
             aria-label="Channel description"
-            className="h-10 w-full rounded-[var(--z-radius-sm)] border border-[var(--z-border)] bg-[var(--z-bg)] px-3 text-sm"
+            className="h-12 w-full rounded-[16px] bg-[var(--z-surface-soft)] px-4 text-[15px] outline-none focus:bg-[var(--z-surface)] focus:ring-2 focus:ring-[var(--z-accent)]"
           />
           <div className="flex items-center justify-between gap-3">
             <p className="text-[11px] text-[var(--z-muted)]">
@@ -166,7 +166,7 @@ export default function ChannelsPage() {
             {owned.length ? (
               <section aria-label="Your channels">
                 <h2 className="mb-2 px-1 text-[15px] font-bold">Your channels</h2>
-                <ul className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)]">
+                <ul className="overflow-hidden rounded-[22px] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
                   {owned.map(row)}
                 </ul>
               </section>
@@ -174,7 +174,7 @@ export default function ChannelsPage() {
             {joined.length ? (
               <section aria-label="Joined channels">
                 <h2 className="mb-2 px-1 text-[15px] font-bold">Joined</h2>
-                <ul className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)]">
+                <ul className="overflow-hidden rounded-[22px] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
                   {joined.map(row)}
                 </ul>
               </section>
