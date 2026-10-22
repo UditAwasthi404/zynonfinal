@@ -646,25 +646,60 @@ export type StoryPollResult = {
   myVote: number | null;
 };
 
-export type StorySticker =
-  | { type: "text"; text: string; x?: number; y?: number }
-  | { type: "music"; title: string; url?: string; x?: number; y?: number }
-  | { type: "mention"; username: string; x?: number; y?: number }
-  | {
-      type: "poll";
-      question: string;
-      options: string[];
-      x?: number;
-      y?: number;
-    }
-  | {
-      /** "Add Yours" chain prompt; rootId = the chain's first story. */
-      type: "add_yours";
-      prompt: string;
-      rootId?: string;
-      x?: number;
-      y?: number;
-    };
+/**
+ * Placement shared by every story sticker. All values are normalized so a
+ * story renders identically at any size: x/y are the sticker centre as a
+ * fraction of the 9:16 canvas, scale multiplies the base size (which is
+ * expressed in container-width units), rotation is in degrees. Legacy
+ * stickers without x/y are stacked in the centre by the viewer.
+ */
+export type StickerPlacement = {
+  x?: number;
+  y?: number;
+  scale?: number;
+  rotation?: number;
+};
+
+export type StoryTextStyle = {
+  font?: "classic" | "modern" | "serif" | "typewriter" | "strong" | "neon";
+  color?: string;
+  /** none = plain shadowed text, solid = filled pill, soft = translucent pill */
+  bg?: "none" | "solid" | "soft";
+  align?: "left" | "center" | "right";
+};
+
+export type StorySticker = StickerPlacement &
+  (
+    | ({ type: "text"; text: string } & StoryTextStyle)
+    | {
+        type: "music";
+        title: string;
+        url?: string;
+        artist?: string;
+        artworkUrl?: string | null;
+        variant?: "card" | "chip" | "lyrics";
+      }
+    | { type: "mention"; username: string }
+    | { type: "hashtag"; tag: string }
+    | { type: "location"; name: string }
+    | { type: "poll"; question: string; options: string[] }
+    | { type: "question"; prompt: string }
+    | { type: "link"; url: string; label?: string }
+    | { type: "emoji"; emoji: string }
+    | { type: "gif"; url: string }
+    | { type: "time"; label: string }
+    | {
+        /** Freehand pen strokes; points are normalized [x,y] pairs. */
+        type: "drawing";
+        strokes: { color: string; width: number; points: number[] }[];
+      }
+    | {
+        /** "Add Yours" chain prompt; rootId = the chain's first story. */
+        type: "add_yours";
+        prompt: string;
+        rootId?: string;
+      }
+  );
 
 export type AddYoursSummary = {
   rootId: string;
