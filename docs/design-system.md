@@ -102,3 +102,45 @@ Story stickers are stored in `Story.stickers` with normalized placement
 (`x`, `y` = centre in 0..1 of the 9:16 frame, `scale`, `rotation` in deg).
 `StickerVisual` sizes everything in `cqw` (container-width units) so the
 editor and viewer render identically at any size.
+
+## Surfaces and patterns
+
+### Page anatomy
+- Title: `.z-page-title` (Geist, sentence case, no gradient words). Pages no longer
+  use `SplitTextReveal gradientLastWord` for headings.
+- Section titles: 17px / 600 / -0.01em in `--z-text`. Uppercase or monospace
+  eyebrows are retired; a muted 13px line under the title explains the section.
+- Cards: 22px radius, `--z-surface`, `--z-shadow-soft`, no gradient wash. Lists
+  inside cards use a 6px inset with 16px-rounded hover rows instead of dividers.
+
+### Dialogs and sheets
+- `ConfirmDialog`, `PromptDialog`, `BottomSheet`, profile `Modal`: 28px radius,
+  `--z-shadow-lift`, 24px padding, scrim `bg-black/40` + 6px blur. No gradient
+  hairline across the top.
+- Sheet rows are 56px tall; section labels are 13px sentence case.
+
+### Chips and filters
+- Active chip: ink (`--z-text` background, `--z-bg` text) so it works in both
+  themes without a red glow. Inactive: `--z-surface-soft`, no border.
+
+### Chat
+- Own bubble: flat `--z-accent`, white text, 1px shadow. Peer bubble:
+  `--z-surface` + hairline (one step lighter in dark). 16/10px padding.
+- Interactive messages (quick poll, Rock Paper Scissors, listen-together) are
+  plain TEXT/MUSIC payloads plus reactions, so older clients read them as text.
+  The bubble shrinks to a 4px inset and the card supplies its own padding.
+
+### Media stages
+- Reels and the story viewer use a 28px stage radius on desktop with a deep
+  soft shadow; overlay controls are 48px frosted circles (`bg-white/12`,
+  `ring-white/10`, `backdrop-blur-md`).
+
+### Context menus
+- `useContextMenu()` — right-click on desktop, 450ms long-press on touch,
+  keyboard navigable. Used on feed posts, inbox rows, profile grid tiles and
+  the profile photo. Destructive items go last after a separator.
+
+### Onboarding
+- `/setup` is a six-step flow (profile → interests → college → people →
+  first story → invite) with a segmented progress bar and Back / Not now /
+  Continue; every step after the first is skippable.
