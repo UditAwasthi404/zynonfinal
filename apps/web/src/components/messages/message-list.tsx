@@ -703,7 +703,7 @@ function MessageBubble({
         className={[
           "z-msg-bubble group relative text-[15px] leading-[1.35]",
           clusterClass,
-          isTexty ? "px-3.5 py-2" : "overflow-hidden p-0.5",
+          poll || rps ? "p-1" : isTexty ? "px-3.5 py-2" : "overflow-hidden p-0.5",
           isTexty
             ? own
               ? "z-msg-bubble-own"

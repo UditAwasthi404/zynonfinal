@@ -1439,7 +1439,7 @@ export function ChatComposer({
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M5 20V10M12 20V4M19 20v-7" /></svg>
                   </button>
                   {playOpen ? (
-                    <div className="absolute bottom-12 left-1/2 z-30 w-[min(320px,86vw)] -translate-x-1/2 rounded-[22px] border border-[var(--z-border)] bg-[var(--z-surface)] p-2 shadow-[var(--z-shadow)] z-scale-in" role="dialog" aria-label="Polls and games">
+                    <div className="absolute bottom-12 right-[-48px] z-30 w-[min(320px,86vw)] rounded-[22px] border border-[var(--z-border)] bg-[var(--z-surface)] p-2 shadow-[var(--z-shadow)] z-scale-in" role="dialog" aria-label="Polls and games">
                       {playMode === "poll" ? (
                         <QuickPollForm
                           onCancel={() => setPlayMode(null)}

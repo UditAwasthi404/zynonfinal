@@ -57,7 +57,7 @@ export function PollCard({
   const total = votes.reduce((n, v) => n + v.length, 0);
   const mine = votes.findIndex((v) => v.some((r) => r.isOwn));
   return (
-    <div className={["w-[min(280px,70vw)] rounded-[20px] p-3.5", own ? "bg-white/12" : "bg-[var(--z-surface)]"].join(" ")}>
+    <div className={["w-[min(280px,70vw)] rounded-[20px] p-3.5", own ? "bg-white/10" : ""].join(" ")}>
       <p className="text-[11px] font-semibold opacity-70">Poll · {total} {total === 1 ? "vote" : "votes"}</p>
       <p className="mt-0.5 text-[15px] font-semibold leading-snug">{question}</p>
       <ul className="mt-3 space-y-1.5">
@@ -136,7 +136,7 @@ export function RpsCard({
   }
   const [hover, setHover] = useState<string | null>(null);
   return (
-    <div className={["w-[min(260px,68vw)] rounded-[20px] p-3.5 text-center", own ? "bg-white/12" : "bg-[var(--z-surface)]"].join(" ")}>
+    <div className={["w-[min(260px,68vw)] rounded-[20px] p-3.5 text-center", own ? "bg-white/10" : ""].join(" ")}>
       <p className="text-[15px] font-semibold">Rock · Paper · Scissors</p>
       {done ? (
         <>
