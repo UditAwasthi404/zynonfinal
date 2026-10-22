@@ -9,7 +9,6 @@ import { Link005 } from "@/components/ui/skiper-ui/skiper40";
 import {
   AuroraShaderCanvas,
   MagneticWrap,
-  SplitTextReveal,
   Tilt3DCard,
 } from "@/components/ui/animmaster/animmaster-effects";
 
@@ -67,7 +66,7 @@ export default function MessagesInboxPage() {
         </div>
       </Tilt3DCard>
       <h2 className="z-page-title relative z-10">
-        <SplitTextReveal text={t("Your messages")} gradientLastWord />
+        {t("Your messages")}
       </h2>
       <p className="z-page-sub relative z-10 mt-2 max-w-sm">
         {t("Send photos, voice notes, and GIFs — or start a group chat with friends.")}

@@ -21,7 +21,6 @@ import { LoadingScreen } from "@/components/ui/loading-screen";
 import { CollabInvites } from "@/components/notifications/collab-invites";
 import {
   SpotlightCard,
-  SplitTextReveal,
 } from "@/components/ui/animmaster/animmaster-effects";
 import type { ReactNode } from "react";
 import { WeeklyRecapCard } from "@/components/notifications/weekly-recap-card";
@@ -206,7 +205,7 @@ export default function NotificationsPage() {
         <header className="z-page-header">
           <div>
             <h1 className="z-page-title">
-              <SplitTextReveal text={t("Notifications")} gradientLastWord />
+              {t("Notifications")}
             </h1>
             <p className="z-page-sub">{t("Likes, comments, follows and invites")}</p>
           </div>
