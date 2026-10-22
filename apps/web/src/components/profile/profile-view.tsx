@@ -16,6 +16,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { MusicPreviewPlayer } from "@/components/music/music-preview-player";
 import { musicSourceUrl } from "@/components/create/music-search-picker";
 import { Avatar } from "./avatar";
+import { InviteBadge } from "./invite-badge";
 import { useContextMenu } from "@/components/ui/context-menu";
 import { toast } from "@/components/ui/toaster";
 import { EditProfileModal } from "./edit-profile-modal";
@@ -491,6 +492,7 @@ export function ProfileView({ username }: { username: string }) {
                   </p>
                 ) : null}
                 <CampusBadges username={profile.username} />
+                <InviteBadge count={profile.invitesCount} />
               </div>
 
               {profile.profileMusicVideoId && profile.profileMusicTitle ? (
