@@ -522,12 +522,16 @@ textarea:disabled,
   background: linear-gradient(
     105deg,
     var(--z-surface-soft) 0%,
-    var(--z-surface-high) 45%,
+    color-mix(in srgb, var(--z-surface-high) 70%, var(--z-surface-soft)) 45%,
     var(--z-surface-soft) 90%
   );
   background-size: 220% 100%;
-  animation: z-shimmer 1.2s var(--z-ease-standard) infinite;
-  border-radius: var(--z-radius-sm);
+  /* Slower, gentler sweep — skeletons should calm, not flicker. */
+  animation: z-shimmer 1.8s var(--z-ease-standard) infinite;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .z-skeleton { animation: none; background: var(--z-surface-soft); }
 }
 
 @keyframes z-shimmer {
