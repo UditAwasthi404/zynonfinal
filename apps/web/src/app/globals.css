@@ -136,9 +136,9 @@ html[data-theme="dark"] {
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-body), "Space Grotesk", system-ui, sans-serif;
-  --font-display: var(--font-display), "Space Grotesk", system-ui, sans-serif;
-  --font-mono: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  --font-sans: var(--font-body), "Inter", system-ui, sans-serif;
+  --font-display: var(--font-display), "Geist", system-ui, sans-serif;
+  --font-mono: var(--font-mono), "Geist Mono", ui-monospace, monospace;
 }
 
 html {
@@ -183,10 +183,11 @@ html.z-high-contrast {
 body {
   background: var(--z-bg);
   color: var(--z-text);
-  font-family: var(--font-body), "Space Grotesk", system-ui, sans-serif;
-  font-size: 13px;
-  line-height: 1.45;
-  letter-spacing: -0.01em;
+  font-family: var(--font-body), "Inter", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.006em;
+  font-feature-settings: "cv11", "ss01", "ss03";
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
@@ -264,7 +265,7 @@ textarea:disabled,
 .ig-logo,
 .one-logo,
 .z-logo {
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -366,7 +367,7 @@ textarea:disabled,
 }
 
 .z-glyph {
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -781,7 +782,7 @@ textarea:disabled,
 
 .z-auth-kicker-label {
   flex-shrink: 0;
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
   font-style: normal;
   font-weight: 700;
@@ -798,7 +799,7 @@ textarea:disabled,
 
 .z-auth-eyebrow {
   margin-bottom: 10px;
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -807,7 +808,7 @@ textarea:disabled,
 }
 
 .z-auth-title {
-  font-family: var(--font-display), "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-display), "Inter", system-ui, sans-serif;
   font-size: clamp(2rem, 3.6vw, 2.75rem);
   font-weight: 700;
   line-height: 1.02;
@@ -819,14 +820,14 @@ textarea:disabled,
 .z-auth-lede {
   margin-top: 14px;
   max-width: 28rem;
-  font-family: var(--font-body), "Space Grotesk", system-ui, sans-serif;
+  font-family: var(--font-body), "Inter", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.55;
   color: var(--z-muted);
 }
 
 .z-auth-form label > span:first-child {
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -841,7 +842,7 @@ textarea:disabled,
   margin-top: 48px;
   padding-top: 24px;
   border-top: 1px solid var(--z-border);
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1378,7 +1379,7 @@ textarea:disabled,
 .z-msg-day-sticky {
   border-radius: 9999px;
   padding: 5px 14px;
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -1582,7 +1583,7 @@ textarea:disabled,
   background: var(--z-grad-primary);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  font-family: var(--font-mono), "Space Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;

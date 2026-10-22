@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { Space_Grotesk, Space_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Inter } from "next/font/google";
 import { AuthProvider } from "@/providers/auth-provider";
 import { CallProvider } from "@/providers/call-provider";
 import { QueryProvider } from "@/providers/query-provider";
@@ -11,22 +11,24 @@ import { UsageTracker } from "@/components/wellbeing/usage-tracker";
 import { prefsBootScript } from "@/lib/prefs";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
+// "Soft Studio" type pairing: Inter for UI/body text (excellent small-size
+// legibility), Geist for display headings, Geist Mono for counters/code.
+const spaceGrotesk = Inter({
   variable: "--font-body",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
-const spaceDisplay = Space_Grotesk({
+const spaceDisplay = Geist({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["500", "600", "700", "800"],
 });
 
-const spaceMono = Space_Mono({
+const spaceMono = Geist_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["400", "700"],
+  weight: ["400", "600"],
 });
 
 export const metadata: Metadata = {
