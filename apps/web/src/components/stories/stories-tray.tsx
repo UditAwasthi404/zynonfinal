@@ -119,7 +119,7 @@ export function StoriesTray({
     <>
       <div className="relative z-[1] mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-[12px] font-bold uppercase tracking-wide text-[var(--z-text)]">
+          <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--z-text)]">
             {t("Stories")}
           </span>
           {unseenCount > 0 ? (

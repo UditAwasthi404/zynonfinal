@@ -189,7 +189,7 @@ export function HomeNotes({
             aria-label="New note"
             className="relative z-10 w-full max-w-md border border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow)] sm:rounded-2xl"
           >
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--z-muted)]">
+            <p className="text-[13px] font-semibold text-[var(--z-muted)]">
               New note
             </p>
             <h2
