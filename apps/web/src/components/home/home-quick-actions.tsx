@@ -28,30 +28,30 @@ export function HomeQuickActions({
 
   return (
     <section
-      className="mb-3 border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-surface)] p-2 shadow-[var(--z-shadow-soft)] z-scale-in"
+      className="mb-6 rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-3 shadow-[var(--z-shadow-soft)] z-scale-in"
       aria-label="Create"
     >
       <div className="mb-2 flex items-center justify-between px-1">
-        <p className="z-glyph">Launch</p>
+        <p className="text-[15px] font-semibold">Create</p>
       </div>
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-4 gap-2">
         {actions.map((a) => (
           <button
             key={a.id}
             type="button"
             onClick={a.onClick}
             className={[
-              "flex flex-col items-start gap-1 border-[1.5px] border-[var(--z-border-strong)] px-2.5 py-2.5 text-left transition-[transform,box-shadow] duration-[var(--z-dur-press)] active:translate-x-[1px] active:translate-y-[1px]",
+              "z-press flex flex-col items-start gap-1.5 rounded-[18px] px-3 py-3 text-left transition-[transform,background-color,box-shadow] duration-[var(--z-dur-fast)]",
               a.accent
-                ? "bg-[var(--z-text)] text-[var(--z-bg)] border border-[var(--z-text)]"
-                : "bg-[var(--z-bg)] text-[var(--z-text)] hover:bg-[var(--z-hover)]",
+                ? "bg-[var(--z-accent)] text-white shadow-[0_8px_20px_-10px_var(--z-accent)]"
+                : "bg-[var(--z-surface-soft)] text-[var(--z-text)] hover:bg-[var(--z-surface-high)]",
             ].join(" ")}
           >
             <ActionGlyph id={a.id} />
-            <span className="text-[11px] font-extrabold uppercase tracking-[0.08em]">
+            <span className="text-[13px] font-semibold">
               {a.label}
             </span>
-            <span className="text-[10px] text-[var(--z-muted)]">{a.hint}</span>
+            <span className={["text-[11px]", a.accent ? "text-white/80" : "text-[var(--z-muted)]"].join(" ")}>{a.hint}</span>
           </button>
         ))}
       </div>

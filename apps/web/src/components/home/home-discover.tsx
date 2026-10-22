@@ -35,7 +35,7 @@ export function HomeDiscover() {
 
   return (
     <section
-      className="mb-3 overflow-hidden border-[1.5px] border-[var(--z-border-strong)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)] z-enter"
+      className="mb-6 overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-soft)] z-enter"
       aria-label="Discover"
     >
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
