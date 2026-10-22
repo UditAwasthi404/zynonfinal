@@ -59,7 +59,16 @@ export default function MessagesInboxPage() {
 
   return (
     <div className="z-enter relative flex flex-1 flex-col items-center justify-center overflow-hidden px-8 text-center">
-      <AuroraShaderCanvas intensity={0.55} />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-45"
+        style={{
+          maskImage: "radial-gradient(ellipse 55% 50% at 50% 45%, black 0%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse 55% 50% at 50% 45%, black 0%, transparent 75%)",
+        }}
+      >
+        <AuroraShaderCanvas intensity={0.45} />
+      </div>
       <Tilt3DCard maxTilt={8} className="relative z-10">
         <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-[var(--z-border-strong)] bg-[image:var(--z-grad-soft)] text-[var(--z-accent)] shadow-[var(--z-shadow-soft)] backdrop-blur-md">
           <PaperPlaneIcon className="h-11 w-11" />
