@@ -365,10 +365,7 @@ export function AppShell({
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.isContentEditable);
-      if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        router.push("/search");
-      }
+      // Cmd/Ctrl+K is owned by the command palette (useGlobalShortcuts).
       if (e.key === "/" && !typing) {
         e.preventDefault();
         router.push("/search");
