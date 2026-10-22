@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api , friendlyError } from "@/lib/api";
 import { type MusicTrack } from "@/components/create/music-search-picker";
 import { CameraIcon, MusicIcon } from "@/components/ui/icons";
 import { encodeMusicMessageMeta } from "@/lib/music-message";
@@ -553,7 +553,7 @@ export function ChatComposer({
           if (gen !== musicGenRef.current) return;
           setMusicItems([]);
           setMusicError(
-            err instanceof Error ? err.message : "Music search unavailable",
+            friendlyError(err, "Music search isn't available right now. Try again soon."),
           );
         })
         .finally(() => {

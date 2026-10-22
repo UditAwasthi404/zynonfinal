@@ -2,7 +2,7 @@
 
 import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api , friendlyError } from "@/lib/api";
 import {
   createEncryptedBackup,
   restoreEncryptedBackup,
@@ -86,7 +86,7 @@ export default function EncryptedBackupPage() {
       setPassphrase("");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not restore backup",
+        friendlyError(err, "Could not restore backup"),
       );
     } finally {
       setBusy(false);

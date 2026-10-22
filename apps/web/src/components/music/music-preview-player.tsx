@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { analyserFor, resumeAudioGraph } from "@/lib/audio-graph";
 import { MusicVisualizer } from "./music-visualizer";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { mediaUrl } from "@/lib/media-url";
@@ -39,9 +40,6 @@ export function MusicPreviewPlayer({
   className = "",
 }: Props) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const ctxRef = useRef<AudioContext | null>(null);
-  const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const [playing, setPlaying] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -71,33 +69,14 @@ export function MusicPreviewPlayer({
   useEffect(() => {
     const audio = audioRef.current;
     return () => {
+      // The audio graph is shared and element-bound; only release playback.
       if (audio) releasePlayback(audio);
-      void ctxRef.current?.close().catch(() => undefined);
-      ctxRef.current = null;
-      sourceRef.current = null;
-      analyserRef.current = null;
     };
   }, []);
 
   function wireAnalyser(audio: HTMLAudioElement) {
-    if (sourceRef.current) {
-      setAnalyser(analyserRef.current);
-      return;
-    }
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
-    const ctx = new AudioCtx();
-    const source = ctx.createMediaElementSource(audio);
-    const node = ctx.createAnalyser();
-    node.fftSize = 256;
-    source.connect(node);
-    node.connect(ctx.destination);
-    ctxRef.current = ctx;
-    sourceRef.current = source;
-    analyserRef.current = node;
-    setAnalyser(node);
+    // Visualizer is decorative: on failure keep the idle animation silently.
+    setAnalyser(analyserFor(audio));
   }
 
   async function togglePlay() {
@@ -116,9 +95,7 @@ export function MusicPreviewPlayer({
         audio.src = preview;
       }
       if (cors) wireAnalyser(audio);
-      if (ctxRef.current?.state === "suspended") {
-        await ctxRef.current.resume();
-      }
+      await resumeAudioGraph();
       if (audio.paused) {
         claimPlayback(audio);
         await audio.play();
@@ -128,7 +105,12 @@ export function MusicPreviewPlayer({
         setPlaying(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Playback failed");
+      console.warn("[music-preview] playback failed", err);
+      setError(
+        err instanceof DOMException && err.name === "NotAllowedError"
+          ? "Tap play again to start the preview."
+          : "Couldn't play this preview right now.",
+      );
       setPlaying(false);
     }
   }
@@ -158,11 +140,8 @@ export function MusicPreviewPlayer({
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Download failed — try again",
-      );
+      console.warn("[music-preview] download failed", err);
+      setError("Couldn't save this preview. Try again.");
     } finally {
       setDownloading(false);
     }

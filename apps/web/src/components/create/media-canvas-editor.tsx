@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyError } from "@/lib/api";
 import {
   useCallback,
   useEffect,
@@ -448,7 +449,7 @@ export function MediaCanvasEditor({
       const name = file.name.replace(/\.[^.]+$/, "") + "-edit.jpg";
       onDone(new File([blob], name, { type: "image/jpeg" }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not save edit"));
+      setError(friendlyError(err, t("Could not save edit")));
     } finally {
       setBusy(false);
     }

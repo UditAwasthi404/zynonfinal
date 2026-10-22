@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@zynon/shared";
-import { api } from "@/lib/api";
+import { api , friendlyError } from "@/lib/api";
 import { postPath } from "@/lib/post-url";
 import type { FeedMode, FeedPage } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
@@ -203,7 +203,7 @@ export function HomeFeed() {
   }
 
   const errMsg =
-    error instanceof Error ? error.message : error ? "Failed to load feed" : null;
+    error ? friendlyError(error, "Couldn't load your feed. Pull to refresh or try again.") : null;
 
   return (
     <AppShell>

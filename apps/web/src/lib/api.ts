@@ -63,14 +63,49 @@ function apiUrl() {
   return getApiBaseUrl();
 }
 
+const TECHNICAL_MSG =
+  /(failed to (fetch|execute)|networkerror|typeerror|referenceerror|syntaxerror|cannot read|undefined is not|is not a function|prisma|econn|etimedout|socket hang up|internal server error|unexpected token|\bat \S+:\d+|stack|sql|cloudinary|deezer|itunes|load failed|aborterror|\{|\})/i;
+
+/** Friendly copy for an HTTP status when the server message isn't usable. */
+function friendlyForStatus(status: number): string {
+  if (status === 0) return "You seem to be offline. Check your connection and try again.";
+  if (status === 401) return "Your session expired. Please log in again.";
+  if (status === 403) return "You don't have permission to do that.";
+  if (status === 404) return "We couldn't find that. It may have been removed.";
+  if (status === 408 || status === 504) return "That took too long. Please try again.";
+  if (status === 413) return "That file is too large.";
+  if (status === 429) return "You're doing that too often. Wait a moment and try again.";
+  return "Something went wrong on our side. Please try again.";
+}
+
+/** True when a message is safe and meaningful to show to a user. */
+export function isUserFacingMessage(message: unknown): message is string {
+  return (
+    typeof message === "string" &&
+    message.trim().length > 0 &&
+    message.length <= 160 &&
+    !TECHNICAL_MSG.test(message)
+  );
+}
+
 export class ApiError extends Error {
   status: number;
   details: unknown;
+  /** Original (possibly technical) message — for logs only, never UI. */
+  rawMessage: string;
 
   constructor(message: string, status: number, details?: unknown) {
-    super(message);
+    const safe =
+      status < 500 && status !== 0 && isUserFacingMessage(message)
+        ? message
+        : friendlyForStatus(status);
+    super(safe);
     this.status = status;
     this.details = details;
+    this.rawMessage = message;
+    if (safe !== message && typeof console !== "undefined") {
+      console.warn(`[api] ${status}:`, message);
+    }
   }
 }
 
@@ -706,6 +741,13 @@ export const api = {
       limit: String(limit),
     });
     return request<MusicSearchItem[]>(`/music/search?${params}`);
+  },
+
+  /** Picker suggestions (Trending / Popular in India) shown before typing. */
+  musicSuggestions(limit = 15) {
+    return request<
+      Array<{ id: string; title: string; tracks: MusicSearchItem[] }>
+    >(`/music/suggestions?limit=${limit}`);
   },
 
   /** Copy a track preview into Zynon storage → durable audioUrl. */
@@ -2399,3 +2441,13 @@ export type Friendship = {
   conversationId: string | null;
   streak: number;
 };
+
+/**
+ * User-facing message for any thrown value. ApiError messages are already
+ * sanitized; anything else (TypeError, DOMException…) gets `fallback`.
+ */
+export function friendlyError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) return err.message;
+  if (err) console.warn("[zynon]", err);
+  return fallback;
+}
