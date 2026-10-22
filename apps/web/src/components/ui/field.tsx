@@ -13,7 +13,7 @@ export function Field({
 }) {
   return (
     <label className="group/field block">
-      <span className="mb-1.5 block text-xs font-semibold tracking-[-0.01em] text-[var(--z-muted)] transition-colors group-focus-within/field:text-[var(--z-accent)]">
+      <span className="mb-2 block text-[13px] font-semibold tracking-[-0.01em] text-[var(--z-muted)] transition-colors group-focus-within/field:text-[var(--z-accent)]">
         {label}
       </span>
       {children}
@@ -28,13 +28,14 @@ export function Field({
 }
 
 const base =
-  "w-full border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] px-3.5 text-[14px] text-[var(--z-text)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),var(--z-shadow-soft)] outline-none transition-[border-color,box-shadow,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] placeholder:text-[var(--z-muted)] hover:border-[var(--z-border-strong)] focus:border-[var(--z-accent)] focus:ring-[3px] focus:ring-[var(--z-ring)]";
+  // Soft Studio filled field: soft surface at rest, white + accent ring on focus.
+  "w-full border border-transparent bg-[var(--z-surface-soft)] px-4 text-[15px] text-[var(--z-text)] outline-none transition-[border-color,box-shadow,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] placeholder:text-[var(--z-muted)] hover:bg-[var(--z-hover)] focus:border-[var(--z-accent)] focus:bg-[var(--z-surface)] focus:ring-[3px] focus:ring-[var(--z-ring)]";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={["h-11 rounded-[var(--z-radius-sm)]", base, props.className ?? ""].join(
+      className={["h-12 rounded-[16px]", base, props.className ?? ""].join(
         " ",
       )}
     />
@@ -46,7 +47,7 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
     <textarea
       {...props}
       className={[
-        "min-h-24 rounded-[var(--z-radius-sm)] py-2.5",
+        "min-h-24 rounded-[16px] py-3",
         base,
         props.className ?? "",
       ].join(" ")}
