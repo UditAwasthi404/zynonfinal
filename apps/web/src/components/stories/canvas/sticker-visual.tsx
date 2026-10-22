@@ -18,10 +18,10 @@ export const STORY_FONTS: Record<
 > = {
   classic: { label: "Classic", family: "var(--font-body), system-ui, sans-serif", weight: 700 },
   modern: { label: "Modern", family: "var(--font-body), system-ui, sans-serif", weight: 500, tracking: "-0.02em" },
-  serif: { label: "Serif", family: "ui-serif, Georgia, 'Times New Roman', serif", weight: 600, tracking: "-0.01em" },
-  typewriter: { label: "Typewriter", family: "ui-monospace, 'SFMono-Regular', Menlo, monospace", weight: 500 },
+  serif: { label: "Serif", family: "var(--font-story-serif), ui-serif, Georgia, serif", weight: 700, tracking: "-0.01em" },
+  typewriter: { label: "Typewriter", family: "var(--font-mono), ui-monospace, Menlo, monospace", weight: 500 },
   strong: { label: "Strong", family: "var(--font-body), system-ui, sans-serif", weight: 900, tracking: "-0.03em", transform: "uppercase" },
-  neon: { label: "Neon", family: "'Brush Script MT', 'Segoe Script', cursive", weight: 600 },
+  neon: { label: "Neon", family: "var(--font-story-script), 'Brush Script MT', 'Segoe Script', cursive", weight: 400 },
 };
 
 export const STORY_COLORS = [

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { Geist, Geist_Mono, Inter, Pacifico, Playfair_Display } from "next/font/google";
 import { AuthProvider } from "@/providers/auth-provider";
 import { CallProvider } from "@/providers/call-provider";
 import { QueryProvider } from "@/providers/query-provider";
@@ -29,6 +29,22 @@ const spaceMono = Geist_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
   weight: ["400", "600"],
+});
+
+// Story text fonts: loaded as webfonts so "Neon" and "Serif" look the same
+// on every OS instead of falling back to whatever script font is installed.
+const storyScript = Pacifico({
+  variable: "--font-story-script",
+  subsets: ["latin"],
+  weight: ["400"],
+  display: "swap",
+});
+
+const storySerif = Playfair_Display({
+  variable: "--font-story-serif",
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -65,7 +81,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${spaceDisplay.variable} ${spaceMono.variable} h-full`}
+      className={`${spaceGrotesk.variable} ${spaceDisplay.variable} ${spaceMono.variable} ${storyScript.variable} ${storySerif.variable} h-full`}
       suppressHydrationWarning
     >
       <head>
