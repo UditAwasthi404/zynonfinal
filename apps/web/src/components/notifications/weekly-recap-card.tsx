@@ -7,6 +7,8 @@ import { cld } from "@/lib/media-url";
 import { postPath } from "@/lib/post-url";
 import type { InsightsOverview } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LazyNewStoryModal as NewStoryModal } from "@/components/lazy-modals";
+import { renderRecapStory } from "@/lib/recap-story";
 
 const DISMISS_KEY = "zynon.recap.dismissed";
 
@@ -29,6 +31,7 @@ function delta(now: number, prev: number) {
 export function WeeklyRecapCard() {
   const [data, setData] = useState<InsightsOverview | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "hidden">("loading");
+  const [storyFile, setStoryFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (localStorage.getItem(DISMISS_KEY) === weekKey()) {
@@ -55,10 +58,10 @@ export function WeeklyRecapCard() {
   ];
 
   return (
-    <section aria-label="Your week" className="relative mb-6 overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow-soft)] z-enter">
+    <section aria-label="Your week" className="relative mb-6 overflow-hidden rounded-[28px] border border-[var(--z-border)] bg-[var(--z-surface)] p-6 shadow-[var(--z-shadow-soft)] z-enter">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--z-accent)]">Your week</p>
+          <p className="text-[13px] font-semibold text-[var(--z-accent)]">Your week</p>
           <h2 className="mt-0.5 text-[17px] font-semibold">Here’s how the last 7 days went</h2>
         </div>
         <button
@@ -75,7 +78,7 @@ export function WeeklyRecapCard() {
       <div className="mt-4 flex items-stretch gap-3">
         <dl className="grid flex-1 grid-cols-3 gap-2">
           {stats.map(([label, value, d]) => (
-            <div key={label} className="rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] px-3 py-3">
+            <div key={label} className="rounded-[18px] bg-[var(--z-surface-soft)] px-3.5 py-3.5">
               <dt className="text-[11px] text-[var(--z-muted)]">{label}</dt>
               <dd className="mt-0.5 text-[20px] font-bold tabular-nums tracking-[-0.02em]">
                 {value.toLocaleString()}
@@ -91,9 +94,26 @@ export function WeeklyRecapCard() {
           </Link>
         ) : null}
       </div>
-      <Link href="/settings/insights" className="mt-3 inline-block text-[12px] font-semibold text-[var(--z-text)] underline-offset-2 hover:underline">
-        See full insights →
-      </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <Link href="/settings/insights" className="text-[13px] font-semibold text-[var(--z-text)] underline-offset-2 hover:underline">
+          See full insights →
+        </Link>
+        <button
+          type="button"
+          onClick={() =>
+            void renderRecapStory(stats.map(([label, value, d]) => ({ label, value, delta: d }))).then(setStoryFile)
+          }
+          className="z-press h-9 rounded-full bg-[var(--z-surface-soft)] px-4 text-[13px] font-semibold hover:bg-[var(--z-hover)]"
+        >
+          Share as story
+        </button>
+      </div>
+      <NewStoryModal
+        open={Boolean(storyFile)}
+        initialFile={storyFile}
+        onClose={() => setStoryFile(null)}
+        onCreated={() => setStoryFile(null)}
+      />
     </section>
   );
 }
