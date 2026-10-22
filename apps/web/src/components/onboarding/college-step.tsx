@@ -101,6 +101,11 @@ export function CollegeStep({
           );
         })}
       </ul>
+      {!rows.length && q.trim().length < 3 ? (
+        <p className="px-1 text-[13px] text-[var(--z-muted)]">
+          Type at least 3 letters — e.g. “IIT Delhi” or “Christ University”. If yours isn’t here you can add it.
+        </p>
+      ) : null}
       {q.trim().length >= 3 && !rows.some((r) => r.name.toLowerCase() === q.trim().toLowerCase()) ? (
         <button
           type="button"
