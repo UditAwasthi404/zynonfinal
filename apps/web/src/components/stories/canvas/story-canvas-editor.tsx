@@ -170,10 +170,13 @@ export function StoryCanvasEditor({
     );
   }, []);
 
+  const countRef = useRef(0);
   const add = useCallback((s: StorySticker, at?: Partial<EditorSticker>) => {
+    // cascade new stickers so they never land exactly on top of each other
+    const n = countRef.current++;
     const next = {
-      x: 0.5,
-      y: 0.45,
+      x: 0.5 + ((n % 3) - 1) * 0.12,
+      y: 0.28 + (n % 5) * 0.11,
       scale: 1,
       rotation: 0,
       ...s,

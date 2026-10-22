@@ -243,6 +243,7 @@ export function NewStoryModal({
           if (!validate(step)) return;
           if (step === 1 && !canvasDone) {
             setCanvasDone(true);
+            setEditorOpen(true);
             return;
           }
           setStep((s) => s + 1);
