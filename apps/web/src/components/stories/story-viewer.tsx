@@ -24,6 +24,12 @@ import { useEscapeLayer } from "@/lib/escape-stack";
 import { ShareStoryModal } from "./share-story-modal";
 import { StoryPoll } from "./story-poll";
 import { AddYoursSticker } from "./add-yours-sticker";
+import {
+  DrawingLayer,
+  StickerVisual,
+  isPositioned,
+  placementStyle,
+} from "./canvas/sticker-visual";
 
 /** Compact age like Instagram: "3h", "12m", "now". */
 function storyAge(createdAt: string): string {
@@ -592,7 +598,7 @@ export function StoryViewer({
               </button>
             ) : null}
 
-            {storyMusic ? (
+            {storyMusic && !isPositioned(storyMusic) ? (
               <MusicChip
                 className="absolute inset-x-3 top-[4.75rem] z-[12]"
                 title={storyMusic.title}
@@ -605,9 +611,69 @@ export function StoryViewer({
               />
             ) : null}
 
+            {item.stickers?.some(isPositioned) || item.stickers?.some((s) => s.type === "drawing") ? (
+              <div
+                className="pointer-events-none absolute inset-0 z-[4]"
+                style={{ containerType: "inline-size" }}
+              >
+                {item.stickers.map((s, i) => {
+                  if (s.type === "drawing") {
+                    return <DrawingLayer key={`d${i}`} strokes={s.strokes} />;
+                  }
+                  if (!isPositioned(s)) return null;
+                  const interactiveChild =
+                    s.type === "poll" ? (
+                      <StoryPoll
+                        storyId={item.id}
+                        stickerIndex={i}
+                        question={s.question}
+                        options={s.options}
+                        isOwn={Boolean(item.isOwn)}
+                      />
+                    ) : s.type === "add_yours" ? (
+                      <AddYoursSticker
+                        prompt={s.prompt}
+                        rootId={s.rootId ?? item.id}
+                        summary={item.addYours}
+                        isOwn={Boolean(item.isOwn)}
+                        onAdd={() => onAddYours?.({ rootId: s.rootId ?? item.id, prompt: s.prompt })}
+                        onOpenChain={() => onCloseRef.current()}
+                      />
+                    ) : null;
+                  return (
+                    <div
+                      key={`${item.id}:p${i}`}
+                      style={{
+                        ...placementStyle(s),
+                        pointerEvents: interactiveChild ? "auto" : undefined,
+                      }}
+                    >
+                      {interactiveChild ??
+                        (s.type === "music" && hasPlayableMusic ? (
+                          <button
+                            type="button"
+                            className="pointer-events-auto"
+                            aria-label={song.soundOn ? "Mute music" : "Play music"}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleStorySound();
+                            }}
+                          >
+                            <StickerVisual sticker={s} />
+                          </button>
+                        ) : (
+                          <StickerVisual sticker={s} interactive />
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+
             {item.stickers?.length ? (
               <div className="pointer-events-none absolute inset-0 z-[4] flex flex-col items-center justify-center gap-2 p-6">
                 {item.stickers.map((s, i) => {
+                  if (isPositioned(s) || s.type === "drawing") return null;
                   if (s.type === "text") {
                     return (
                       <span
