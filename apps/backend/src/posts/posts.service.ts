@@ -51,6 +51,8 @@ export type CommentTreeNode = {
   isOwn: boolean;
   likesCount: number;
   likedByViewer: boolean;
+  /** Pinned by the post author (top-level only). */
+  isPinned?: boolean;
   replies: CommentTreeNode[];
 };
 
@@ -1172,7 +1174,49 @@ export class PostsService {
         roots.push(node);
       }
     }
+    const pin = await this.prisma.post.findUnique({
+      where: { id: postId },
+      select: { pinnedCommentId: true },
+    });
+    const pinnedId = pin?.pinnedCommentId ?? null;
+    if (pinnedId) {
+      const idx = roots.findIndex((r) => r.id === pinnedId);
+      if (idx >= 0) {
+        const [pinned] = roots.splice(idx, 1);
+        pinned.isPinned = true;
+        roots.unshift(pinned);
+      }
+    }
     return roots;
+  }
+
+  /** Post author pins (or, with commentId=null, unpins) a top-level comment. */
+  async setPinnedComment(
+    viewerId: string,
+    postId: string,
+    commentId: string | null,
+  ) {
+    const post = await this.prisma.post.findUnique({
+      where: { id: postId },
+      select: { userId: true },
+    });
+    if (!post) throw new NotFoundException('Post not found');
+    if (post.userId !== viewerId) {
+      throw new ForbiddenException('Only the author can pin comments');
+    }
+    if (commentId) {
+      const c = await this.prisma.comment.findUnique({
+        where: { id: commentId },
+        select: { postId: true, parentId: true },
+      });
+      if (!c || c.postId !== postId) throw new NotFoundException('Comment not found');
+      if (c.parentId) throw new BadRequestException('Only top-level comments can be pinned');
+    }
+    await this.prisma.post.update({
+      where: { id: postId },
+      data: { pinnedCommentId: commentId },
+    });
+    return { pinnedCommentId: commentId };
   }
 
   async listByHashtag(
