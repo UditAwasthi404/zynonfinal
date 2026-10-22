@@ -69,6 +69,11 @@ export function PollCard({
               <button
                 type="button"
                 aria-pressed={picked}
+                title={
+                  (mine >= 0 || own) && votes[i].length
+                    ? votes[i].map((r) => (r.isOwn ? "You" : `@${r.username}`)).join(", ")
+                    : undefined
+                }
                 onClick={() => onVote(NUM_EMOJI[i])}
                 className={[
                   "z-press relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-[14px] border px-3 py-2.5 text-left text-[13px] font-medium transition",
@@ -91,7 +96,18 @@ export function PollCard({
           );
         })}
       </ul>
-      {mine < 0 && !own ? <p className="mt-2 text-[11px] opacity-60">Tap to vote · results show after you vote</p> : null}
+      {mine < 0 && !own ? (
+        <p className="mt-2 text-[11px] opacity-60">Tap to vote · results show after you vote</p>
+      ) : total ? (
+        <p className="mt-2 truncate text-[11px] opacity-60">
+          {reactions
+            .filter((r) => NUM_EMOJI.includes(r.emoji))
+            .slice(0, 3)
+            .map((r) => (r.isOwn ? "You" : `@${r.username}`))
+            .join(", ")}
+          {total > 3 ? ` +${total - 3}` : ""} voted
+        </p>
+      ) : null}
     </div>
   );
 }
