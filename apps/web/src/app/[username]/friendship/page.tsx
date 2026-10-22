@@ -157,7 +157,7 @@ export default function FriendshipPage() {
             </header>
 
             <section>
-              <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">{t("Between you")}</h2>
+              <h2 className="mb-2 text-[17px] font-semibold text-[var(--z-text)]">{t("Between you")}</h2>
               <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border border-[var(--z-border)] bg-[var(--z-border)] sm:grid-cols-3">
                 {[
                   [t("Likes you gave"), c.likesGiven],
@@ -177,7 +177,7 @@ export default function FriendshipPage() {
 
             {data.common.length ? (
               <section>
-                <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">
+                <h2 className="mb-2 text-[17px] font-semibold text-[var(--z-text)]">
                   {t("You both follow")}
                 </h2>
                 <ul className="flex gap-3 overflow-x-auto pb-1" data-testid="friendship-common">
@@ -195,7 +195,7 @@ export default function FriendshipPage() {
 
             {data.timeline.length ? (
               <section>
-                <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">{t("Your story")}</h2>
+                <h2 className="mb-2 text-[17px] font-semibold text-[var(--z-text)]">{t("Your story")}</h2>
                 <ol className="relative ml-3 border-l border-[var(--z-border)]" data-testid="friendship-timeline">
                   {data.timeline.map((e, i) => {
                     const m = TIMELINE[e.kind];
@@ -221,7 +221,7 @@ export default function FriendshipPage() {
             ) : null}
 
             <section>
-              <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--z-muted)]">{t("Posts you share")}</h2>
+              <h2 className="mb-2 text-[17px] font-semibold text-[var(--z-text)]">{t("Posts you share")}</h2>
               {data.shared.length === 0 ? (
                 <p className="text-sm text-[var(--z-muted)]">{t("Like, comment or post together and it will show up here.")}</p>
               ) : (
