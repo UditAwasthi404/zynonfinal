@@ -45,12 +45,15 @@ export function NewStoryModal({
   onClose,
   onCreated,
   addYoursSeed = null,
+  initialFile = null,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
   /** Responding to an "Add Yours" chain from the story viewer. */
   addYoursSeed?: { rootId: string; prompt: string } | null;
+  /** Pre-picked media (e.g. the onboarding first-story template). */
+  initialFile?: File | null;
 }) {
   const [step, setStep] = useState(0);
   const t = useT();
@@ -85,6 +88,7 @@ export function NewStoryModal({
       return;
     }
     setStep(0);
+    if (initialFile) void pickFile(initialFile);
     void api
       .listCloseFriendLists()
       .then((rows) => {
