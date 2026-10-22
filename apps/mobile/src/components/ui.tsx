@@ -219,11 +219,10 @@ export function Empty({
   subtitle?: string;
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
-        <ZynonMark size={36} color={colors.muted} />
+        <ZynonMark size={36} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.emptySub}>{subtitle}</Text> : null}
@@ -236,7 +235,7 @@ export function Loading({ label }: { label?: string }) {
   const { colors } = useTheme();
   return (
     <View style={styles.loading}>
-      <ZynonMark size={48} color={colors.accent} />
+      <ZynonMark size={48} />
       {label ? <Text style={styles.loadingLabel}>{label}</Text> : null}
       <ActivityIndicator color={colors.accent} style={{ marginTop: 16 }} />
     </View>

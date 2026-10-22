@@ -17,75 +17,88 @@ const sharp = require(
   ),
 );
 
-const genJpg = path.join(
-  process.env.USERPROFILE || "",
-  ".cursor",
-  "projects",
-  "D-CODE-ZynonFinal",
-  "assets",
-  "zynon-icon.jpg",
-);
-const svgMark = path.join(root, "apps", "web", "public", "zynon-mark.svg");
+const pack = path.join(root, "apps", "zynon-logo", "assets");
 const webPublic = path.join(root, "apps", "web", "public");
 const webApp = path.join(root, "apps", "web", "src", "app");
 const mobile = path.join(root, "apps", "mobile", "assets");
 
+const BACKGROUND = "#111016";
+// Rounded tile inside the 1024px master artwork.
+const TILE = { left: 191, top: 191, width: 642, height: 642 };
+const TILE_RADIUS = 0.22;
+
+const fromPack = (name) => path.join(pack, name);
+
+function copy(name, dest) {
+  fs.copyFileSync(fromPack(name), dest);
+}
+
+/** The logo tile cropped out of the master, with transparent rounded corners. */
+async function tile(size) {
+  const r = Math.round(size * TILE_RADIUS);
+  const mask = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${r}" ry="${r}"/></svg>`,
+  );
+  return sharp(fromPack("zynon-logo-master.png"))
+    .extract(TILE)
+    .resize(size, size)
+    .ensureAlpha()
+    .composite([{ input: mask, blend: "dest-in" }])
+    .png()
+    .toBuffer();
+}
+
+/** ICO container with embedded PNG frames. */
+function ico(frames) {
+  const header = Buffer.alloc(6 + frames.length * 16);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(frames.length, 4);
+  let offset = header.length;
+  frames.forEach(({ size, data }, i) => {
+    const e = 6 + i * 16;
+    header.writeUInt8(size >= 256 ? 0 : size, e);
+    header.writeUInt8(size >= 256 ? 0 : size, e + 1);
+    header.writeUInt8(0, e + 2);
+    header.writeUInt8(0, e + 3);
+    header.writeUInt16LE(1, e + 4);
+    header.writeUInt16LE(32, e + 6);
+    header.writeUInt32LE(data.length, e + 8);
+    header.writeUInt32LE(offset, e + 12);
+    offset += data.length;
+  });
+  return Buffer.concat([header, ...frames.map((f) => f.data)]);
+}
+
 async function main() {
-  if (!fs.existsSync(genJpg)) {
-    throw new Error(`Missing generated icon: ${genJpg}`);
+  if (!fs.existsSync(fromPack("zynon-logo-master.png"))) {
+    throw new Error(`Missing logo pack: ${pack}`);
   }
 
-  await sharp(genJpg).resize(1024, 1024, { fit: "cover" }).png().toFile(path.join(mobile, "icon.png"));
-  await sharp(genJpg).resize(1024, 1024, { fit: "cover" }).png().toFile(path.join(webPublic, "icon.png"));
-  await sharp(genJpg).resize(512, 512, { fit: "cover" }).png().toFile(path.join(webPublic, "zynon-icon.png"));
-  await sharp(genJpg).resize(48, 48, { fit: "cover" }).png().toFile(path.join(mobile, "favicon.png"));
-  await sharp(genJpg).resize(32, 32, { fit: "cover" }).png().toFile(path.join(webApp, "favicon.ico"));
-  await sharp(genJpg).resize(180, 180, { fit: "cover" }).png().toFile(path.join(webPublic, "apple-touch-icon.png"));
-  await sharp(genJpg).resize(192, 192, { fit: "cover" }).png().toFile(path.join(webPublic, "icon-192.png"));
-  await sharp(genJpg).resize(512, 512, { fit: "cover" }).png().toFile(path.join(webPublic, "icon-512.png"));
+  // Mobile (Expo)
+  copy("icon.png", path.join(mobile, "icon.png"));
+  copy("adaptive-icon.png", path.join(mobile, "adaptive-icon.png"));
+  copy("splash-icon.png", path.join(mobile, "splash-icon.png"));
+  copy("favicon.png", path.join(mobile, "favicon.png"));
+  fs.writeFileSync(path.join(mobile, "zynon-mark.png"), await tile(256));
 
-  await sharp({
-    create: { width: 1024, height: 1024, channels: 3, background: "#0A0A0A" },
-  })
+  // Web (Next.js)
+  copy("icon.png", path.join(webPublic, "icon.png"));
+  copy("android-xxxhdpi-192.png", path.join(webPublic, "icon-192.png"));
+  await sharp(fromPack("icon.png")).resize(512, 512).png().toFile(path.join(webPublic, "icon-512.png"));
+  await sharp(fromPack("icon.png")).resize(512, 512).png().toFile(path.join(webPublic, "zynon-icon.png"));
+  await sharp(fromPack("ios-180.png"))
+    .flatten({ background: BACKGROUND })
     .png()
-    .toFile(path.join(mobile, "android-icon-background.png"));
+    .toFile(path.join(webPublic, "apple-touch-icon.png"));
+  fs.writeFileSync(path.join(webPublic, "zynon-mark.png"), await tile(256));
 
-  const whiteMarkSvg = fs.readFileSync(svgMark, "utf8").replace(/currentColor/g, "#F2F2F2");
-  const whiteMark = await sharp(Buffer.from(whiteMarkSvg)).resize(560, 560).ensureAlpha().toBuffer();
+  const frames = await Promise.all(
+    [16, 32, 48].map(async (size) => ({ size, data: await tile(size) })),
+  );
+  fs.writeFileSync(path.join(webApp, "favicon.ico"), ico(frames));
 
-  await sharp({
-    create: {
-      width: 1024,
-      height: 1024,
-      channels: 4,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    },
-  })
-    .composite([{ input: whiteMark, gravity: "centre" }])
-    .png()
-    .toFile(path.join(mobile, "android-icon-foreground.png"));
-
-  await sharp({
-    create: {
-      width: 1024,
-      height: 1024,
-      channels: 4,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    },
-  })
-    .composite([{ input: whiteMark, gravity: "centre" }])
-    .png()
-    .toFile(path.join(mobile, "android-icon-monochrome.png"));
-
-  const splashMark = await sharp(Buffer.from(whiteMarkSvg)).resize(280, 280).ensureAlpha().toBuffer();
-  await sharp({
-    create: { width: 1284, height: 2778, channels: 3, background: "#0A0A0A" },
-  })
-    .composite([{ input: splashMark, gravity: "centre" }])
-    .png()
-    .toFile(path.join(mobile, "splash-icon.png"));
-
-  console.log("Zynon glyph icons written.");
+  console.log("Zynon icons written from apps/zynon-logo.");
 }
 
 main().catch((e) => {

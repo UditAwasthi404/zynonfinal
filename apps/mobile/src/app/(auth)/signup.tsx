@@ -73,7 +73,7 @@ export default function SignupScreen() {
             </View>
 
             <View style={styles.markWrap}>
-              <ZynonMark size={52} color={colors.accent} />
+              <ZynonMark size={52} />
             </View>
 
             <Kicker>Get started</Kicker>
