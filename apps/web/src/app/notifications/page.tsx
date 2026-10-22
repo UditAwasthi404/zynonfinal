@@ -91,8 +91,19 @@ function notificationCopy(n: NotificationItem, t: TFn) {
       return n.preview
         ? t("{name} commented: {preview}", { name, preview })
         : t("{name} commented on your post", { name });
-    case "FOLLOW":
-      return t("{name} started following you", { name });
+    case "FOLLOW": {
+      const actors = n.aggregation?.actors ?? [n.actor];
+      const count = n.aggregation?.count ?? 1;
+      if (count <= 1 || actors.length < 2) return t("{name} started following you", { name });
+      if (count === 2) {
+        return t("{a} and {b} started following you", { a: actorName(actors[0]!), b: actorName(actors[1]!) });
+      }
+      return t("{a}, {b} and {count} others started following you", {
+        a: actorName(actors[0]!),
+        b: actorName(actors[1]!),
+        count: String(count - 2),
+      });
+    }
     case "FOLLOW_REQUEST":
       return t("{name} requested to follow you", { name });
     case "FOLLOW_ACCEPT":
@@ -240,12 +251,12 @@ export default function NotificationsPage() {
           />
         ) : (
           <div className="space-y-5">
-            {groupByAge(items).map((section) => (
+            {groupByAge(collapseFollows(items)).map((section) => (
               <section key={section.label} aria-label={t(section.label)}>
-                <h2 className="mb-2 px-1 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--z-muted)]">
+                <h2 className="mb-2.5 px-1 text-[13px] font-semibold text-[var(--z-muted)]">
                   {t(section.label)}
                 </h2>
-                <SpotlightCard className="overflow-hidden rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),var(--z-shadow-soft)]">
+                <SpotlightCard className="overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
                   <ul>
                   {section.items.map((n) => (
                     <li key={n.id}>
@@ -322,6 +333,51 @@ export default function NotificationsPage() {
 }
 
 /** Instagram-style buckets: Today, Yesterday, This week, This month, Earlier. */
+/**
+ * Coalesce follow notifications that land in the same age bucket into one
+ * row ("A, B and 3 others started following you"), de-duplicating people
+ * who unfollowed and followed again. Unread if any member is unread.
+ */
+function collapseFollows(list: NotificationItem[]): NotificationItem[] {
+  const out: NotificationItem[] = [];
+  const lead = new Map<string, NotificationItem>();
+  for (const n of list) {
+    if (n.type !== "FOLLOW") {
+      out.push(n);
+      continue;
+    }
+    const bucket = ageBucket(n.createdAt);
+    const head = lead.get(bucket);
+    if (!head) {
+      const copy: NotificationItem = {
+        ...n,
+        aggregation: { target: "post", count: 1, actors: [n.actor], othersCount: 0 },
+      };
+      lead.set(bucket, copy);
+      out.push(copy);
+      continue;
+    }
+    const agg = head.aggregation!;
+    if (!agg.actors.some((a) => a.username === n.actor.username)) {
+      agg.actors.push(n.actor);
+      agg.count += 1;
+      agg.othersCount = Math.max(0, agg.count - 2);
+    }
+    if (!n.readAt) head.readAt = null;
+  }
+  return out;
+}
+
+/** Same buckets as groupByAge so a merged row never spans two sections. */
+function ageBucket(iso: string) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const t0 = start.getTime();
+  const day = 86_400_000;
+  const t = new Date(iso).getTime();
+  return t >= t0 ? "today" : t >= t0 - day ? "yesterday" : t >= t0 - 7 * day ? "week" : t >= t0 - 30 * day ? "month" : "older";
+}
+
 function groupByAge(list: NotificationItem[]) {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
