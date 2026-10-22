@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useContextMenu, type ContextMenuItem } from "@/components/ui/context-menu";
+import { toast } from "@/components/ui/toaster";
 import { ApiError, api } from "@/lib/api";
 import type { PostItem } from "@/lib/types";
-import { postPath } from "@/lib/post-url";
+import { postAbsoluteUrl, postPath } from "@/lib/post-url";
 import { setPostNav } from "@/lib/post-nav";
 import { MediaFrame } from "@/components/media/media-frame";
 import { Button } from "@/components/ui/button";
@@ -187,18 +190,81 @@ export function PostsGrid({
           }
 
           return (
-            <Link
+            <GridTile
               key={post.id}
-              href={postPath(post.id)}
-              onClick={() => setPostNav(posts.map((p) => p.id))}
-              aria-label={`${post.mediaType === "VIDEO" || post.isReel ? "Reel" : "Post"}${post.caption ? `: ${post.caption.slice(0, 80)}` : ""}${typeof post.likesCount === "number" ? `, ${post.likesCount} likes` : ""}`}
-              className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
+              post={post}
+              allIds={posts.map((p) => p.id)}
+              canManage={isOwnProfile && selectable}
+              onSelect={() => {
+                setSelectMode(true);
+                setSelected(new Set([post.id]));
+              }}
+              onArchive={async () => {
+                try {
+                  await api.bulkArchivePosts([post.id]);
+                  onDeleted(post.id);
+                  toast.message("Archived", 1800);
+                } catch (err) {
+                  toast.error(err instanceof ApiError ? err.message : "Could not archive");
+                }
+              }}
             >
               {inner}
-            </Link>
+            </GridTile>
           );
         })}
       </div>
     </div>
+  );
+}
+
+/** Grid tile with a right-click / long-press menu. */
+function GridTile({
+  post,
+  allIds,
+  canManage,
+  onSelect,
+  onArchive,
+  children,
+}: {
+  post: PostItem;
+  allIds: string[];
+  canManage: boolean;
+  onSelect: () => void;
+  onArchive: () => void;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const menu = useContextMenu(() => [
+    { label: "Open", onSelect: () => { setPostNav(allIds); router.push(postPath(post.id)); } },
+    {
+      label: "Copy link",
+      onSelect: () => {
+        void navigator.clipboard
+          ?.writeText(postAbsoluteUrl(post.id, window.location.origin))
+          .then(() => toast.message("Link copied", 1800))
+          .catch(() => toast.error("Couldn’t copy link"));
+      },
+    },
+    ...(typeof navigator !== "undefined" && "share" in navigator
+      ? [{ label: "Share…", onSelect: () => void navigator.share({ url: postAbsoluteUrl(post.id, window.location.origin) }).catch(() => {}) }]
+      : []),
+    ...(canManage
+      ? (["separator", { label: "Select", onSelect }, { label: "Archive", danger: true, onSelect: onArchive }] as ContextMenuItem[])
+      : []),
+  ]);
+  return (
+    <>
+      <Link
+        href={postPath(post.id)}
+        onClick={() => setPostNav(allIds)}
+        {...menu.bind}
+        aria-label={`${post.mediaType === "VIDEO" || post.isReel ? "Reel" : "Post"}${post.caption ? `: ${post.caption.slice(0, 80)}` : ""}${typeof post.likesCount === "number" ? `, ${post.likesCount} likes` : ""}`}
+        className="group relative aspect-square overflow-hidden rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] ring-1 ring-[var(--z-border)]/60 transition duration-200 hover:ring-[var(--z-accent)]/40"
+      >
+        {children}
+      </Link>
+      {menu.element}
+    </>
   );
 }
