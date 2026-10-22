@@ -78,7 +78,7 @@ export default function BlendHubPage() {
               {t("A feed you share with one friend — built from what you both like, the people you both follow and the tags you both love.")}
             </p>
           </div>
-          <Button onClick={() => setPicking((v) => !v)} data-testid="blend-new">
+          <Button className="shrink-0 whitespace-nowrap" onClick={() => setPicking((v) => !v)} data-testid="blend-new">
             {picking ? t("Close") : t("New Blend")}
           </Button>
         </header>

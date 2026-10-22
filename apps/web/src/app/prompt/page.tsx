@@ -93,7 +93,7 @@ export default function DailyPromptPage() {
     <AppShell>
       <main className="z-main z-enter">
         <section className="relative overflow-hidden rounded-[var(--z-radius-xl)] p-7 text-white shadow-[var(--z-shadow)]" style={{ background: "var(--z-create-grad)" }}>
-          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-white/80">Today’s prompt · new in {countdown(left)}</p>
+          <p className="text-[13px] font-semibold text-white/85">Today’s prompt · new in {countdown(left)}</p>
           <h1 className="mt-3 font-[family-name:var(--font-display)] text-[28px] font-bold leading-tight tracking-[-0.02em]">{prompt.text}</h1>
           <p className="mt-2 text-[14px] text-white/85">
             {answers == null ? "…" : `${answers.length} ${answers.length === 1 ? "answer" : "answers"} so far`}

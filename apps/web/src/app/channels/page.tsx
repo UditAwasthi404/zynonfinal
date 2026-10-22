@@ -124,7 +124,7 @@ export default function ChannelsPage() {
             void create();
           }}
         >
-          <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--z-muted)]">
+          <p className="text-[17px] font-semibold tracking-[-0.01em] text-[var(--z-text)]">
             Start a broadcast channel
           </p>
           <input

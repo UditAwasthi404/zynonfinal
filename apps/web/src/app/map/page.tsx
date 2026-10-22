@@ -320,7 +320,7 @@ export default function FriendMapPage() {
 
           {/* List */}
           <section aria-label="Friends by city">
-            <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-[var(--z-muted)]">
+            <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.01em] text-[var(--z-text)]">
               {focused ? focused.city.name : "Friends by city"}
             </h2>
             <ul className="space-y-3">
