@@ -24,6 +24,7 @@ import {
   SplitTextReveal,
 } from "@/components/ui/animmaster/animmaster-effects";
 import type { ReactNode } from "react";
+import { WeeklyRecapCard } from "@/components/notifications/weekly-recap-card";
 import {
   BlendIcon,
   GradCapIcon,
@@ -215,6 +216,7 @@ export default function NotificationsPage() {
             </Button>
           ) : null}
         </header>
+        <WeeklyRecapCard />
 
         <QuietChip />
         <CollabInvites />
