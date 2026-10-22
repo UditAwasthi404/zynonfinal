@@ -275,7 +275,7 @@ function Waveform({
                 ? "bg-[var(--z-danger)]"
                 : lit
                   ? "bg-[var(--z-accent)]"
-                  : "bg-[var(--z-border)]",
+                  : "bg-[var(--z-viz-idle)]",
             ].join(" ")}
             style={{
               height: `${Math.round(h * 100)}%`,

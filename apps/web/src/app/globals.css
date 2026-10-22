@@ -82,6 +82,9 @@ html[data-theme="light"] {
   --z-hard-sm: var(--z-shadow-soft);
   --background: var(--z-bg);
   --foreground: var(--z-text);
+  --z-viz-start: #5b5bd6;
+  --z-viz-end: #8e4ec6;
+  --z-viz-idle: #8b8dd8;
   --z-accent-text: #4f4fc4;
   --z-accent-fg: #ffffff;
   --z-info: #0d74ce;
@@ -129,6 +132,9 @@ html[data-theme="dark"] {
   --z-story-grad: conic-gradient(from 210deg, #9b9ef0 0%, #6e6ade 35%, #c264d0 70%, #9b9ef0 100%);
   --z-story-cf: conic-gradient(from 120deg, #30a46c 0%, #3dd68c 50%, #30a46c 100%);
   --z-create-grad: linear-gradient(180deg, #6866dc 0%, #5b5bd6 100%);
+  --z-viz-start: #8b8dff;
+  --z-viz-end: #c27fe0;
+  --z-viz-idle: #6e6ade;
   --z-accent-text: #b1a9ff;
   --z-accent-fg: #ffffff;
   --z-info: #70b8ff;
@@ -1779,7 +1785,7 @@ html[data-theme="dark"] .z-msg-bubble-other {
 
 /* Story music sticker equalizer */
 @keyframes z-eq { 0%,100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
-.z-eq-bar { transform-origin: bottom; animation: z-eq 900ms ease-in-out infinite; }
+.z-eq-bar { transform-origin: bottom; will-change: transform; animation: z-eq 900ms ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .z-eq-bar { animation: none; } }
 
 /* Keyboard-focused post (J/K navigation) */

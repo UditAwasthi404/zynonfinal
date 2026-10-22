@@ -310,7 +310,7 @@ export function StickerVisual({
                     width: "0.8cqw",
                     height: `${h * 100}%`,
                     borderRadius: "1cqw",
-                    background: "#5b5bd6",
+                    background: "linear-gradient(180deg,#8e4ec6,#5b5bd6)",
                     animationDelay: `${i * 90}ms`,
                   }}
                 />
