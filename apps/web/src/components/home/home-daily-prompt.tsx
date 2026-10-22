@@ -9,7 +9,7 @@ export function HomeDailyPrompt() {
   return (
     <Link
       href="/prompt"
-      className="z-press group flex items-center gap-4 rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-4 shadow-[var(--z-shadow-soft)] transition hover:shadow-[var(--z-shadow-lift)]"
+      className="z-press group flex items-center gap-4 z-section transition hover:shadow-[var(--z-shadow-lift)]"
     >
       <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] text-[22px] text-white" style={{ background: "var(--z-create-grad)" }}>
         ✦

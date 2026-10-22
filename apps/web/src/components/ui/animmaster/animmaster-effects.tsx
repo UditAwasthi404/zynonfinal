@@ -20,7 +20,7 @@ export function SpotlightCard({
   children,
   className,
   spotlightColor = "rgba(91, 91, 214, 0.12)",
-  borderGlowColor = "rgba(255, 40, 49, 0.42)",
+  borderGlowColor = "rgba(142, 78, 198, 0.36)",
 }: {
   children: React.ReactNode;
   className?: string;
@@ -324,9 +324,9 @@ export function AuroraShaderCanvas({
 
     const orbs = [
       { r: 91, g: 91, b: 214, speed: 0.008, phase: 0.2, radius: 0.58 }, // Iris #5b5bd6
-      { r: 255, g: 40, b: 49, speed: 0.011, phase: 2.1, radius: 0.55 }, // Bright Red #ff2831
-      { r: 165, g: 15, b: 21, speed: 0.009, phase: 4.2, radius: 0.52 }, // Deep Ruby #a50f15
-      { r: 255, g: 75, b: 82, speed: 0.007, phase: 5.4, radius: 0.42 }, // Warm Red Glow #ff4b52
+      { r: 142, g: 78, b: 198, speed: 0.011, phase: 2.1, radius: 0.55 }, // Violet #8e4ec6
+      { r: 71, g: 71, b: 194, speed: 0.009, phase: 4.2, radius: 0.52 }, // Deep Iris #4747c2
+      { r: 155, g: 158, b: 240, speed: 0.007, phase: 5.4, radius: 0.42 }, // Soft Iris #9b9ef0
     ];
 
     const render = () => {

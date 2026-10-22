@@ -83,7 +83,7 @@ export function HomeNotes({
 
   return (
     <section
-      className="relative z-20 rounded-[var(--z-radius)] border border-[var(--z-border)] bg-[var(--z-surface)] bg-[image:var(--z-grad-surface)] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),var(--z-shadow-soft)] z-enter"
+      className="relative z-20 z-section z-enter"
       aria-label="Notes"
     >
       <div className="mb-3 flex items-center justify-between">
@@ -155,7 +155,7 @@ export function HomeNotes({
         ))}
 
         {notes.length === 0 ? (
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface-soft)]/50 px-4 py-3">
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] px-4 py-3">
             <div className="min-w-0">
               <p className="text-[12px] font-semibold text-[var(--z-text)]">
                 Share a quick thought

@@ -1170,15 +1170,22 @@ textarea:disabled,
 }
 
 /* Stories tray ? solid mono, no glass */
+/* Home sections: borderless, generously padded, separated by space not
+   lines. Light mode sits white on the Slate-1 canvas; dark lifts one step. */
+.z-section,
 .z-stories-glass {
   position: relative;
-  overflow: hidden;
-  border-radius: var(--z-radius);
+  border-radius: var(--z-radius-lg);
   background: var(--z-surface);
-  background-image: var(--z-grad-surface);
-  border: 1px solid var(--z-border);
+  border: 1px solid transparent;
   box-shadow: var(--z-shadow-soft);
-  padding: 16px;
+  padding: 20px;
+}
+.z-stories-glass { overflow: hidden; }
+html[data-theme="dark"] .z-section,
+html[data-theme="dark"] .z-stories-glass {
+  box-shadow: none;
+  border-color: var(--z-border);
 }
 
 /* ImageKit / Video.js ? posts + reels */

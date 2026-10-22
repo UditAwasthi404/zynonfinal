@@ -56,7 +56,7 @@ export function AuthStage({
         <AuroraShaderCanvas intensity={1.2} />
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_75%_55%_at_18%_22%,rgba(91,91,214,0.34),transparent_65%),radial-gradient(ellipse_65%_50%_at_82%_78%,rgba(255,40,49,0.22),transparent_65%)]"
+          className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_75%_55%_at_18%_22%,rgba(91,91,214,0.34),transparent_65%),radial-gradient(ellipse_65%_50%_at_82%_78%,rgba(142,78,198,0.2),transparent_65%)]"
         />
         <div className="relative z-10">
           <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.04] shadow-[0_8px_28px_-6px_var(--z-glow)] backdrop-blur-md">

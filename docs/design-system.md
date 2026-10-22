@@ -1,54 +1,85 @@
-# Zynon web — "Soft Studio" design system
+# Zynon web — "Slate + Iris" design system
 
-## Why this theme
+> Replaced "Soft Studio" (coral-rose #ff3b5c) on 2026-10-22. Shapes,
+> spacing and motion from Soft Studio are kept; the colour system is new.
 
-We looked at how current consumer social products present themselves
-(Instagram/Threads, Bluesky, Xiaohongshu/RED, Lemon8, Arc, Linear, and
-community references on Mobbin, Dribbble and Figma Community). The common
-thread among the ones that feel premium *and* friendly:
+## Why this palette
 
-- **Content is the colour.** Chrome is calm, warm-neutral and quiet; user
-  photos and video carry the saturation (RED, Lemon8, Threads).
-- **One accent, used sparingly.** A single brand colour for primary CTAs,
-  active states and likes — never two saturated colours competing.
-- **Soft, not boxy.** Large radii on cards and sheets (≈20–28px, Bluesky
-  cards are ~21px, Lemon8 sheets 20px) and full pills for buttons/chips.
-- **Depth from spacing, not heavy shadows.** Layered, low-opacity shadows
-  and hairline borders (Linear/Arc) instead of hard drop shadows.
-- **Generous rhythm.** A 4px grid with 16–24px insets and breathing room
-  between sections.
-- **Calm, springy motion.** Short spring-ish easing on press/hover/sheets,
-  skeletons instead of spinners, and full reduced-motion support.
+Research inputs: Radix Colors (12-step scales with a defined job per
+step), Tailwind's neutral scales, Material 3 tonal palettes and surface
+containers, Linear/Vercel/Arc (neutral-first chrome, one accent), Threads
+and Instagram (content carries the colour, chrome stays quiet), and dark-
+mode guidance from Material and others (no pure black, lighter and
+desaturated accents on dark, elevation by lighter surfaces).
 
-Zynon's previous "Carbon, Chalk & Crimson" theme leaned techy and hard
-(Space Grotesk/Mono, crimson #d71921, 10–22px radii). Soft Studio keeps the
-red family for brand continuity but warms it into a friendlier coral-rose
-and softens every surface.
+Decisions:
+
+- **Neutral-first.** All chrome is Radix **Slate**, a cool, slightly blue
+  grey. It reads crisp and modern next to photos and does not tint them
+  the way warm greys or coral do.
+- **One confident accent: Radix Iris `#5b5bd6`.** An indigo-violet that is
+  distinct from Instagram pink, Bluesky/X blue and the old Zynon red. It is
+  solid with white text (5.4:1) in both modes, so buttons look the same in
+  light and dark.
+- **Accent text is its own token.** On dark surfaces `#5b5bd6` is only
+  about 3.5:1, so links and labels use `--z-accent-text` (Iris 11:
+  `#4f4fc4` light, `#b1a9ff` dark, 6.5:1 and 8.4:1 or better).
+- **Red means like or danger only.** Hearts use `--z-like` (Radix red), so
+  brand and like never compete.
+- **Flat, not glossy.** Primary gradients are now a 1-step vertical sheen
+  (`#6363dd → #5b5bd6`), and the coloured glows are gone.
+- **Dark mode is Slate dark** (`#111113` canvas, `#18191b` cards), not
+  black. Surfaces get lighter as they rise.
+
+Sources: radix-ui.com/colors (scale use cases), m3.material.io /
+developer.android.com color roles & surface containers,
+design.google "Material Design dark theme", atmos.style dark-mode best
+practices, WCAG 2.2 SC 1.4.3 / 1.4.11.
 
 ## Tokens
 
-All tokens live in `apps/web/src/app/globals.css` as CSS variables on
-`:root`/`html[data-theme]`. Tailwind's `rounded-*` scale is re-mapped in
-`@theme inline` so legacy utility classes follow the new radii.
+All tokens live in `apps/web/src/app/globals.css` on `:root` /
+`html[data-theme]`. Contrast ratios come from
+`/workspace/zynon-media/retheme/contrast.py`.
 
 ### Colour
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--z-bg` | `#f6f6f3` | `#0b0b0d` | App canvas |
-| `--z-surface` | `#ffffff` | `#141417` | Cards, sheets |
-| `--z-surface-soft` | `#efefeb` | `#1c1c21` | Inputs, chips, wells |
-| `--z-surface-high` | `#e6e6e1` | `#26262c` | Pressed/selected wells |
-| `--z-text` | `#15151a` | `#f3f3f5` | Primary text |
-| `--z-muted` | `#6c6c74` | `#93939c` | Secondary text |
-| `--z-border` | ink 7% | white 7% | Hairlines |
-| `--z-border-strong` | ink 14% | white 14% | Inputs, emphasis |
-| `--z-accent` | `#ff3b5c` | `#ff5470` | Brand / primary CTA / like |
-| `--z-accent-soft` | accent 10% | accent 14% | Tinted backgrounds |
-| `--z-danger` | `#e5484d` | `#ff6369` | Destructive |
-| `--z-success` | `#18a058` | `#3dd68c` | Success |
-| `--z-warning` | `#d97706` | `#f5b44a` | Warning |
-| `--z-ring` | accent 28% | accent 36% | Focus ring |
+| `--z-bg` | `#fcfcfd` (slate1) | `#111113` (slate1) | App canvas |
+| `--z-surface` | `#ffffff` | `#18191b` (slate2) | Cards, sheets, sections |
+| `--z-surface-soft` | `#f0f0f3` (slate3) | `#212225` (slate3) | Inputs, chips, wells |
+| `--z-surface-high` | `#e8e8ec` (slate4) | `#272a2d` (slate4) | Pressed/selected |
+| `--z-surface-overlay` | slate1 82% | slate1 80% | Blurred bars |
+| `--z-text` | `#1c2024` (16:1) | `#edeef0` (16:1) | Primary text |
+| `--z-muted` | `#60646c` (5.9:1) | `#b0b4ba` (8.5:1) | Secondary text |
+| `--z-tertiary` | `#6f727b` (4.8:1) | `#8b8d98` (5.3:1) | Meta, timestamps |
+| `--z-border` | navy 9% | white 7.5% | Hairlines |
+| `--z-border-strong` | navy 17% | white 14% | Inputs, emphasis |
+| `--z-accent` | `#5b5bd6` | `#5b5bd6` | Solid CTA / active fill |
+| `--z-accent-hover` / `-press` | `#5151cd` / `#4747c2` | `#6e6ade` / `#5151cd` | States |
+| `--z-accent-fg`, `--z-accent-ink` | `#fff` (5.4:1) | `#fff` (5.4:1) | Text on accent |
+| `--z-accent-text` | `#4f4fc4` (6.5:1) | `#b1a9ff` (8.4:1) | Links, accent labels |
+| `--z-accent-soft` / `-tint` | iris 10% / 5% | iris 18% / 9% | Tinted backgrounds |
+| `--z-ring` | iris 35% | iris 50% | Focus ring |
+| `--z-glow` | iris 28% | iris 35% | Coloured shadow under CTAs |
+| `--z-like` | `#e5484d` | `#ff6369` | Like / heart only |
+| `--z-danger` | `#ce2c31` (5.2:1) | `#ff9592` (8.4:1) | Destructive |
+| `--z-success` | `#218358` (4.7:1) | `#3dd68c` (9.4:1) | Success |
+| `--z-warning` | `#ab6400` (4.6:1) | `#ffca16` (11:1) | Warning |
+| `--z-info` | `#0d74ce` | `#70b8ff` | Informational |
+| `--z-*-soft` | 10–18% | 14–16% | Status backgrounds |
+| `--z-scrim` | navy 45% | black 60% | Modal backdrop |
+| `--z-story-grad` | iris → violet → plum conic | lighter variant | Unseen story ring |
+
+Rules:
+- Text in accent colour uses `text-[var(--z-accent-text)]`. Never use
+  `--z-accent` as a text colour on surfaces.
+- Don't hardcode hex values in components. User-content palettes (story
+  text colours, backgrounds, templates) are the only exception.
+- Home sections use `.z-section`: borderless, 28px radius, 20px padding,
+  soft shadow in light and hairline in dark. Wells inside them are
+  `surface-soft` with no border, so there are no boxes inside boxes.
 
 ### Radius
 

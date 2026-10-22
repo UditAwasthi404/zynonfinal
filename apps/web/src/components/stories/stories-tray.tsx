@@ -209,7 +209,7 @@ export function StoriesTray({
                 className="!h-16 !w-16"
               />
             </span>
-            <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[image:var(--z-grad-primary)] text-[12px] font-bold text-white ring-2 ring-[var(--z-surface)] shadow-[0_2px_8px_rgba(215,25,33,0.5)]">
+            <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[image:var(--z-grad-primary)] text-[12px] font-bold text-white ring-2 ring-[var(--z-surface)] shadow-[0_2px_8px_var(--z-glow)]">
               +
             </span>
           </span>
@@ -231,7 +231,7 @@ export function StoriesTray({
           : null}
 
         {!loading && others.length === 0 ? (
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-[14px] border border-[var(--z-border)] bg-[var(--z-surface-soft)]/50 px-4 py-3">
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-[var(--z-radius)] bg-[var(--z-surface-soft)] px-4 py-3">
             <div className="min-w-0">
               <p className="text-[12px] font-semibold text-[var(--z-text)]">
                 {t("Share a moment")}
