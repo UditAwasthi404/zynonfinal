@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/animmaster/animmaster-effects";
 import type { ReactNode } from "react";
 import { WeeklyRecapCard } from "@/components/notifications/weekly-recap-card";
+import { useContextMenu } from "@/components/ui/context-menu";
 import {
   BlendIcon,
   GradCapIcon,
@@ -148,6 +149,20 @@ function notificationHref(n: NotificationItem) {
 }
 
 export default function NotificationsPage() {
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  useEffect(() => setHidden(readHidden()), []);
+  const hide = useCallback((id: string) => {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      try {
+        localStorage.setItem(HIDDEN_KEY, JSON.stringify([...next].slice(-500)));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
   const router = useRouter();
   const t = useT();
   const { user, loading: authLoading } = useAuth();
@@ -257,63 +272,11 @@ export default function NotificationsPage() {
                 </h2>
                 <SpotlightCard className="overflow-hidden rounded-[var(--z-radius-lg)] border border-[var(--z-border)] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-soft)]">
                   <ul>
-                  {section.items.map((n) => (
-                    <li key={n.id}>
-                      <Link
-                        href={notificationHref(n)}
-                        className={[
-                          "flex items-start gap-3 border-b border-[var(--z-border)] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--z-hover)]",
-                          n.readAt ? "" : "bg-[var(--z-accent-soft)]/50",
-                        ].join(" ")}
-                      >
-                        <span className="relative shrink-0">
-                          {n.type === "LIKE" &&
-                          (n.aggregation?.actors?.length ?? 0) > 1 ? (
-                            <span className="relative block h-10 w-[52px]">
-                              <Avatar
-                                src={n.aggregation!.actors[0]!.avatarUrl}
-                                name={actorName(n.aggregation!.actors[0]!)}
-                                size="sm"
-                                className="!absolute left-0 top-0 !h-9 !w-9 ring-2 ring-[var(--z-surface)]"
-                              />
-                              <Avatar
-                                src={n.aggregation!.actors[1]!.avatarUrl}
-                                name={actorName(n.aggregation!.actors[1]!)}
-                                size="sm"
-                                className="!absolute left-3.5 top-1 !h-9 !w-9 ring-2 ring-[var(--z-surface)]"
-                              />
-                            </span>
-                          ) : (
-                            <Avatar
-                              src={n.actor.avatarUrl}
-                              name={n.actor.fullName || n.actor.username}
-                              size="sm"
-                              className="!h-10 !w-10"
-                            />
-                          )}
-                          {TYPE_BADGE[n.type] ? (
-                            <span
-                              aria-hidden
-                              className="z-notif-badge absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--z-surface)] bg-[var(--z-surface-soft)] text-[10px]"
-                            >
-                              {TYPE_BADGE[n.type]}
-                            </span>
-                          ) : null}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm leading-snug text-[var(--z-text)]">
-                            {notificationCopy(n, t)}
-                          </p>
-                          <p className="mt-1 text-xs text-[var(--z-muted)]">
-                            {formatTime(n.createdAt, t)}
-                          </p>
-                        </div>
-                        {!n.readAt ? (
-                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[image:var(--z-grad-primary)] shadow-[0_0_8px_rgba(215,25,33,0.65)]" />
-                        ) : null}
-                      </Link>
-                    </li>
-                  ))}
+                  {section.items
+                    .filter((n) => !hidden.has(n.id))
+                    .map((n) => (
+                      <NotificationRow key={n.id} n={n} onHide={hide} />
+                    ))}
                   </ul>
                 </SpotlightCard>
               </section>
@@ -403,4 +366,85 @@ function groupByAge(list: NotificationItem[]) {
   return order
     .filter((label) => buckets.has(label))
     .map((label) => ({ label, items: buckets.get(label)! }));
+}
+
+const HIDDEN_KEY = "zynon.hiddenNotifications";
+
+function readHidden(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+/** One notification with a right-click / long-press menu. */
+function NotificationRow({ n, onHide }: { n: NotificationItem; onHide: (id: string) => void }) {
+  const t = useT();
+  const router = useRouter();
+  const menu = useContextMenu(() => [
+    { label: t("Open"), onSelect: () => router.push(notificationHref(n)) },
+    { label: t("View @{u}", { u: n.actor.username }), onSelect: () => router.push(`/${n.actor.username}`) },
+    "separator",
+    { label: t("Hide this notification"), danger: true, onSelect: () => onHide(n.id) },
+  ]);
+  return (
+    <li>
+      {menu.element}
+                      <Link
+                        {...menu.bind}
+                        href={notificationHref(n)}
+                        className={[
+                          "flex items-start gap-3.5 rounded-[18px] px-3.5 py-3.5 transition-colors hover:bg-[var(--z-hover)]",
+                          n.readAt ? "" : "bg-[var(--z-accent-soft)]/50",
+                        ].join(" ")}
+                      >
+                        <span className="relative shrink-0">
+                          {n.type === "LIKE" &&
+                          (n.aggregation?.actors?.length ?? 0) > 1 ? (
+                            <span className="relative block h-10 w-[52px]">
+                              <Avatar
+                                src={n.aggregation!.actors[0]!.avatarUrl}
+                                name={actorName(n.aggregation!.actors[0]!)}
+                                size="sm"
+                                className="!absolute left-0 top-0 !h-9 !w-9 ring-2 ring-[var(--z-surface)]"
+                              />
+                              <Avatar
+                                src={n.aggregation!.actors[1]!.avatarUrl}
+                                name={actorName(n.aggregation!.actors[1]!)}
+                                size="sm"
+                                className="!absolute left-3.5 top-1 !h-9 !w-9 ring-2 ring-[var(--z-surface)]"
+                              />
+                            </span>
+                          ) : (
+                            <Avatar
+                              src={n.actor.avatarUrl}
+                              name={n.actor.fullName || n.actor.username}
+                              size="sm"
+                              className="!h-10 !w-10"
+                            />
+                          )}
+                          {TYPE_BADGE[n.type] ? (
+                            <span
+                              aria-hidden
+                              className="z-notif-badge absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--z-surface)] bg-[var(--z-surface-soft)] text-[10px]"
+                            >
+                              {TYPE_BADGE[n.type]}
+                            </span>
+                          ) : null}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm leading-snug text-[var(--z-text)]">
+                            {notificationCopy(n, t)}
+                          </p>
+                          <p className="mt-1 text-xs text-[var(--z-muted)]">
+                            {formatTime(n.createdAt, t)}
+                          </p>
+                        </div>
+                        {!n.readAt ? (
+                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[var(--z-accent)]" />
+                        ) : null}
+                      </Link>
+    </li>
+  );
 }
