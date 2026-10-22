@@ -109,6 +109,55 @@ export class CommunitiesService {
     return this.withViewer(viewerId, rows);
   }
 
+  /**
+   * "From your college": active members who share at least one community
+   * with the viewer and whom the viewer doesn't follow yet (onboarding and
+   * suggestions). Most recent joiners first.
+   */
+  async classmates(viewerId: string, limit = 20) {
+    const mine = await this.prisma.communityMember.findMany({
+      where: { userId: viewerId },
+      select: { communityId: true, community: { select: { name: true, slug: true } } },
+    });
+    if (!mine.length) return [];
+    const nameById = new Map(mine.map((m) => [m.communityId, m.community]));
+    const rows = await this.prisma.communityMember.findMany({
+      where: {
+        communityId: { in: mine.map((m) => m.communityId) },
+        userId: { not: viewerId },
+        user: {
+          status: UserStatus.ACTIVE,
+          followers: { none: { followerId: viewerId } },
+        },
+      },
+      orderBy: { joinedAt: 'desc' },
+      take: Math.min(Math.max(limit, 1), 50) * 2,
+      select: { communityId: true, user: { select: userCard } },
+    });
+    const seen = new Set<string>();
+    const out: Array<{
+      id: string;
+      username: string;
+      fullName: string | null;
+      avatarUrl: string | null;
+      isFollowing: false;
+      isOwnProfile: false;
+      community: { name: string; slug: string } | null;
+    }> = [];
+    for (const r of rows) {
+      if (seen.has(r.user.id)) continue;
+      seen.add(r.user.id);
+      out.push({
+        ...r.user,
+        isFollowing: false,
+        isOwnProfile: false,
+        community: nameById.get(r.communityId) ?? null,
+      });
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
   /** Communities a user belongs to (for a campus badge on profiles). */
   async ofUser(username: string) {
     const rows = await this.prisma.community.findMany({
