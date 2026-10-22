@@ -874,7 +874,7 @@ function PlaybackSheet({
           Options
         </p>
         <div className="px-4 py-4">
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+          <p className="mb-2 text-[12px] font-semibold tracking-[0.01em] text-[var(--z-muted)]">
             Speed
           </p>
           <div className="flex flex-wrap gap-2">

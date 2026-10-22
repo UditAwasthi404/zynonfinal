@@ -53,7 +53,7 @@ export function SettingsSection({
   return (
     <section>
       <div className="mb-2.5 px-0.5">
-        <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--z-muted)]">
+        <h2 className="font-mono text-[12px] font-semibold tracking-[0.01em] text-[var(--z-muted)]">
           {t(title)}
         </h2>
         {description ? (

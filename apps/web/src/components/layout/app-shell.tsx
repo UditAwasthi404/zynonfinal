@@ -611,7 +611,7 @@ export function AppShell({
                 </div>
                 {moreSections.map((section) => (
                   <div key={section.title} className="mb-1">
-                    <p className="px-4 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+                    <p className="px-4 pb-1 pt-2 text-[12px] font-semibold tracking-[0.01em] text-[var(--z-muted)]">
                       {section.title}
                     </p>
                     {section.links.map((row) => (

@@ -78,7 +78,7 @@ export function BottomSheet({
 
 export function SheetSection({ children }: { children: ReactNode }) {
   return (
-    <p className="px-4 pb-1 pt-3 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--z-muted)]">
+    <p className="px-4 pb-1 pt-3 font-mono text-[12px] font-semibold tracking-[0.01em] text-[var(--z-muted)]">
       {children}
     </p>
   );

@@ -30,7 +30,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
           <aside className="hidden border-r border-[var(--z-border)] bg-[var(--z-surface-soft)]/40 lg:block">
             <div className="sticky top-0 max-h-dvh overflow-y-auto px-3 py-6">
               <div className="mb-5 px-2">
-                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em]">
+                <p className="font-mono text-[12px] font-semibold tracking-[0.01em]">
                   {t("Settings")}
                 </p>
                 <p className="mt-1 text-xs leading-snug text-[var(--z-muted)]">
@@ -62,7 +62,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
                   className="mb-4 border-t border-[var(--z-border)] pt-4"
                 >
                   <div className="mb-2 px-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--z-muted)]">
+                    <p className="text-[12px] font-semibold tracking-[0.01em] text-[var(--z-muted)]">
                       {t(group.title)}
                     </p>
                     <p className="mt-0.5 text-[11px] leading-snug text-[var(--z-muted)]">
