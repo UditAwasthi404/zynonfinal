@@ -8,6 +8,9 @@ import { CacheTTL, cachePeek, cachedQuery } from "@/lib/query-cache";
 import type { StoryTrayGroup } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { Avatar } from "@/components/profile/avatar";
+import { useRouter } from "next/navigation";
+import { useContextMenu } from "@/components/ui/context-menu";
+import { toast } from "@/components/ui/toaster";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   LazyNewStoryModal as NewStoryModal,
@@ -256,8 +259,13 @@ export function StoriesTray({
               : "z-aurora-ring"
             : "z-aurora-ring-seen";
           return (
-            <button
+            <TrayChip
               key={g.user.id}
+              username={g.user.username}
+              onOpen={() => setViewerIndex(idx)}
+              onMuted={() => setGroups((prev) => prev.filter((x) => x.user.id !== g.user.id))}
+            >
+            <button
               type="button"
               onClick={() => setViewerIndex(idx)}
               role="listitem"
@@ -291,6 +299,7 @@ export function StoriesTray({
                 {g.user.username}
               </span>
             </button>
+            </TrayChip>
           );
         })}
       </div>
@@ -325,5 +334,43 @@ export function StoriesTray({
         />
       ) : null}
     </>
+  );
+}
+
+/** Story chip wrapper with a long-press / right-click menu. */
+function TrayChip({
+  username,
+  onOpen,
+  onMuted,
+  children,
+}: {
+  username: string;
+  onOpen: () => void;
+  onMuted: () => void;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const menu = useContextMenu(() => [
+    { label: "View story", onSelect: onOpen },
+    { label: `Go to @${username}`, onSelect: () => router.push(`/${username}`) },
+    { label: "Send message", onSelect: () => router.push(`/messages?to=${encodeURIComponent(username)}`) },
+    "separator",
+    {
+      label: `Mute @${username}’s stories`,
+      danger: true,
+      onSelect: () => {
+        onMuted();
+        void api
+          .muteUser(username, { muteStories: true })
+          .then(() => toast.message(`Muted @${username}’s stories`, 2200))
+          .catch(() => toast.error("Couldn’t mute — try again"));
+      },
+    },
+  ]);
+  return (
+    <div {...menu.bind} className="contents">
+      {children}
+      {menu.element}
+    </div>
   );
 }
