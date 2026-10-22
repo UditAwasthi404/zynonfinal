@@ -1734,3 +1734,11 @@ textarea:disabled,
 @keyframes z-eq { 0%,100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
 .z-eq-bar { transform-origin: bottom; animation: z-eq 900ms ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .z-eq-bar { animation: none; } }
+
+/* Keyboard-focused post (J/K navigation) */
+article.z-moment[data-kbd-focus] {
+  outline: 2px solid var(--z-ring);
+  outline-offset: 6px;
+  border-radius: var(--z-radius-md);
+  transition: outline-color var(--z-dur-fast) var(--z-ease);
+}

@@ -429,6 +429,7 @@ export function FeedPostCard({
           <div className="flex items-center gap-4">
             <button
               type="button"
+              data-action="like"
               aria-label={post.likedByViewer ? t("Unlike") : t("Like")}
               aria-pressed={Boolean(post.likedByViewer)}
               disabled={post.likedByViewer === undefined}
@@ -449,6 +450,7 @@ export function FeedPostCard({
             </button>
             <button
               type="button"
+              data-action="comment"
               aria-label={t("Comment")}
               onClick={() => setCommentsOpen(true)}
               className="flex items-center gap-1.5 text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)]"
@@ -463,6 +465,7 @@ export function FeedPostCard({
             </button>
             <button
               type="button"
+              data-action="share"
               aria-label={t("Share")}
               onClick={() => setShareOpen(true)}
               className="text-[var(--z-muted)] transition-colors hover:text-[var(--z-text)]"
@@ -472,6 +475,7 @@ export function FeedPostCard({
           </div>
           <button
             type="button"
+            data-action="save"
             aria-label={post.savedByViewer ? t("Unsave") : t("Save")}
             aria-pressed={Boolean(post.savedByViewer)}
             disabled={post.savedByViewer === undefined}

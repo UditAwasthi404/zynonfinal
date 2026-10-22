@@ -3,7 +3,7 @@
 import { NavProgress } from "./nav-progress";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import {
   MSG_UNREAD_EVENT,
@@ -19,6 +19,8 @@ import { Avatar } from "@/components/profile/avatar";
 import { CreateFlow } from "@/components/create/create-flow";
 import { ZynonMark } from "@/components/ui/zynon-mark";
 import { Link002 } from "@/components/ui/skiper-ui/skiper40";
+import { CommandPalette } from "@/components/command/command-palette";
+import { ShortcutsHelp, useGlobalShortcuts } from "@/components/command/use-shortcuts";
 import { MagneticWrap } from "@/components/ui/animmaster/animmaster-effects";
 
 type NavKey =
@@ -263,6 +265,13 @@ export function AppShell({
   const [notifUnread, setNotifUnread] = useState(0);
   const [msgUnread, setMsgUnread] = useState(0);
   const moreRef = useRef<HTMLDivElement>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const openPalette = useCallback(() => setPaletteOpen((v) => !v), []);
+  const navigate = useCallback((href: string) => router.push(href), [router]);
+  const { helpOpen, setHelpOpen } = useGlobalShortcuts({
+    onPalette: openPalette,
+    onNavigate: navigate,
+  });
 
   useEffect(() => {
     if (!user?.id) return;
@@ -478,6 +487,18 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh w-full text-[var(--z-text)]">
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        actions={[
+          { label: "Create post", hint: "Photo, video, poll", keywords: "new upload", run: () => launchCreate() },
+          { label: "Toggle dark mode", keywords: "theme light", run: toggleTheme },
+          { label: "Answer today’s prompt", keywords: "daily question challenge", run: () => router.push("/prompt") },
+          { label: "Keyboard shortcuts", keywords: "help keys", run: () => setHelpOpen(true) },
+          { label: "Log out", keywords: "sign out", run: () => void logout() },
+        ]}
+      />
+      <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       <a href="#z-content" className="z-skip-link">
         {t("Skip to content")}
       </a>
