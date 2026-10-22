@@ -21,6 +21,8 @@ import { ZynonMark } from "@/components/ui/zynon-mark";
 import { Link002 } from "@/components/ui/skiper-ui/skiper40";
 import { CommandPalette } from "@/components/command/command-palette";
 import { ShortcutsHelp, useGlobalShortcuts } from "@/components/command/use-shortcuts";
+import { inviteUrl } from "@/lib/invite";
+import { toast } from "@/components/ui/toaster";
 import { MagneticWrap } from "@/components/ui/animmaster/animmaster-effects";
 
 type NavKey =
@@ -491,6 +493,20 @@ export function AppShell({
           { label: "Create post", hint: "Photo, video, poll", keywords: "new upload", run: () => launchCreate() },
           { label: "Toggle dark mode", keywords: "theme light", run: toggleTheme },
           { label: "Answer today’s prompt", keywords: "daily question challenge", run: () => router.push("/prompt") },
+          { label: "Schedule a post", hint: "Pick a time in the composer", keywords: "later queue publish", run: () => launchCreate() },
+          {
+            label: "Copy my invite link",
+            keywords: "invite friends referral share",
+            run: () => {
+              if (!user) return;
+              void navigator.clipboard
+                ?.writeText(inviteUrl(user.username))
+                .then(() => toast.message("Invite link copied", 1800))
+                .catch(() => router.push("/settings/follow-and-invite"));
+            },
+          },
+          { label: "Edit interests & onboarding", keywords: "setup college interests", run: () => router.push("/setup") },
+          { label: "Find my college", keywords: "campus community classmates", run: () => router.push("/communities") },
           { label: "Keyboard shortcuts", keywords: "help keys", run: () => setHelpOpen(true) },
           { label: "Log out", keywords: "sign out", run: () => void logout() },
         ]}
