@@ -31,7 +31,13 @@ import {
   type MusicTrack,
 } from "@/lib/music-catalog";
 import { AR_EFFECTS, type EffectId } from "@/lib/ar-effects";
-import { getExpoAv } from "@/lib/safe-native";
+import {
+  createPlayer,
+  onPlaybackFinished,
+  releasePlayer,
+  setPlaybackMode,
+  type PlayerHandle,
+} from "@/lib/audio";
 import type { StorySticker } from "@/lib/types";
 import { radius, space } from "@/lib/theme";
 import { makeStyles, useTheme } from "@/providers/theme-provider";
@@ -39,13 +45,6 @@ import { Button, Field } from "@/components/ui";
 import { MentionField } from "@/components/mention-field";
 import { haptics } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
-
-type SoundHandle = {
-  unloadAsync: () => Promise<unknown>;
-  setOnPlaybackStatusUpdate: (
-    cb: (status: { isLoaded: boolean; didJustFinish?: boolean }) => void,
-  ) => void;
-};
 
 type Mode = "post" | "story" | "reel";
 
@@ -107,7 +106,8 @@ export default function CreatePostScreen() {
   const [draftHint, setDraftHint] = useState<string | null>(null);
   const [musicOpen, setMusicOpen] = useState(false);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
-  const previewSound = useRef<SoundHandle | null>(null);
+  const previewSound = useRef<PlayerHandle | null>(null);
+  const previewSub = useRef<{ remove: () => void } | null>(null);
   const [musicQuery, setMusicQuery] = useState("");
   const [musicResults, setMusicResults] = useState<MusicTrack[]>([]);
   const [musicSearching, setMusicSearching] = useState(false);
@@ -165,7 +165,8 @@ export default function CreatePostScreen() {
 
   useEffect(() => {
     return () => {
-      void previewSound.current?.unloadAsync();
+      previewSub.current?.remove();
+      releasePlayer(previewSound.current);
     };
   }, []);
 
@@ -350,16 +351,18 @@ export default function CreatePostScreen() {
     return () => clearTimeout(t);
   }, [musicQuery, musicOpen]);
 
-  async function stopPreviewSound() {
+  function stopPreviewSound() {
+    previewSub.current?.remove();
+    previewSub.current = null;
     const s = previewSound.current;
     previewSound.current = null;
     setPreviewingId(null);
-    if (s) await s.unloadAsync().catch(() => undefined);
+    releasePlayer(s);
   }
 
   async function pickTrack(item: MusicTrack) {
     if (importingId) return;
-    await stopPreviewSound();
+    stopPreviewSound();
     if (!item.source) {
       setTrack(item);
       setMusicOpen(false);
@@ -380,38 +383,15 @@ export default function CreatePostScreen() {
 
   async function togglePreview(item: MusicTrack) {
     if (!item.previewUrl) return;
-    const av = await getExpoAv();
-    if (!av) {
-      toast.error("Audio playback needs a development build (not Expo Go).");
-      return;
-    }
+    const wasPlaying = previewingId === item.id;
+    stopPreviewSound();
+    if (wasPlaying) return;
     try {
-      if (previewSound.current) {
-        await previewSound.current.unloadAsync();
-        previewSound.current = null;
-      }
-      if (previewingId === item.id) {
-        setPreviewingId(null);
-        return;
-      }
-      await av.Audio.setAudioModeAsync({
-        playsInSilentModeIOS: true,
-        allowsRecordingIOS: false,
-      });
-      const { sound } = await av.Audio.Sound.createAsync(
-        { uri: mediaUrl(item.previewUrl) },
-        { shouldPlay: true },
-      );
-      previewSound.current = sound;
+      await setPlaybackMode();
+      const player = createPlayer(mediaUrl(item.previewUrl), { autoPlay: true });
+      previewSound.current = player;
       setPreviewingId(item.id);
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (!status.isLoaded) return;
-        if (status.didJustFinish) {
-          setPreviewingId(null);
-          void sound.unloadAsync();
-          if (previewSound.current === sound) previewSound.current = null;
-        }
-      });
+      previewSub.current = onPlaybackFinished(player, () => stopPreviewSound());
     } catch {
       toast.error("Could not play this track.");
       setPreviewingId(null);

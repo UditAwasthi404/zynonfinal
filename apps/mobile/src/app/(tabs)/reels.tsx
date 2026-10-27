@@ -19,7 +19,12 @@ import { toast } from "@/lib/toast";
 import { CommentsSheet } from "@/components/comments-sheet";
 import { HeartBurst } from "@/components/heart-burst";
 import { mediaUrl } from "@/lib/config";
-import { getExpoAv } from "@/lib/safe-native";
+import {
+  createPlayer,
+  releasePlayer,
+  setPlaybackMode,
+  type PlayerHandle,
+} from "@/lib/audio";
 import type { PostItem } from "@/lib/types";
 import { space } from "@/lib/theme";
 import { makeStyles, useTheme } from "@/providers/theme-provider";
@@ -33,31 +38,25 @@ function useAttachedSong(url: string | null, active: boolean) {
   useEffect(() => {
     if (!active || !url) return;
     let cancelled = false;
-    let sound: { unloadAsync: () => Promise<unknown> } | null = null;
+    let sound: PlayerHandle | null = null;
     void (async () => {
-      const av = await getExpoAv();
-      if (!av || cancelled) return;
       try {
-        await av.Audio.setAudioModeAsync({
-          playsInSilentModeIOS: true,
-          allowsRecordingIOS: false,
-        });
-        const created = await av.Audio.Sound.createAsync(
-          { uri: url },
-          { shouldPlay: true, isLooping: true },
-        );
+        await setPlaybackMode();
+        if (cancelled) return;
+        const player = createPlayer(url, { loop: true, autoPlay: true });
         if (cancelled) {
-          void created.sound.unloadAsync();
+          releasePlayer(player);
           return;
         }
-        sound = created.sound;
+        sound = player;
       } catch {
         /* song is optional — keep the reel playing */
       }
     })();
     return () => {
       cancelled = true;
-      void sound?.unloadAsync().catch(() => undefined);
+      releasePlayer(sound);
+      sound = null;
     };
   }, [url, active]);
 }

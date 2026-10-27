@@ -4,15 +4,15 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useSyncExternalStore } from "react";
+import {
+  createPlayer,
+  releasePlayer,
+  setPlaybackMode,
+  type PlayerHandle,
+} from "./audio";
 import { mediaUrl } from "./config";
-import { getExpoAv } from "./safe-native";
 
 const SOUND_KEY = "zynon.music.sound";
-
-type SoundHandle = {
-  unloadAsync: () => Promise<unknown>;
-  setIsMutedAsync: (muted: boolean) => Promise<unknown>;
-};
 
 export type AutoMusicState = {
   owner: string | null;
@@ -22,7 +22,7 @@ export type AutoMusicState = {
 };
 
 let state: AutoMusicState = { owner: null, playing: false, soundOn: true };
-let sound: SoundHandle | null = null;
+let sound: PlayerHandle | null = null;
 let loadToken = 0;
 const listeners = new Set<() => void>();
 
@@ -37,33 +37,30 @@ void AsyncStorage.getItem(SOUND_KEY)
   })
   .catch(() => undefined);
 
-async function unload() {
+function unload() {
   const s = sound;
   sound = null;
-  if (s) await s.unloadAsync().catch(() => undefined);
+  releasePlayer(s);
 }
 
 export async function playAutoMusic(owner: string, url: string) {
   if (state.owner === owner && sound) return;
   const token = ++loadToken;
-  await unload();
+  unload();
   set({ owner, playing: false });
-  const av = await getExpoAv();
-  if (!av || token !== loadToken) return;
   try {
-    await av.Audio.setAudioModeAsync({
-      playsInSilentModeIOS: true,
-      allowsRecordingIOS: false,
+    await setPlaybackMode();
+    if (token !== loadToken) return;
+    const player = createPlayer(mediaUrl(url), {
+      loop: true,
+      muted: !state.soundOn,
+      autoPlay: true,
     });
-    const created = await av.Audio.Sound.createAsync(
-      { uri: mediaUrl(url) },
-      { shouldPlay: true, isLooping: true, isMuted: !state.soundOn },
-    );
     if (token !== loadToken) {
-      void created.sound.unloadAsync();
+      releasePlayer(player);
       return;
     }
-    sound = created.sound;
+    sound = player;
     set({ playing: true });
   } catch {
     if (token === loadToken) set({ owner: null, playing: false });
@@ -73,14 +70,14 @@ export async function playAutoMusic(owner: string, url: string) {
 export function stopAutoMusic(owner: string) {
   if (state.owner !== owner) return;
   loadToken++;
-  void unload();
+  unload();
   set({ owner: null, playing: false });
 }
 
 export function setAutoMusicSound(on: boolean) {
   set({ soundOn: on });
   void AsyncStorage.setItem(SOUND_KEY, on ? "1" : "0").catch(() => undefined);
-  void sound?.setIsMutedAsync(!on).catch(() => undefined);
+  if (sound) sound.muted = !on;
 }
 
 function subscribe(fn: () => void) {

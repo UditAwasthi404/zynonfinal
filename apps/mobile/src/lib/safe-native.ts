@@ -35,21 +35,3 @@ export async function getNotifications(): Promise<NotificationsMod | null> {
   }
 }
 
-type AvMod = typeof import("expo-av");
-
-let avMod: AvMod | null | undefined;
-
-/** Lazily load expo-av; returns null if ExponentAV is missing (common in Expo Go). */
-export async function getExpoAv(): Promise<AvMod | null> {
-  if (avMod !== undefined) return avMod;
-  try {
-    const mod = await import("expo-av");
-    // Touch a native export so missing ExponentAV fails here, not later.
-    if (!mod.Audio) throw new Error("Audio export missing");
-    avMod = mod;
-    return avMod;
-  } catch {
-    avMod = null;
-    return null;
-  }
-}

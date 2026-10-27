@@ -11,14 +11,18 @@ import {
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { api, ApiError } from "@/lib/api";
+import {
+  createPlayer,
+  onPlaybackFinished,
+  releasePlayer,
+  setPlaybackMode,
+  type PlayerHandle,
+} from "@/lib/audio";
 import { mediaUrl } from "@/lib/config";
 import { MUSIC_CATALOG, type MusicTrack } from "@/lib/music-catalog";
-import { getExpoAv } from "@/lib/safe-native";
 import { toast } from "@/lib/toast";
 import { fonts, radius, space } from "@/lib/theme";
 import { makeStyles, useTheme } from "@/providers/theme-provider";
-
-type PreviewSound = { unloadAsync: () => Promise<unknown> };
 
 const SUGGESTED = MUSIC_CATALOG.filter((t) => t.id !== "original");
 
@@ -43,7 +47,8 @@ export function MusicPicker({
   const [error, setError] = useState<string | null>(null);
   const [importingId, setImportingId] = useState<string | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
-  const preview = useRef<PreviewSound | null>(null);
+  const preview = useRef<PlayerHandle | null>(null);
+  const previewSub = useRef<{ remove: () => void } | null>(null);
   const gen = useRef(0);
 
   const q = query.trim();
@@ -83,37 +88,26 @@ export function MusicPicker({
 
   useEffect(() => () => void stopPreview(), []);
 
-  async function stopPreview() {
+  function stopPreview() {
+    previewSub.current?.remove();
+    previewSub.current = null;
     const s = preview.current;
     preview.current = null;
     setPreviewingId(null);
-    if (s) await s.unloadAsync().catch(() => undefined);
+    releasePlayer(s);
   }
 
   async function togglePreview(item: MusicTrack) {
     if (!item.previewUrl) return;
     const wasPlaying = previewingId === item.id;
-    await stopPreview();
+    stopPreview();
     if (wasPlaying) return;
-    const av = await getExpoAv();
-    if (!av) {
-      toast.error("Audio playback needs a development build (not Expo Go).");
-      return;
-    }
     try {
-      await av.Audio.setAudioModeAsync({
-        playsInSilentModeIOS: true,
-        allowsRecordingIOS: false,
-      });
-      const { sound } = await av.Audio.Sound.createAsync(
-        { uri: mediaUrl(item.previewUrl) },
-        { shouldPlay: true },
-      );
-      preview.current = sound;
+      await setPlaybackMode();
+      const player = createPlayer(mediaUrl(item.previewUrl), { autoPlay: true });
+      preview.current = player;
       setPreviewingId(item.id);
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded && status.didJustFinish) void stopPreview();
-      });
+      previewSub.current = onPlaybackFinished(player, () => stopPreview());
     } catch {
       toast.error("Could not play this track.");
     }
@@ -121,7 +115,7 @@ export function MusicPicker({
 
   async function pick(item: MusicTrack) {
     if (importingId) return;
-    await stopPreview();
+    stopPreview();
     if (!item.source) {
       onPick(item);
       return;

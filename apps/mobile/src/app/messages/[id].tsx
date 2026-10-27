@@ -23,7 +23,17 @@ import {
   cacheSet,
   ensureCacheHydrated,
 } from "@/lib/query-cache";
-import { getExpoAv } from "@/lib/safe-native";
+import {
+  createPlayer,
+  createRecorder,
+  onPlaybackFinished,
+  RecordingPresets,
+  releasePlayer,
+  requestRecordingPermissionsAsync,
+  setPlaybackMode,
+  setRecordingMode,
+  type PlayerHandle,
+} from "@/lib/audio";
 import { getRealtimeSocket, onRealtime } from "@/lib/socket";
 import type { ChatMessage, ConversationThread, GifItem } from "@/lib/types";
 import { radius, space } from "@/lib/theme";
@@ -38,22 +48,11 @@ import {
   type Recipient,
 } from "@/components/recipient-picker";
 import { SnapViewer, type OpenedSnap } from "@/components/snap-viewer";
+import type { AudioRecorder } from "expo-audio";
 
 const MAX_CACHED = 400;
 
 const NOT_FORWARDABLE = new Set(["SNAP", "SYSTEM", "CALL"]);
-
-type SoundHandle = {
-  unloadAsync: () => Promise<unknown>;
-  setOnPlaybackStatusUpdate: (
-    cb: (status: { isLoaded: boolean; didJustFinish?: boolean }) => void,
-  ) => void;
-};
-
-type RecordingHandle = {
-  stopAndUnloadAsync: () => Promise<unknown>;
-  getURI: () => string | null;
-};
 
 function persistThread(thread: ConversationThread) {
   const messages =
@@ -86,12 +85,13 @@ export default function ConversationScreen() {
   const [gifs, setGifs] = useState<GifItem[]>([]);
   const [recording, setRecording] = useState(false);
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
-  const voicePlayer = useRef<SoundHandle | null>(null);
+  const voicePlayer = useRef<PlayerHandle | null>(null);
+  const voiceSub = useRef<{ remove: () => void } | null>(null);
   const [activeCallId, setActiveCallId] = useState<string | null>(null);
   const [peerTyping, setPeerTyping] = useState(false);
   const listRef = useRef<FlatList>(null);
   const idRef = useRef(id);
-  const recorder = useRef<RecordingHandle | null>(null);
+  const recorder = useRef<AudioRecorder | null>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingSent = useRef(false);
 
@@ -406,8 +406,8 @@ export default function ConversationScreen() {
     if (recording && recorder.current) {
       setRecording(false);
       try {
-        await recorder.current.stopAndUnloadAsync();
-        const uri = recorder.current.getURI();
+        await recorder.current.stop();
+        const uri = recorder.current.uri;
         recorder.current = null;
         if (!uri) return;
         setBusy(true);
@@ -429,27 +429,17 @@ export default function ConversationScreen() {
       }
       return;
     }
-    const av = await getExpoAv();
-    if (!av) {
-      toast.error("Recording needs a development build (not Expo Go).");
-      return;
-    }
     try {
-      const perm = await av.Audio.requestPermissionsAsync();
+      const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
         toast.error("Allow mic access for voice notes.");
         return;
       }
-      await av.Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
-      });
-      const rec = new av.Audio.Recording();
-      await rec.prepareToRecordAsync(
-        av.Audio.RecordingOptionsPresets.HIGH_QUALITY,
-      );
-      await rec.startAsync();
-      recorder.current = rec as RecordingHandle;
+      await setRecordingMode();
+      const rec = createRecorder(RecordingPresets.HIGH_QUALITY);
+      await rec.prepareToRecordAsync();
+      rec.record();
+      recorder.current = rec;
       setRecording(true);
     } catch {
       toast.error("Could not start recording.");
@@ -457,36 +447,27 @@ export default function ConversationScreen() {
   }
 
   async function playVoice(messageId: string, url: string) {
-    const av = await getExpoAv();
-    if (!av) {
-      toast.error("Voice playback needs a development build (not Expo Go).");
+    const wasPlaying = playingVoiceId === messageId;
+    voiceSub.current?.remove();
+    voiceSub.current = null;
+    releasePlayer(voicePlayer.current);
+    voicePlayer.current = null;
+    if (wasPlaying) {
+      setPlayingVoiceId(null);
       return;
     }
     try {
-      if (voicePlayer.current) {
-        await voicePlayer.current.unloadAsync();
-        voicePlayer.current = null;
-      }
-      if (playingVoiceId === messageId) {
-        setPlayingVoiceId(null);
-        return;
-      }
-      await av.Audio.setAudioModeAsync({
-        allowsRecordingIOS: false,
-        playsInSilentModeIOS: true,
-      });
-      const { sound } = await av.Audio.Sound.createAsync(
-        { uri: mediaUrl(url) },
-        { shouldPlay: true },
-      );
-      voicePlayer.current = sound;
+      await setPlaybackMode();
+      const player = createPlayer(mediaUrl(url), { autoPlay: true });
+      voicePlayer.current = player;
       setPlayingVoiceId(messageId);
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (!status.isLoaded) return;
-        if (status.didJustFinish) {
-          setPlayingVoiceId(null);
-          void sound.unloadAsync();
-          if (voicePlayer.current === sound) voicePlayer.current = null;
+      voiceSub.current = onPlaybackFinished(player, () => {
+        setPlayingVoiceId(null);
+        voiceSub.current?.remove();
+        voiceSub.current = null;
+        if (voicePlayer.current === player) {
+          releasePlayer(player);
+          voicePlayer.current = null;
         }
       });
     } catch {
@@ -497,7 +478,8 @@ export default function ConversationScreen() {
 
   useEffect(() => {
     return () => {
-      void voicePlayer.current?.unloadAsync();
+      voiceSub.current?.remove();
+      releasePlayer(voicePlayer.current);
     };
   }, []);
 
