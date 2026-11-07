@@ -1,18 +1,9 @@
 packages:
   - "apps/*"
-  - "!apps/mobile-build"
   - "packages/*"
 
 autoInstallPeers: true
 strictPeerDependencies: false
-
-# Expo / React Native often need these hoisted; keep default isolated linker for Nest/Next bins.
-publicHoistPattern:
-  - "*expo*"
-  - "*react-native*"
-  - "@expo/*"
-  - "*unimodules*"
-  - "babel-preset-expo"
 
 allowBuilds:
   "@nestjs/core": true

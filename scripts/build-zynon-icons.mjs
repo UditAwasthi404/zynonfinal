@@ -20,7 +20,6 @@ const sharp = require(
 const pack = path.join(root, "apps", "zynon-logo", "assets");
 const webPublic = path.join(root, "apps", "web", "public");
 const webApp = path.join(root, "apps", "web", "src", "app");
-const mobile = path.join(root, "apps", "mobile", "assets");
 
 const BACKGROUND = "#111016";
 // Rounded tile inside the 1024px master artwork.
@@ -74,13 +73,6 @@ async function main() {
   if (!fs.existsSync(fromPack("zynon-logo-master.png"))) {
     throw new Error(`Missing logo pack: ${pack}`);
   }
-
-  // Mobile (Expo)
-  copy("icon.png", path.join(mobile, "icon.png"));
-  copy("adaptive-icon.png", path.join(mobile, "adaptive-icon.png"));
-  copy("splash-icon.png", path.join(mobile, "splash-icon.png"));
-  copy("favicon.png", path.join(mobile, "favicon.png"));
-  fs.writeFileSync(path.join(mobile, "zynon-mark.png"), await tile(256));
 
   // Web (Next.js)
   copy("icon.png", path.join(webPublic, "icon.png"));

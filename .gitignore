@@ -32,21 +32,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
-# Expo / React Native
-apps/mobile/.expo
-apps/mobile/android
-apps/mobile/ios
-apps/mobile-build/
-outputs/
-*.apk
-*.aab
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
-*.orig.*
-
 # Nest / coverage
 coverage
 *.lcov
