@@ -71,6 +71,7 @@ export type PostItem = {
   savedByViewer?: boolean;
   archived?: boolean;
   isOwn?: boolean;
+  isReel?: boolean;
   /** Optional progressive image extras (filled when media pipeline lands) */
   thumbUrl?: string | null;
   mediumUrl?: string | null;
@@ -107,6 +108,10 @@ export type PublicProfile = {
   fullName: string | null;
   bio: string | null;
   avatarUrl: string | null;
+  profileMusicTitle?: string | null;
+  profileMusicArtist?: string | null;
+  profileMusicVideoId?: string | null;
+  profileMusicUrl?: string | null;
   postsCount: number;
   followersCount: number;
   followingCount: number;
@@ -116,6 +121,7 @@ export type PublicProfile = {
   hasPendingRequest: boolean;
   canViewContent: boolean;
   isBlockedByViewer: boolean;
+  invitesCount?: number;
 };
 
 export type ConversationStatus = "ACCEPTED" | "REQUESTED" | "DECLINED";

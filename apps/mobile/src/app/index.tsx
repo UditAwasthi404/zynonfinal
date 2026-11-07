@@ -8,12 +8,19 @@ export default function Index() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.bg,
+        }}
+      >
         <ActivityIndicator color={colors.accent} />
       </View>
     );
   }
 
   if (!user) return <Redirect href="/login" />;
-  return <Redirect href="/home" />;
+  return <Redirect href="/(tabs)" />;
 }

@@ -3,6 +3,9 @@ import type {
   AuthTokens,
   BloomSnapshot,
   LoginResult,
+  PostItem,
+  ProfileListUser,
+  PublicProfile,
   SafeUser,
 } from "@zynon/shared";
 import { getApiBaseUrl } from "@/lib/api-base";
@@ -219,5 +222,92 @@ export const api = {
       method: "POST",
       body: { username },
     });
+  },
+
+  updateProfile(input: {
+    username?: string;
+    fullName?: string;
+    bio?: string;
+    avatarUrl?: string | null;
+    profileMusicTitle?: string | null;
+    profileMusicArtist?: string | null;
+    profileMusicVideoId?: string | null;
+    profileMusicUrl?: string | null;
+  }) {
+    return request<SafeUser>("/users/me", {
+      method: "PATCH",
+      body: input,
+    });
+  },
+
+  async uploadAvatar(uri: string, mimeType = "image/jpeg", fileName = "avatar.jpg") {
+    const access = tokenStorage.getAccess();
+    const form = new FormData();
+    form.append("file", {
+      uri,
+      type: mimeType,
+      name: fileName,
+    } as unknown as Blob);
+
+    const res = await fetch(`${apiUrl()}/users/me/avatar`, {
+      method: "POST",
+      headers: access ? { Authorization: `Bearer ${access}` } : undefined,
+      body: form,
+    });
+    if (!res.ok) throw await toApiError(res);
+    return (await res.json()) as SafeUser;
+  },
+
+  removeAvatar() {
+    return request<SafeUser>("/users/me/avatar", { method: "DELETE" });
+  },
+
+  getProfile(username: string) {
+    return request<PublicProfile>(`/profiles/${encodeURIComponent(username)}`);
+  },
+
+  searchProfiles(q: string) {
+    const params = new URLSearchParams({ q });
+    return request<ProfileListUser[]>(`/profiles/search?${params}`);
+  },
+
+  follow(username: string) {
+    return request<{ following: boolean; requested: boolean }>(
+      `/profiles/${encodeURIComponent(username)}/follow`,
+      { method: "POST" },
+    );
+  },
+
+  unfollow(username: string) {
+    return request<{ following: false; requested: false }>(
+      `/profiles/${encodeURIComponent(username)}/follow`,
+      { method: "DELETE" },
+    );
+  },
+
+  listFollowers(username: string) {
+    return request<ProfileListUser[]>(
+      `/profiles/${encodeURIComponent(username)}/followers`,
+    );
+  },
+
+  listFollowing(username: string) {
+    return request<ProfileListUser[]>(
+      `/profiles/${encodeURIComponent(username)}/following`,
+    );
+  },
+
+  listPosts(username: string) {
+    return request<PostItem[]>(`/profiles/${encodeURIComponent(username)}/posts`);
+  },
+
+  listTaggedPosts(username: string) {
+    return request<PostItem[]>(
+      `/profiles/${encodeURIComponent(username)}/tagged`,
+    );
+  },
+
+  listSavedPosts() {
+    return request<PostItem[]>("/posts/saved");
   },
 };

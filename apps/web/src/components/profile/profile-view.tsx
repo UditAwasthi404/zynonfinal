@@ -16,6 +16,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { MusicPreviewPlayer } from "@/components/music/music-preview-player";
 import { musicSourceUrl } from "@/components/create/music-search-picker";
 import { Avatar } from "./avatar";
+import { BioText } from "./bio-text";
 import { InviteBadge } from "./invite-badge";
 import { useContextMenu } from "@/components/ui/context-menu";
 import { toast } from "@/components/ui/toaster";
@@ -486,11 +487,7 @@ export function ProfileView({ username }: { username: string }) {
                 {profile.fullName ? (
                   <p className="font-semibold">{profile.fullName}</p>
                 ) : null}
-                {profile.bio ? (
-                  <p className="whitespace-pre-wrap leading-relaxed text-[var(--z-text)]">
-                    {profile.bio}
-                  </p>
-                ) : null}
+                {profile.bio ? <BioText bio={profile.bio} /> : null}
                 <CampusBadges username={profile.username} />
                 <InviteBadge count={profile.invitesCount} />
               </div>

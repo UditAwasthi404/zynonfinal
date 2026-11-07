@@ -57,7 +57,7 @@ export default function SetupScreen() {
       <Button
         pending={!ready}
         disabled={!ready}
-        onPress={() => router.replace("/home")}
+        onPress={() => router.replace("/(tabs)")}
       >
         Continue
       </Button>
