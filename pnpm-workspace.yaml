@@ -5,6 +5,14 @@ packages:
 autoInstallPeers: true
 strictPeerDependencies: false
 
+# Expo / React Native often need these hoisted.
+publicHoistPattern:
+  - "*expo*"
+  - "*react-native*"
+  - "@expo/*"
+  - "*unimodules*"
+  - "babel-preset-expo"
+
 allowBuilds:
   "@nestjs/core": true
   "@prisma/client": true

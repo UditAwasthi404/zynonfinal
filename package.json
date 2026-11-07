@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "turbo run dev",
     "dev:web": "turbo run dev --filter=@zynon/web",
+    "dev:mobile": "pnpm --filter @zynon/mobile start",
+    "dev:mobile:clear": "pnpm --filter @zynon/mobile start -- --clear",
     "dev:backend": "turbo run dev --filter=@zynon/backend",
     "build": "turbo run build",
     "lint": "turbo run lint",

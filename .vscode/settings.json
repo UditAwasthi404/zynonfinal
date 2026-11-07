@@ -1,0 +1,17 @@
+{
+  "files.watcherExclude": {
+    "**/.git/index": true,
+    "**/.git/index.lock": true,
+    "**/.git/objects/**": true,
+    "**/.git/refs/**": true,
+    "**/node_modules/**": true,
+    "**/.expo/**": true,
+    "**/.turbo/**": true
+  },
+  "search.exclude": {
+    "**/.git": true,
+    "**/node_modules": true,
+    "**/.expo": true,
+    "**/.turbo": true
+  }
+}

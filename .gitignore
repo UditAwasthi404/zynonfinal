@@ -24,6 +24,10 @@ npm-debug.log*
 pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+.git-fix-out.txt
+.mobile-setup*.txt
+.mobile-*-out.txt
+.pnpm-*-out.txt
 
 # OS / IDE
 .DS_Store
@@ -31,6 +35,18 @@ Thumbs.db
 .idea
 .vscode/*
 !.vscode/extensions.json
+!.vscode/settings.json
+
+# Expo / React Native
+apps/mobile/.expo
+apps/mobile/android
+apps/mobile/ios
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
 
 # Nest / coverage
 coverage

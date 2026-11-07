@@ -12,9 +12,42 @@ export type SafeUser = {
   lastLoginAt: string | null;
   twoFactorEnabled: boolean;
   deletionScheduledAt: string | null;
+  encryptionPublicKey?: string | null;
+  profileMusicTitle?: string | null;
+  profileMusicArtist?: string | null;
+  profileMusicVideoId?: string | null;
+  profileMusicUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 };
+
+export type DevicePlatform = "IOS" | "ANDROID" | "WEB" | "UNKNOWN";
+
+export type DevicePayload = {
+  deviceId: string;
+  name: string;
+  platform: DevicePlatform;
+  osVersion?: string;
+  appVersion: string;
+};
+
+export type AuthTokens = {
+  accessToken: string;
+  refreshToken: string;
+  sessionId: string;
+  expiresIn: string;
+};
+
+export type AuthResponse = AuthTokens & {
+  user: SafeUser;
+};
+
+export type LoginChallenge = {
+  requiresTwoFactor: true;
+  preAuthToken: string;
+};
+
+export type LoginResult = AuthResponse | LoginChallenge;
 
 export type PostAuthor = {
   id: string;
