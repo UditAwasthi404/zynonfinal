@@ -60,7 +60,8 @@
           "backgroundColor": "#111016"
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "./plugins/without-firebase-init.js"
     ],
     "experiments": {
       "typedRoutes": true

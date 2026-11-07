@@ -149,7 +149,11 @@ export default function CreatePostScreen() {
   const player = useVideoPlayer(isVideo && preview ? preview.uri : null, (p) => {
     p.loop = true;
     p.muted = true;
-    p.play();
+    try {
+      p.play();
+    } catch {
+      /* preview is optional */
+    }
   });
 
   useEffect(() => {

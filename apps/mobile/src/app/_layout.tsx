@@ -1,4 +1,6 @@
-import { useEffect } from "react";
+import "react-native-reanimated";
+import { Component, useEffect, type ReactNode } from "react";
+import { Pressable, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -20,6 +22,51 @@ import { attachDeepLinkHandlers } from "@/lib/deep-links";
 import { fonts } from "@/lib/theme";
 import { ToastHost } from "@/components/toast-host";
 import { Loading } from "@/components/ui";
+
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { error: Error | null }
+> {
+  state = { error: null as Error | null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          backgroundColor: "#070709",
+        }}
+      >
+        <Text style={{ color: "#f5f5f7", fontSize: 18, fontWeight: "700" }}>
+          Zynon hit a problem
+        </Text>
+        <Text
+          style={{
+            color: "#8e8e98",
+            marginTop: 8,
+            textAlign: "center",
+          }}
+        >
+          {this.state.error.message}
+        </Text>
+        <Pressable
+          onPress={() => this.setState({ error: null })}
+          style={{ marginTop: 20 }}
+        >
+          <Text style={{ color: "#ff2831", fontWeight: "700" }}>Try again</Text>
+        </Pressable>
+      </View>
+    );
+  }
+}
 
 function RootNavigator() {
   const { colors, resolved } = useTheme();
@@ -149,7 +196,7 @@ function RootNavigator() {
 export default function RootLayout() {
   useEffect(() => attachDeepLinkHandlers(), []);
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     SpaceGrotesk_400Regular,
     SpaceGrotesk_500Medium,
     SpaceGrotesk_600SemiBold,
@@ -157,14 +204,17 @@ export default function RootLayout() {
     SpaceMono_400Regular,
     SpaceMono_700Bold,
   });
+  const ready = fontsLoaded || fontError != null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
-        {fontsLoaded ? (
+        {ready ? (
           <QueryProvider>
             <AuthProvider>
-              <RootNavigator />
+              <AppErrorBoundary>
+                <RootNavigator />
+              </AppErrorBoundary>
             </AuthProvider>
           </QueryProvider>
         ) : (

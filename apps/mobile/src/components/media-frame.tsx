@@ -55,13 +55,16 @@ export function MediaFrame({
       ]}
     >
       {!uri ? null : isVideo ? (
-        <FrameVideo
-          uri={uri}
-          active={active}
-          muted={muted}
-          volume={volume}
-          contentFit={contentFit}
-        />
+        active ? (
+          <FrameVideo
+            uri={uri}
+            muted={muted}
+            volume={volume}
+            contentFit={contentFit}
+          />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, styles.videoIdle]} />
+        )
       ) : (
         <Image
           source={{ uri }}
@@ -78,13 +81,11 @@ export function MediaFrame({
 
 function FrameVideo({
   uri,
-  active,
   muted,
   volume,
   contentFit,
 }: {
   uri: string;
-  active: boolean;
   muted: boolean;
   volume: number;
   contentFit: "cover" | "contain";
@@ -93,16 +94,21 @@ function FrameVideo({
     p.loop = true;
     p.muted = muted;
     p.volume = volume;
+    try {
+      p.play();
+    } catch {
+      /* decoder may be busy */
+    }
   });
 
   useEffect(() => {
-    if (active) player.play();
-    else player.pause();
-  }, [active, player]);
-
-  useEffect(() => {
-    player.muted = muted;
-    player.volume = volume;
+    try {
+      player.muted = muted;
+      player.volume = volume;
+      player.play();
+    } catch {
+      /* player released */
+    }
   }, [muted, volume, player]);
 
   return (
@@ -120,6 +126,9 @@ const useStyles = makeStyles((colors) =>
     frame: {
       overflow: "hidden",
       backgroundColor: colors.soft,
+    },
+    videoIdle: {
+      backgroundColor: colors.media,
     },
     fullWidth: { width: "100%" },
   }),

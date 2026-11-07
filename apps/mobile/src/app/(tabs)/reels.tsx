@@ -197,8 +197,12 @@ function ReelSlide({
 
   useEffect(() => {
     if (!isVideo) return;
-    if (active && !paused) player.play();
-    else player.pause();
+    try {
+      if (active && !paused) player.play();
+      else player.pause();
+    } catch {
+      /* player released or decoder unavailable */
+    }
   }, [player, isVideo, active, paused]);
 
   useEffect(

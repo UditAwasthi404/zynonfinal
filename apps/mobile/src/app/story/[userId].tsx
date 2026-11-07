@@ -94,7 +94,11 @@ export default function StoryViewerScreen() {
   const player = useVideoPlayer(isVideo && media ? media : null, (p) => {
     p.loop = false;
     p.muted = true;
-    p.play();
+    try {
+      p.play();
+    } catch {
+      /* story still advances on a timer if video cannot play */
+    }
   });
 
   useEffect(() => {
@@ -106,12 +110,16 @@ export default function StoryViewerScreen() {
     void api.viewStory(item.id).catch(() => undefined);
 
     if (isVideo) {
-      const sub = player.addListener("playToEnd", () => {
-        if (!group) return;
-        if (itemIdx < group.items.length - 1) setItemIdx((i) => i + 1);
-        else router.back();
-      });
-      return () => sub.remove();
+      try {
+        const sub = player.addListener("playToEnd", () => {
+          if (!group) return;
+          if (itemIdx < group.items.length - 1) setItemIdx((i) => i + 1);
+          else router.back();
+        });
+        return () => sub.remove();
+      } catch {
+        /* fall through to the timed advance */
+      }
     }
 
     const t = setTimeout(() => {
