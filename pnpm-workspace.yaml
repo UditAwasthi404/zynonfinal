@@ -4,6 +4,8 @@ packages:
 
 autoInstallPeers: true
 strictPeerDependencies: false
+# Allow freshly published packages (Expo SDK bumps land often).
+minimumReleaseAge: 0
 
 # Expo / React Native often need these hoisted.
 publicHoistPattern:

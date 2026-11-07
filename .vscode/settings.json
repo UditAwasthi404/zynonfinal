@@ -4,6 +4,7 @@
     "**/.git/index.lock": true,
     "**/.git/objects/**": true,
     "**/.git/refs/**": true,
+    "**/pnpm-lock.yaml": true,
     "**/node_modules/**": true,
     "**/.expo/**": true,
     "**/.turbo/**": true
@@ -12,6 +13,7 @@
     "**/.git": true,
     "**/node_modules": true,
     "**/.expo": true,
-    "**/.turbo": true
+    "**/.turbo": true,
+    "**/pnpm-lock.yaml": true
   }
 }

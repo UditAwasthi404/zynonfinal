@@ -25,6 +25,7 @@ import {
   RESERVED_USERNAMES,
   UsernameBloomService,
 } from '../users/username-bloom.service';
+import { EmailBloomService } from '../users/email-bloom.service';
 import type { BloomSnapshot } from '../common/bloom-filter';
 import type {
   DeleteAccountDto,
@@ -73,6 +74,7 @@ export class AuthService {
     private readonly twoFactorService: TwoFactorService,
     private readonly mail: MailService,
     private readonly usernameBloom: UsernameBloomService,
+    private readonly emailBloom: EmailBloomService,
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
@@ -80,6 +82,10 @@ export class AuthService {
 
   usernameBloomSnapshot(): BloomSnapshot {
     return this.usernameBloom.snapshot();
+  }
+
+  emailBloomSnapshot(): BloomSnapshot {
+    return this.emailBloom.snapshot();
   }
 
   /**
@@ -121,6 +127,35 @@ export class AuthService {
     return { available: true, via: 'db' };
   }
 
+  /**
+   * Bloom-first email check for signup.
+   * Negative bloom → free (no DB). Positive → confirm against DB.
+   */
+  async checkEmailAvailable(raw: string): Promise<{
+    available: boolean;
+    reason?: 'invalid' | 'taken';
+    via: 'bloom' | 'db' | 'rules';
+  }> {
+    const email = raw.toLowerCase().trim();
+    if (
+      email.length < 5 ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      return { available: false, reason: 'invalid', via: 'rules' };
+    }
+
+    if (!this.emailBloom.mightBeTaken(email)) {
+      return { available: true, via: 'bloom' };
+    }
+
+    const existing = await this.usersService.findByEmail(email);
+    if (existing) {
+      return { available: false, reason: 'taken', via: 'db' };
+    }
+    return { available: true, via: 'db' };
+  }
+
   async register(
     dto: RegisterDto,
     ctx: RequestContext,
@@ -157,6 +192,7 @@ export class AuthService {
     });
 
     this.usernameBloom.add(username);
+    this.emailBloom.add(email);
 
     await this.recordEvent({
       userId: user.id,

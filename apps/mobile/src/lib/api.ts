@@ -151,6 +151,19 @@ export const api = {
     }>(`/auth/username-available?${q}`, { auth: false });
   },
 
+  emailBloom() {
+    return request<BloomSnapshot>("/auth/email-bloom", { auth: false });
+  },
+
+  emailAvailable(email: string) {
+    const q = new URLSearchParams({ email });
+    return request<{
+      available: boolean;
+      reason?: "invalid" | "taken";
+      via: "bloom" | "db" | "rules";
+    }>(`/auth/email-available?${q}`, { auth: false });
+  },
+
   async login(input: { identifier: string; password: string }) {
     return request<LoginResult>("/auth/login", {
       method: "POST",

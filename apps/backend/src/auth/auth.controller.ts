@@ -62,6 +62,20 @@ export class AuthController {
     return this.authService.checkUsernameAvailable(username);
   }
 
+  /** Compact bloom of taken emails for client-side signup checks. */
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('email-bloom')
+  emailBloom() {
+    return this.authService.emailBloomSnapshot();
+  }
+
+  /** Bloom-first availability probe used while typing an email. */
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('email-available')
+  emailAvailable(@Query('email') email = '') {
+    return this.authService.checkEmailAvailable(email);
+  }
+
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('register')
   register(@Body() dto: RegisterDto, @ReqContext() ctx: RequestContext) {

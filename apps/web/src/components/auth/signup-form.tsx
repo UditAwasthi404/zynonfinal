@@ -20,7 +20,10 @@ type UsernameStatus =
   | "reserved"
   | "invalid";
 
+type EmailStatus = "idle" | "checking" | "available" | "taken" | "invalid";
+
 const USERNAME_RE = /^[a-zA-Z0-9._]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   const t = useT();
@@ -33,8 +36,11 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>("idle");
-  const bloomRef = useRef<BloomFilter | null>(null);
-  const checkGen = useRef(0);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle");
+  const usernameBloomRef = useRef<BloomFilter | null>(null);
+  const emailBloomRef = useRef<BloomFilter | null>(null);
+  const usernameCheckGen = useRef(0);
+  const emailCheckGen = useRef(0);
 
   // Invite links (?ref=username) are remembered until setup records them.
   useEffect(() => {
@@ -43,20 +49,23 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
 
   useEffect(() => {
     let alive = true;
-    void api
-      .usernameBloom()
-      .then((snap) => {
+    void Promise.all([
+      api.usernameBloom().then((snap) => {
         if (!alive) return;
-        bloomRef.current = BloomFilter.fromSnapshot(snap);
-      })
-      .catch(() => undefined);
+        usernameBloomRef.current = BloomFilter.fromSnapshot(snap);
+      }),
+      api.emailBloom().then((snap) => {
+        if (!alive) return;
+        emailBloomRef.current = BloomFilter.fromSnapshot(snap);
+      }),
+    ]).catch(() => undefined);
     return () => {
       alive = false;
     };
   }, []);
 
   useEffect(() => {
-    const value = username.trim();
+    const value = username.trim().toLowerCase();
     if (!value) {
       setUsernameStatus("idle");
       return;
@@ -66,7 +75,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
       return;
     }
 
-    const bloom = bloomRef.current;
+    const bloom = usernameBloomRef.current;
     // Negative bloom ⇒ definitely free — no network.
     if (bloom && !bloom.mightContain(value)) {
       setUsernameStatus("available");
@@ -74,26 +83,65 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
     }
 
     setUsernameStatus("checking");
-    const gen = ++checkGen.current;
+    const gen = ++usernameCheckGen.current;
     const timer = window.setTimeout(() => {
       void api
         .usernameAvailable(value)
         .then((r) => {
-          if (gen !== checkGen.current) return;
+          if (gen !== usernameCheckGen.current) return;
           if (r.available) setUsernameStatus("available");
           else if (r.reason === "reserved") setUsernameStatus("reserved");
           else if (r.reason === "invalid") setUsernameStatus("invalid");
           else setUsernameStatus("taken");
         })
         .catch(() => {
-          if (gen === checkGen.current) setUsernameStatus("idle");
+          if (gen === usernameCheckGen.current) setUsernameStatus("idle");
         });
     }, 280);
     return () => window.clearTimeout(timer);
   }, [username]);
 
+  useEffect(() => {
+    const value = email.trim().toLowerCase();
+    if (!value) {
+      setEmailStatus("idle");
+      return;
+    }
+    if (value.length < 5 || value.length > 254 || !EMAIL_RE.test(value)) {
+      setEmailStatus("invalid");
+      return;
+    }
+
+    const bloom = emailBloomRef.current;
+    if (bloom && !bloom.mightContain(value)) {
+      setEmailStatus("available");
+      return;
+    }
+
+    setEmailStatus("checking");
+    const gen = ++emailCheckGen.current;
+    const timer = window.setTimeout(() => {
+      void api
+        .emailAvailable(value)
+        .then((r) => {
+          if (gen !== emailCheckGen.current) return;
+          if (r.available) setEmailStatus("available");
+          else if (r.reason === "invalid") setEmailStatus("invalid");
+          else setEmailStatus("taken");
+        })
+        .catch(() => {
+          if (gen === emailCheckGen.current) setEmailStatus("idle");
+        });
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [email]);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (emailStatus === "taken" || emailStatus === "invalid") {
+      setError(t("Pick a different email"));
+      return;
+    }
     if (usernameStatus === "taken" || usernameStatus === "reserved" || usernameStatus === "invalid") {
       setError(t("Pick a different username"));
       return;
@@ -107,7 +155,8 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
         password,
         fullName: fullName || undefined,
       });
-      bloomRef.current?.add(username);
+      usernameBloomRef.current?.add(username.toLowerCase().trim());
+      emailBloomRef.current?.add(email.toLowerCase().trim());
       setSession(auth);
       router.replace("/setup");
     } catch (err) {
@@ -120,6 +169,20 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
   const inputClass = editorial
     ? "!h-13 !rounded-[16px] !border !border-[var(--z-border)] !bg-[var(--z-surface-soft)] !px-4 !text-[15px] !shadow-none focus:!border-[var(--z-accent)] focus:!bg-[var(--z-surface)] focus:!shadow-[0_0_0_4px_var(--z-ring)]"
     : "";
+
+  const emailError =
+    emailStatus === "taken"
+      ? t("Email is already registered")
+      : emailStatus === "invalid"
+        ? t("Enter a valid email")
+        : undefined;
+
+  const emailHint =
+    emailStatus === "checking"
+      ? t("Checking email…")
+      : emailStatus === "available"
+        ? t("Email is available")
+        : undefined;
 
   const usernameError =
     usernameStatus === "taken"
@@ -150,7 +213,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
           className={inputClass}
         />
       </Field>
-      <Field label={t("Email")}>
+      <Field label={t("Email")} hint={emailHint} error={emailError}>
         <Input
           type="email"
           autoComplete="email"
@@ -158,6 +221,7 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
           onChange={(e) => setEmail(e.target.value)}
           required
           className={inputClass}
+          aria-invalid={emailError ? true : undefined}
         />
       </Field>
       <Field label={t("Username")} hint={usernameHint} error={usernameError}>
@@ -202,6 +266,9 @@ export function SignupForm({ editorial }: { editorial?: boolean } = {}) {
         }
         disabled={
           pending ||
+          emailStatus === "taken" ||
+          emailStatus === "invalid" ||
+          emailStatus === "checking" ||
           usernameStatus === "taken" ||
           usernameStatus === "reserved" ||
           usernameStatus === "invalid" ||

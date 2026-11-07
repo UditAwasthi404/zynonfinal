@@ -18,7 +18,10 @@ type UsernameStatus =
   | "reserved"
   | "invalid";
 
+type EmailStatus = "idle" | "checking" | "available" | "taken" | "invalid";
+
 const USERNAME_RE = /^[a-zA-Z0-9._]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function SignupForm() {
   const { setSession } = useAuth();
@@ -30,8 +33,11 @@ export function SignupForm() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>("idle");
-  const bloomRef = useRef<BloomFilter | null>(null);
-  const checkGen = useRef(0);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle");
+  const usernameBloomRef = useRef<BloomFilter | null>(null);
+  const emailBloomRef = useRef<BloomFilter | null>(null);
+  const usernameCheckGen = useRef(0);
+  const emailCheckGen = useRef(0);
 
   useEffect(() => {
     const ref = Array.isArray(params.ref) ? params.ref[0] : params.ref;
@@ -40,20 +46,23 @@ export function SignupForm() {
 
   useEffect(() => {
     let alive = true;
-    void api
-      .usernameBloom()
-      .then((snap) => {
+    void Promise.all([
+      api.usernameBloom().then((snap) => {
         if (!alive) return;
-        bloomRef.current = BloomFilter.fromSnapshot(snap);
-      })
-      .catch(() => undefined);
+        usernameBloomRef.current = BloomFilter.fromSnapshot(snap);
+      }),
+      api.emailBloom().then((snap) => {
+        if (!alive) return;
+        emailBloomRef.current = BloomFilter.fromSnapshot(snap);
+      }),
+    ]).catch(() => undefined);
     return () => {
       alive = false;
     };
   }, []);
 
   useEffect(() => {
-    const value = username.trim();
+    const value = username.trim().toLowerCase();
     if (!value) {
       setUsernameStatus("idle");
       return;
@@ -63,32 +72,71 @@ export function SignupForm() {
       return;
     }
 
-    const bloom = bloomRef.current;
+    const bloom = usernameBloomRef.current;
     if (bloom && !bloom.mightContain(value)) {
       setUsernameStatus("available");
       return;
     }
 
     setUsernameStatus("checking");
-    const gen = ++checkGen.current;
+    const gen = ++usernameCheckGen.current;
     const timer = setTimeout(() => {
       void api
         .usernameAvailable(value)
         .then((r) => {
-          if (gen !== checkGen.current) return;
+          if (gen !== usernameCheckGen.current) return;
           if (r.available) setUsernameStatus("available");
           else if (r.reason === "reserved") setUsernameStatus("reserved");
           else if (r.reason === "invalid") setUsernameStatus("invalid");
           else setUsernameStatus("taken");
         })
         .catch(() => {
-          if (gen === checkGen.current) setUsernameStatus("idle");
+          if (gen === usernameCheckGen.current) setUsernameStatus("idle");
         });
     }, 280);
     return () => clearTimeout(timer);
   }, [username]);
 
+  useEffect(() => {
+    const value = email.trim().toLowerCase();
+    if (!value) {
+      setEmailStatus("idle");
+      return;
+    }
+    if (value.length < 5 || value.length > 254 || !EMAIL_RE.test(value)) {
+      setEmailStatus("invalid");
+      return;
+    }
+
+    const bloom = emailBloomRef.current;
+    if (bloom && !bloom.mightContain(value)) {
+      setEmailStatus("available");
+      return;
+    }
+
+    setEmailStatus("checking");
+    const gen = ++emailCheckGen.current;
+    const timer = setTimeout(() => {
+      void api
+        .emailAvailable(value)
+        .then((r) => {
+          if (gen !== emailCheckGen.current) return;
+          if (r.available) setEmailStatus("available");
+          else if (r.reason === "invalid") setEmailStatus("invalid");
+          else setEmailStatus("taken");
+        })
+        .catch(() => {
+          if (gen === emailCheckGen.current) setEmailStatus("idle");
+        });
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [email]);
+
   async function onSubmit() {
+    if (emailStatus === "taken" || emailStatus === "invalid") {
+      setError("Pick a different email");
+      return;
+    }
     if (
       usernameStatus === "taken" ||
       usernameStatus === "reserved" ||
@@ -106,7 +154,8 @@ export function SignupForm() {
         password,
         fullName: fullName || undefined,
       });
-      bloomRef.current?.add(username);
+      usernameBloomRef.current?.add(username.toLowerCase().trim());
+      emailBloomRef.current?.add(email.toLowerCase().trim());
       await setSession(auth);
       router.replace("/setup");
     } catch (err) {
@@ -115,6 +164,20 @@ export function SignupForm() {
       setPending(false);
     }
   }
+
+  const emailError =
+    emailStatus === "taken"
+      ? "Email is already registered"
+      : emailStatus === "invalid"
+        ? "Enter a valid email"
+        : undefined;
+
+  const emailHint =
+    emailStatus === "checking"
+      ? "Checking email…"
+      : emailStatus === "available"
+        ? "Email is available"
+        : undefined;
 
   const usernameError =
     usernameStatus === "taken"
@@ -141,7 +204,7 @@ export function SignupForm() {
           onChangeText={setFullName}
         />
       </Field>
-      <Field label="Email">
+      <Field label="Email" hint={emailHint} error={emailError}>
         <Input
           autoCapitalize="none"
           autoCorrect={false}
@@ -188,6 +251,9 @@ export function SignupForm() {
           !email.trim() ||
           username.trim().length < 3 ||
           password.length < 8 ||
+          emailStatus === "taken" ||
+          emailStatus === "invalid" ||
+          emailStatus === "checking" ||
           usernameStatus === "taken" ||
           usernameStatus === "reserved" ||
           usernameStatus === "invalid" ||

@@ -392,6 +392,27 @@ export const api = {
     }>(`/auth/username-available?${q}`, { auth: false });
   },
 
+  /** Bloom filter of taken emails for instant signup checks. */
+  emailBloom() {
+    return request<{
+      m: number;
+      k: number;
+      n: number;
+      bits: string;
+      version: number;
+    }>("/auth/email-bloom", { auth: false });
+  },
+
+  /** Bloom-first email availability check (DB only on maybe-taken). */
+  emailAvailable(email: string) {
+    const q = new URLSearchParams({ email });
+    return request<{
+      available: boolean;
+      reason?: "invalid" | "taken";
+      via: "bloom" | "db" | "rules";
+    }>(`/auth/email-available?${q}`, { auth: false });
+  },
+
   login(input: { identifier: string; password: string }) {
     return request<LoginResult>("/auth/login", {
       method: "POST",
